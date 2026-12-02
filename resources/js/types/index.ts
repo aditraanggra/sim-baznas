@@ -41,6 +41,7 @@ export interface NotifikasiItem {
 
 export interface SharedData {
     name: string;
+    csrf_token?: string;
     tahun_aktif: number;
     bidang_daftar?: BidangInfo[];
     auth: Auth;

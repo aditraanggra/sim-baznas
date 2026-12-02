@@ -5,6 +5,7 @@ namespace App\Http\Middleware;
 use App\Models\Notifikasi;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Schema;
+use Inertia\Inertia;
 use Inertia\Middleware;
 
 class HandleInertiaRequests extends Middleware
@@ -26,6 +27,7 @@ class HandleInertiaRequests extends Middleware
         return array_merge(parent::share($request), [
             ...parent::share($request),
             'name' => config('app.name'),
+            'csrf_token' => Inertia::always(fn () => $request->session()->token()),
             'tahun_aktif' => (int) $request->session()->get('tahun_aktif', date('Y')),
             'bidang_daftar' => array_values(config('sisfozis.bidang', [])),
             'auth' => [

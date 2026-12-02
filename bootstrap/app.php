@@ -41,6 +41,11 @@ return Application::configure(basePath: dirname(__DIR__))
                 404 => Inertia::render('error', ['status' => 404, 'pesan' => 'Halaman tidak ditemukan.'])
                     ->toResponse(request())
                     ->setStatusCode(404),
+                419 => request()->header('X-Inertia') || ! request()->expectsJson()
+                    ? back(303)->with([
+                        'peringatan' => 'Sesi halaman telah kedaluwarsa. Token keamanan diperbarui, silakan kirim ulang formulir.',
+                    ])
+                    : $response,
                 default => $response,
             };
         });

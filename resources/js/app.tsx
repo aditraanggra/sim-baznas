@@ -1,6 +1,6 @@
 import '../css/app.css';
 
-import { createInertiaApp } from '@inertiajs/react';
+import { createInertiaApp, router } from '@inertiajs/react';
 import { resolvePageComponent } from 'laravel-vite-plugin/inertia-helpers';
 import { Component, type ErrorInfo, type ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
@@ -12,6 +12,40 @@ declare global {
 }
 
 const appName = import.meta.env.VITE_APP_NAME || 'Laravel';
+
+let currentCsrfToken = typeof document !== 'undefined' ? (document.querySelector<HTMLMetaElement>('meta[name="csrf-token"]')?.content ?? '') : '';
+
+function syncCsrfToken(token: unknown) {
+    if (typeof token !== 'string' || token.length === 0) {
+        return;
+    }
+
+    currentCsrfToken = token;
+
+    if (typeof document !== 'undefined') {
+        const meta = document.querySelector<HTMLMetaElement>('meta[name="csrf-token"]');
+        if (meta) {
+            meta.content = token;
+        }
+    }
+}
+
+router.on('before', (event) => {
+    if (event.detail.visit.method !== 'get' && currentCsrfToken) {
+        event.detail.visit.headers = {
+            ...event.detail.visit.headers,
+            'X-CSRF-TOKEN': currentCsrfToken,
+        };
+    }
+});
+
+router.on('navigate', (event) => {
+    syncCsrfToken(event.detail.page.props.csrf_token);
+});
+
+router.on('success', (event) => {
+    syncCsrfToken(event.detail.page.props.csrf_token);
+});
 
 class AppErrorBoundary extends Component<{ children: ReactNode }, { hasError: boolean; message: string }> {
     constructor(props: { children: ReactNode }) {
@@ -73,6 +107,7 @@ createInertiaApp({
     title: (title) => `${title} - ${appName}`,
     resolve: (name) => resolvePageComponent(`./pages/${name}.tsx`, import.meta.glob('./pages/**/*.tsx')),
     setup({ el, App, props }) {
+        syncCsrfToken(props.initialPage.props.csrf_token);
         const root = createRoot(el);
 
         root.render(
