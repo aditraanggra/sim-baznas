@@ -80,14 +80,15 @@ class MasterOperasionalSeeder extends Seeder
                 ['kelompok' => 'permohonan_publik', 'kode' => 'dicairkan', 'nama' => 'Dicairkan', 'urutan' => 6, 'warna' => 'success', 'tampil_publik' => true],
                 ['kelompok' => 'permohonan_publik', 'kode' => 'ditolak', 'nama' => 'Ditolak', 'urutan' => 7, 'warna' => 'danger', 'tampil_publik' => true],
 
-                // Status internal permohonan 7 langkah (K8)
-                ['kelompok' => 'permohonan', 'kode' => 'diajukan', 'nama' => 'Input Pelayanan Mustahik', 'urutan' => 1, 'warna' => 'info', 'tampil_publik' => true],
-                ['kelompok' => 'permohonan', 'kode' => 'disposisi_ketua', 'nama' => 'Disposisi Ketua', 'urutan' => 2, 'warna' => 'info', 'tampil_publik' => true],
-                ['kelompok' => 'permohonan', 'kode' => 'asesmen_kabag', 'nama' => 'Hasil Asesmen Kabag Pendis Pendag', 'urutan' => 3, 'warna' => 'warning', 'tampil_publik' => true],
-                ['kelompok' => 'permohonan', 'kode' => 'ajuan_waka_2', 'nama' => 'Ajuan Besaran Wakil Ketua II', 'urutan' => 4, 'warna' => 'warning', 'tampil_publik' => true],
-                ['kelompok' => 'permohonan', 'kode' => 'acc_ketua', 'nama' => 'ACC Besaran Ketua', 'urutan' => 5, 'warna' => 'success', 'tampil_publik' => true],
-                ['kelompok' => 'permohonan', 'kode' => 'minta_keuangan', 'nama' => 'Permintaan Pencairan Staf ke Keuangan', 'urutan' => 6, 'warna' => 'warning', 'tampil_publik' => false],
-                ['kelompok' => 'permohonan', 'kode' => 'diterima_mustahik', 'nama' => 'Bantuan Diterima Mustahik', 'urutan' => 7, 'warna' => 'success', 'tampil_publik' => true],
+                // Status internal permohonan 7 langkah
+                ['kelompok' => 'permohonan', 'kode' => 'revisi_pelayanan', 'nama' => 'Revisi Pelayanan Mustahik', 'urutan' => 0, 'warna' => 'warning', 'tampil_publik' => true],
+                ['kelompok' => 'permohonan', 'kode' => 'diajukan', 'nama' => 'Diajukan (Menunggu Kepala Bagian)', 'urutan' => 1, 'warna' => 'info', 'tampil_publik' => true],
+                ['kelompok' => 'permohonan', 'kode' => 'asesmen', 'nama' => 'Proses Asesmen', 'urutan' => 2, 'warna' => 'warning', 'tampil_publik' => true],
+                ['kelompok' => 'permohonan', 'kode' => 'disposisi_waka', 'nama' => 'Disposisi Wakil Ketua', 'urutan' => 3, 'warna' => 'warning', 'tampil_publik' => true],
+                ['kelompok' => 'permohonan', 'kode' => 'acc_ketua', 'nama' => 'Menunggu ACC Ketua', 'urutan' => 4, 'warna' => 'warning', 'tampil_publik' => true],
+                ['kelompok' => 'permohonan', 'kode' => 'proses_staf', 'nama' => 'Proses Staff & Keuangan', 'urutan' => 5, 'warna' => 'diproses', 'tampil_publik' => true],
+                ['kelompok' => 'permohonan', 'kode' => 'dana_tersedia', 'nama' => 'Dana Tersedia (Siap Pencairan)', 'urutan' => 6, 'warna' => 'success', 'tampil_publik' => true],
+                ['kelompok' => 'permohonan', 'kode' => 'dicairkan', 'nama' => 'Dicairkan', 'urutan' => 7, 'warna' => 'success', 'tampil_publik' => true],
                 ['kelompok' => 'permohonan', 'kode' => 'ditolak', 'nama' => 'Ditolak', 'urutan' => 8, 'warna' => 'danger', 'tampil_publik' => true],
 
                 // Status surat masuk (K9)

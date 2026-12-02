@@ -70,7 +70,7 @@ it('F0-11: MasterOperasionalSeeder menanam metode bayar, rekening bank, jenis do
         ->and(RekeningBank::count())->toBe(2)
         ->and(JenisDokumen::count())->toBe(7)
         ->and(StatusDokumen::where('kelompok', 'permohonan_publik')->count())->toBe(7)
-        ->and(StatusDokumen::where('kelompok', 'permohonan')->count())->toBe(8)
+        ->and(StatusDokumen::where('kelompok', 'permohonan')->count())->toBe(9)
         ->and(StatusDokumen::where('kelompok', 'surat_masuk')->count())->toBe(5)
         ->and(StatusDokumen::where('kelompok', 'surat_keluar')->count())->toBe(4)
         ->and(BentukBantuan::count())->toBe(2);

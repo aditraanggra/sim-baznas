@@ -4,15 +4,10 @@ use App\Http\Controllers\Distribusi\BeritaAcaraPenyaluranController;
 use App\Http\Controllers\Distribusi\DasborPendistribusianController;
 use App\Http\Controllers\Distribusi\LaporanPendistribusianController;
 use App\Http\Controllers\Distribusi\MustahikController;
-use App\Http\Controllers\Distribusi\PenyaluranController;
 use App\Http\Controllers\Distribusi\PermohonanController;
+use App\Http\Controllers\Distribusi\SaldoDanaController;
 use App\Http\Controllers\RkatBidangController;
 use Illuminate\Support\Facades\Route;
-
-// Keuangan dapat menandai kesiapan dana tanpa membutuhkan izin tulis bidang distribusi.
-Route::middleware(['auth', 'peran:keuangan,admin'])
-    ->post('distribusi/permohonan/{permohonan}/siap-keuangan', [PermohonanController::class, 'siapkanKeuangan'])
-    ->name('distribusi.permohonan.siap-keuangan');
 
 Route::middleware(['auth', 'bidang:distribusi,view'])
     ->prefix('distribusi')
@@ -29,7 +24,14 @@ Route::middleware(['auth', 'bidang:distribusi,view'])
                 Route::post('{versi}/ajukan', [RkatBidangController::class, 'ajukan'])->name('ajukan')->defaults('bidang', 'distribusi');
             });
         });
+
         Route::get('disposisi-saya', [DasborPendistribusianController::class, 'disposisiSaya'])->name('disposisi-saya');
+
+        Route::get('saldo-dana', [SaldoDanaController::class, 'index'])->name('saldo-dana.index');
+        Route::middleware('peran:kabag_pendis_pendag,admin')->group(function () {
+            Route::post('saldo-dana/pengaturan', [SaldoDanaController::class, 'simpanPengaturan'])->name('saldo-dana.pengaturan');
+            Route::post('saldo-dana/penyesuaian', [SaldoDanaController::class, 'simpanPenyesuaian'])->name('saldo-dana.penyesuaian');
+        });
 
         Route::get('mustahik', [MustahikController::class, 'index'])->name('mustahik.index');
         Route::get('mustahik/cek-duplikat', [MustahikController::class, 'cekDuplikat'])->name('mustahik.cek-duplikat');
@@ -45,12 +47,31 @@ Route::middleware(['auth', 'bidang:distribusi,view'])
             ->name('mustahik.dokumen');
 
         Route::get('permohonan', [PermohonanController::class, 'index'])->name('permohonan.index');
+        Route::get('permohonan/buat', [PermohonanController::class, 'create'])
+            ->middleware('bidang:distribusi,create')
+            ->name('permohonan.create');
+        Route::get('permohonan/template-penerima', [PermohonanController::class, 'templatePenerima'])
+            ->middleware('bidang:distribusi,create')
+            ->name('permohonan.template-penerima');
+        Route::post('permohonan/pratinjau-excel', [PermohonanController::class, 'pratinjauExcel'])
+            ->middleware('bidang:distribusi,create')
+            ->name('permohonan.pratinjau-excel');
+        Route::get('permohonan/riwayat-penerima', [PermohonanController::class, 'riwayatPenerima'])
+            ->name('permohonan.riwayat-penerima');
         Route::post('permohonan', [PermohonanController::class, 'store'])
             ->middleware('bidang:distribusi,create')
             ->name('permohonan.store');
         Route::get('permohonan/{permohonan}', [PermohonanController::class, 'show'])->name('permohonan.show');
+        Route::get('permohonan/{permohonan}/edit', [PermohonanController::class, 'edit'])
+            ->middleware('bidang:distribusi,create')
+            ->name('permohonan.edit');
+        Route::post('permohonan/{permohonan}/perbarui', [PermohonanController::class, 'perbarui'])
+            ->middleware('bidang:distribusi,create')
+            ->name('permohonan.perbarui');
         Route::post('permohonan/{permohonan}/proses-langkah', [PermohonanController::class, 'prosesLangkah'])
             ->name('permohonan.proses-langkah');
+        Route::post('permohonan/{permohonan}/rollback', [PermohonanController::class, 'rollback'])
+            ->name('permohonan.rollback');
         Route::post('permohonan/{permohonan}/tolak', [PermohonanController::class, 'tolak'])
             ->name('permohonan.tolak');
         Route::get('permohonan/{permohonan}/lembar-disposisi', [PermohonanController::class, 'lembarDisposisiPdf'])
@@ -60,23 +81,8 @@ Route::middleware(['auth', 'bidang:distribusi,view'])
             ->middleware('bidang:distribusi,print')
             ->name('permohonan.tanda-terima');
 
-        Route::get('penyaluran', [PenyaluranController::class, 'index'])->name('penyaluran.index');
-        Route::get('penyaluran/buat', [PenyaluranController::class, 'create'])
-            ->middleware('bidang:distribusi,create')
-            ->name('penyaluran.create');
-        Route::post('penyaluran/cek-saldo', [PenyaluranController::class, 'cekSaldo'])
-            ->name('penyaluran.cek-saldo');
-        Route::post('penyaluran/draft', [PenyaluranController::class, 'storeDraft'])
-            ->middleware('bidang:distribusi,create')
-            ->name('penyaluran.draft');
-        Route::post('penyaluran/{penyaluran}/setujui', [PenyaluranController::class, 'setujui'])
-            ->middleware('bidang:distribusi,approve')
-            ->name('penyaluran.setujui');
-        Route::post('penyaluran/{penyaluran}/cairkan', [PenyaluranController::class, 'cairkan'])
-            ->name('penyaluran.cairkan');
-        Route::post('penyaluran/{penyaluran}/batalkan', [PenyaluranController::class, 'batalkan'])
-            ->middleware('bidang:distribusi,approve')
-            ->name('penyaluran.batalkan');
+        // Form penyaluran manual ditiadakan; data penyaluran bersumber dari permohonan bantuan.
+        Route::get('penyaluran', fn () => to_route('distribusi.permohonan.index', ['status' => 'dicairkan']))->name('penyaluran.index');
 
         Route::get('berita-acara', [BeritaAcaraPenyaluranController::class, 'index'])->name('berita-acara.index');
         Route::post('berita-acara', [BeritaAcaraPenyaluranController::class, 'store'])

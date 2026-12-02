@@ -198,7 +198,7 @@
 
     <table class="tabel-info">
         <tr>
-            <th colspan="2">I. Data Pemohon</th>
+            <th colspan="2">I. Data Pemohon ({{ ($permohonan->jenis_pemohon ?? 'perorangan') === 'lembaga' ? 'Lembaga' : 'Perorangan' }})</th>
         </tr>
         <tr>
             <td class="lbl">Nama Pemohon</td>
@@ -225,11 +225,16 @@
 
     <table class="tabel-info">
         <tr>
-            <th colspan="2">II. Penerima Manfaat (Mustahik) &amp; Permohonan</th>
+            <th colspan="2">II. Penerima Manfaat &amp; Permohonan</th>
         </tr>
         <tr>
-            <td class="lbl">Nama Mustahik</td>
-            <td><strong>{{ $permohonan->mustahik?->nama ?? '-' }}</strong> ({{ $permohonan->mustahik?->kode ?? '-' }})</td>
+            <td class="lbl">Nama Penerima Manfaat</td>
+            <td>
+                <strong>{{ $permohonan->mustahik?->nama ?? '-' }}</strong> ({{ $permohonan->mustahik?->kode ?? '-' }})
+                @if (($permohonan->jumlah_pm ?? 1) > 1)
+                    <span>- Total {{ (int) $permohonan->jumlah_pm }} PM</span>
+                @endif
+            </td>
         </tr>
         <tr>
             <td class="lbl">Wilayah / Alamat</td>
@@ -244,20 +249,29 @@
             </td>
         </tr>
         <tr>
-            <td class="lbl">Program &amp; Dana</td>
+            <td class="lbl">Program &amp; Kegiatan</td>
             <td>
                 {{ $permohonan->program?->nama ?? '-' }}
-                ({{ $permohonan->jenisDana?->nama ?? '-' }}{{ $permohonan->asnaf ? ' - '.$permohonan->asnaf->nama : '' }})
+                @if ($permohonan->kegiatan)
+                    - {{ $permohonan->kegiatan->nama }}
+                @endif
+                ({{ $permohonan->sumberDana?->nama ?? ($permohonan->jenisDana?->nama ?? 'Sumber ditentukan Kabag') }}{{ $permohonan->asnaf ? ' - '.$permohonan->asnaf->nama : '' }})
             </td>
         </tr>
         <tr>
-            <td class="lbl">Nominal Diajukan</td>
-            <td><strong>Rp {{ number_format((int) $permohonan->nominal_diajukan, 0, ',', '.') }}</strong></td>
+            <td class="lbl">Nominal Permohonan</td>
+            <td>
+                @if ($permohonan->nominal_diajukan)
+                    <strong>Rp {{ number_format((int) $permohonan->nominal_diajukan, 0, ',', '.') }}</strong>
+                @else
+                    <em>Tidak dicantumkan</em>
+                @endif
+            </td>
         </tr>
-        @if ($permohonan->uraian)
+        @if ($permohonan->perihal || $permohonan->uraian)
             <tr>
-                <td class="lbl">Keperluan</td>
-                <td>{{ $permohonan->uraian }}</td>
+                <td class="lbl">Perihal / Keterangan</td>
+                <td>{{ $permohonan->perihal ?: $permohonan->uraian }}</td>
             </tr>
         @endif
     </table>

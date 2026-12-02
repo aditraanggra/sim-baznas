@@ -38,8 +38,10 @@ function deteksiVarianDariStatus(status: string): StatusVariant {
     if (kunci.includes('tolak')) return 'ditolak';
     if (kunci.includes('habis')) return 'habis';
     if (kunci.includes('final') || kunci.includes('sahkan') || kunci.includes('cair') || kunci.includes('selesai')) return 'final';
-    if (kunci.includes('setuju') || kunci.includes('acc')) return 'disetujui';
-    if (kunci.includes('tunggu') || kunci.includes('asesmen') || kunci.includes('verifikasi')) return 'warning';
+    if (kunci.includes('tersedia') || kunci.includes('setuju') || kunci.includes('acc')) return 'disetujui';
+    if (kunci.includes('revisi') || kunci.includes('kembali') || kunci.includes('tunggu') || kunci.includes('asesmen') || kunci.includes('verifikasi')) {
+        return 'warning';
+    }
     if (kunci.includes('aju') || kunci.includes('disposisi') || kunci.includes('proses')) return 'diproses';
     return 'draft';
 }

@@ -20,12 +20,12 @@ return [
     ],
 
     // Format nomor dapat diganti sewaktu-waktu tanpa mengubah kode Action atau database (K15).
-    // Token: {urut}, {urut:N}, {jenis}, {lembaga}, {tahun}, {tahun_pendek}, {bulan}, {romawi_bulan}, {tanggal}, {bidang}, {kode}
+    // Token: {urut}, {urut:N}, {jenis}, {lembaga}, {tahun}, {tahun_pendek}, {tahun_hijriyah}, {bulan}, {romawi_bulan}, {tanggal}, {bidang}, {kode}
     'format' => [
         'kwitansi' => 'KW/{lembaga}/{tahun}/{romawi_bulan}/{urut:5}',
         'penerimaan' => 'PNR/{lembaga}/{tahun}/{romawi_bulan}/{urut:5}',
         'ba_penerimaan' => 'BA-PNR/{lembaga}/{tahun}/{romawi_bulan}/{urut:4}',
-        'permohonan' => 'PRM/{lembaga}/{tahun}/{romawi_bulan}/{urut:4}',
+        'permohonan' => '{urut:4}/PNY/{lembaga}/{romawi_bulan}/{tahun_pendek}/{tahun_hijriyah}',
         'penyaluran' => 'PNY/{lembaga}/{tahun}/{romawi_bulan}/{urut:4}',
         'ba_penyaluran' => 'BA-PNY/{lembaga}/{tahun}/{romawi_bulan}/{urut:4}',
         'disposisi' => 'DSP/{lembaga}/{tahun}/{romawi_bulan}/{urut:4}',

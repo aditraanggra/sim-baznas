@@ -70,42 +70,47 @@
         font-weight: bold;
     }
     .ruang-paraf {
-        height: 38pt;
+        height: 36pt;
     }
 </style>
 @endpush
 
 @section('konten')
     <div class="judul-disposisi">LEMBAR DISPOSISI PERMOHONAN BANTUAN</div>
-    <div class="subjudul-disposisi">Nomor Register: <strong>{{ $permohonan->nomor }}</strong> | Tanggal: {{ $permohonan->tanggal?->translatedFormat('d F Y') }}</div>
+    <div class="subjudul-disposisi">No. Agenda: <strong>{{ $permohonan->nomor }}</strong> | Tanggal: {{ $permohonan->tanggal?->translatedFormat('d F Y') }}</div>
 
     @php
         $progNama = strtolower($permohonan->program?->nama ?? '');
         $asnafKode = strtoupper($permohonan->asnaf?->kode ?? '');
-        $asnafNama = strtoupper($permohonan->asnaf?->nama ?? '');
+        $sumberKode = strtoupper($permohonan->sumberDana?->kode ?? '');
         $jenisDana = strtoupper($permohonan->jenisDana?->nama ?? '');
 
-        // 5 Pilar BAZNAS Cianjur:
-        // Makmur (Ekonomi), Cerdas (Pendidikan), Takwa (Dakwah), Sehat (Kesehatan), Peduli (Kemanusiaan)
         $isMakmur = str_contains($progNama, 'ekonomi') || str_contains($progNama, 'makmur');
         $isCerdas = str_contains($progNama, 'pendidikan') || str_contains($progNama, 'cerdas');
         $isTakwa = str_contains($progNama, 'dakwah') || str_contains($progNama, 'takwa') || str_contains($progNama, 'advokasi');
         $isSehat = str_contains($progNama, 'kesehatan') || str_contains($progNama, 'sehat');
         $isPeduli = str_contains($progNama, 'kemanusiaan') || str_contains($progNama, 'peduli');
+
+        $jumlahPm = (int) ($permohonan->jumlah_pm ?? 1);
     @endphp
 
     <table class="tabel-kotak">
         <tr>
-            <th colspan="4" style="background-color: #e8e8e8; font-size: 8.5pt;">I. PENERIMA MANFAAT (MUSTAHIK) &amp; DATA PEMOHON</th>
+            <th colspan="4" style="background-color: #e8e8e8; font-size: 8.5pt;">I. PENERIMA MANFAAT &amp; DATA PEMOHON</th>
         </tr>
         <tr>
-            <td style="width: 22%;"><strong>Nama Mustahik</strong></td>
-            <td style="width: 38%;"><strong>{{ $permohonan->mustahik?->nama }}</strong> ({{ $permohonan->mustahik?->kode }})</td>
-            <td style="width: 18%;"><strong>Telp. Mustahik</strong></td>
+            <td style="width: 22%;"><strong>Nama Penerima Manfaat</strong></td>
+            <td style="width: 38%;">
+                <strong>{{ $permohonan->mustahik?->nama }}</strong> ({{ $permohonan->mustahik?->kode }})
+                @if ($jumlahPm > 1)
+                    <br><span style="font-size: 7pt;">Total: <strong>{{ $jumlahPm }} PM</strong> (lihat daftar terlampir)</span>
+                @endif
+            </td>
+            <td style="width: 18%;"><strong>Telp. Penerima</strong></td>
             <td style="width: 22%;">{{ $permohonan->mustahik?->telepon ?: '-' }}</td>
         </tr>
         <tr>
-            <td><strong>Alamat Mustahik</strong></td>
+            <td><strong>Alamat Penerima Manfaat</strong></td>
             <td colspan="3">
                 {{ $permohonan->mustahik?->alamat ?: '-' }}
                 @if ($permohonan->mustahik?->desa)
@@ -117,7 +122,7 @@
             </td>
         </tr>
         <tr>
-            <td><strong>Data Pemohon</strong></td>
+            <td><strong>Pemohon ({{ ($permohonan->jenis_pemohon ?? 'perorangan') === 'lembaga' ? 'Lembaga' : 'Perorangan' }})</strong></td>
             <td>
                 @if ($permohonan->pemohon_sama_mustahik)
                     <em>Sama dengan Penerima Manfaat ({{ $permohonan->mustahik?->nama }})</em>
@@ -133,39 +138,45 @@
             <td>{{ $permohonan->teleponPemohonEfektif() ?: '-' }}</td>
         </tr>
         <tr>
-            <td><strong>Perihal / Uraian</strong></td>
-            <td colspan="3">{{ $permohonan->uraian ?: ($permohonan->program?->nama ?? 'Bantuan ZIS') }}</td>
+            <td><strong>Perihal Permohonan</strong></td>
+            <td colspan="3">
+                <strong>{{ $permohonan->perihal ?: ($permohonan->program?->nama ?? 'Bantuan ZIS') }}</strong>
+                @if ($permohonan->uraian)
+                    <div style="font-size: 7pt; color: #333; margin-top: 2pt;">{{ $permohonan->uraian }}</div>
+                @endif
+            </td>
         </tr>
         <tr>
-            <td><strong>Nominal Diajukan</strong></td>
-            <td><strong>Rp {{ number_format((int) $permohonan->nominal_diajukan, 0, ',', '.') }}</strong></td>
-            <td><strong>Nominal Disetujui</strong></td>
+            <td><strong>Program &amp; Kegiatan</strong></td>
+            <td>{{ $permohonan->program?->nama ?? '-' }} @if ($permohonan->kegiatan) - {{ $permohonan->kegiatan->nama }} @endif</td>
+            <td><strong>Jumlah PM</strong></td>
+            <td><strong>{{ number_format($jumlahPm, 0, ',', '.') }} PM</strong></td>
+        </tr>
+        <tr>
+            <td><strong>Nominal Permohonan</strong></td>
             <td>
-                @if ($permohonan->nominal_disetujui)
+                @if ($permohonan->nominal_diajukan)
+                    <strong>Rp {{ number_format((int) $permohonan->nominal_diajukan, 0, ',', '.') }}</strong>
+                @else
+                    <em>Tidak dicantumkan</em>
+                @endif
+            </td>
+            <td><strong>Nominal ACC / Realisasi</strong></td>
+            <td>
+                @if ($permohonan->nominal_realisasi)
+                    <strong style="color: #0b6b32;">Rp {{ number_format((int) $permohonan->nominal_realisasi, 0, ',', '.') }}</strong>
+                @elseif ($permohonan->nominal_disetujui)
                     <strong style="color: #0b6b32;">Rp {{ number_format((int) $permohonan->nominal_disetujui, 0, ',', '.') }}</strong>
                 @else
                     <em>Dalam proses</em>
                 @endif
             </td>
         </tr>
-        <tr>
-            <td><strong>Mata Pencaharian</strong></td>
-            <td colspan="3">
-                <span class="cb-item"><span class="cb-box"></span> Karyawan</span>
-                <span class="cb-item"><span class="cb-box"></span> Petani</span>
-                <span class="cb-item"><span class="cb-box"></span> Nelayan</span>
-                <span class="cb-item"><span class="cb-box"></span> Penyedia Jasa</span>
-                <span class="cb-item"><span class="cb-box"></span> Pedagang</span>
-                <span class="cb-item"><span class="cb-box"></span> Peternak</span>
-                <span class="cb-item"><span class="cb-box"></span> Buruh Harian Lepas</span>
-                <span class="cb-item"><span class="cb-box"></span> Lainnya</span>
-            </td>
-        </tr>
     </table>
 
     <table class="tabel-kotak">
         <tr>
-            <th colspan="2" style="background-color: #e8e8e8; font-size: 8.5pt;">II. KLASIFIKASI PROGRAM & ASNAF BAZNAS CIANJUR</th>
+            <th colspan="2" style="background-color: #e8e8e8; font-size: 8.5pt;">II. KLASIFIKASI PROGRAM, SUMBER DANA &amp; ASNAF</th>
         </tr>
         <tr>
             <td style="width: 24%;"><strong>5 Pilar Program</strong></td>
@@ -180,13 +191,14 @@
         <tr>
             <td><strong>Sumber Dana</strong></td>
             <td>
-                <span class="cb-item"><span class="cb-box {{ str_contains($jenisDana, 'ZAKAT') ? 'checked' : '' }}">{!! str_contains($jenisDana, 'ZAKAT') ? '&#10003;' : '' !!}</span> Zakat</span>
-                <span class="cb-item"><span class="cb-box"></span> Zakat via UPZ</span>
-                <span class="cb-item"><span class="cb-box {{ str_contains($jenisDana, 'INFAK') ? 'checked' : '' }}">{!! str_contains($jenisDana, 'INFAK') ? '&#10003;' : '' !!}</span> Infak Terikat</span>
-                <span class="cb-item"><span class="cb-box"></span> Infak via UPZ</span>
-                <span class="cb-item"><span class="cb-box"></span> Infak Tidak Terikat</span>
-                <span class="cb-item"><span class="cb-box {{ str_contains($jenisDana, 'DSKL') ? 'checked' : '' }}">{!! str_contains($jenisDana, 'DSKL') ? '&#10003;' : '' !!}</span> DSKL</span>
-                <span class="cb-item"><span class="cb-box {{ str_contains($jenisDana, 'CSR') ? 'checked' : '' }}">{!! str_contains($jenisDana, 'CSR') ? '&#10003;' : '' !!}</span> CSR</span>
+                <strong>{{ $permohonan->sumberDana?->nama ?? ($permohonan->jenisDana?->nama ?? 'Belum ditentukan') }}</strong>
+                <div style="margin-top: 2pt;">
+                    <span class="cb-item"><span class="cb-box {{ in_array($sumberKode, ['ZF', 'ZM'], true) || str_contains($jenisDana, 'ZAKAT') ? 'checked' : '' }}">{!! in_array($sumberKode, ['ZF', 'ZM'], true) || str_contains($jenisDana, 'ZAKAT') ? '&#10003;' : '' !!}</span> Zakat (Fitrah/Mal)</span>
+                    <span class="cb-item"><span class="cb-box {{ $sumberKode === 'IFT' ? 'checked' : '' }}">{!! $sumberKode === 'IFT' ? '&#10003;' : '' !!}</span> Infak Terikat</span>
+                    <span class="cb-item"><span class="cb-box {{ $sumberKode === 'IFTT' ? 'checked' : '' }}">{!! $sumberKode === 'IFTT' ? '&#10003;' : '' !!}</span> Infak Tidak Terikat</span>
+                    <span class="cb-item"><span class="cb-box {{ in_array($sumberKode, ['FDY', 'KRB', 'KA', 'KFT'], true) || str_contains($jenisDana, 'DSKL') ? 'checked' : '' }}">{!! in_array($sumberKode, ['FDY', 'KRB', 'KA', 'KFT'], true) || str_contains($jenisDana, 'DSKL') ? '&#10003;' : '' !!}</span> DSKL</span>
+                    <span class="cb-item"><span class="cb-box {{ $sumberKode === 'CSR' || str_contains($jenisDana, 'CSR') ? 'checked' : '' }}">{!! $sumberKode === 'CSR' || str_contains($jenisDana, 'CSR') ? '&#10003;' : '' !!}</span> CSR</span>
+                </div>
             </td>
         </tr>
         <tr>
@@ -207,37 +219,30 @@
     <table class="tabel-pimpinan">
         <thead>
             <tr>
-                <th colspan="3" style="background-color: #e8e8e8; font-size: 8.5pt;">III. LEMBAR DISPOSISI PERSETUJUAN BESARAN BANTUAN</th>
+                <th colspan="3" style="background-color: #e8e8e8; font-size: 8.5pt;">III. LEMBAR DISPOSISI &amp; PERSETUJUAN BESARAN BANTUAN</th>
             </tr>
             <tr>
-                <th style="width: 33.3%;">1. KEPALA BAGIAN PENDIS PENDAG<br><span style="font-size: 6.5pt; font-weight: normal;">(Hasil Asesmen & Rekomendasi)</span></th>
-                <th style="width: 33.3%;">2. WAKIL KETUA II<br><span style="font-size: 6.5pt; font-weight: normal;">(Ajuan Besaran Bantuan)</span></th>
-                <th style="width: 33.4%;">3. KETUA BAZNAS<br><span style="font-size: 6.5pt; font-weight: normal;">(ACC & Keputusan Besaran)</span></th>
+                <th style="width: 33.3%;">1. KEPALA BAGIAN PENDIS PENDAG<br><span style="font-size: 6.5pt; font-weight: normal;">(Penentuan Sumber Dana &amp; Telaah)</span></th>
+                <th style="width: 33.3%;">2. WAKIL KETUA<br><span style="font-size: 6.5pt; font-weight: normal;">(Disposisi &amp; Usulan Besaran)</span></th>
+                <th style="width: 33.4%;">3. KETUA BAZNAS<br><span style="font-size: 6.5pt; font-weight: normal;">(ACC &amp; Keputusan Besaran)</span></th>
             </tr>
         </thead>
         <tbody>
             <tr>
                 <td>
-                    <div><strong>Rekomendasi Besaran:</strong></div>
-                    <div style="font-size: 8.5pt; margin: 2pt 0;">
-                        @if ($permohonan->nominal_disetujui)
-                            Rp {{ number_format((int) $permohonan->nominal_disetujui, 0, ',', '.') }}
-                        @else
-                            Rp ........................................
-                        @endif
-                    </div>
-                    <div style="margin-top: 4pt;"><strong>Catatan Asesmen:</strong></div>
+                    <div><strong>Sumber Dana:</strong> {{ $permohonan->sumberDana?->nama ?? '-' }}</div>
+                    <div style="margin-top: 3pt;"><strong>Catatan Telaah:</strong></div>
                     <div style="min-height: 24pt; font-size: 7pt; color: #333;">
                         {{ $permohonan->catatan_asesmen ?: '-' }}
                     </div>
                     <div class="ruang-paraf"></div>
                     <div style="text-align: center; border-top: 0.5pt solid #000; padding-top: 2pt;">
-                        <strong>Kabag Pendis & Pendag</strong><br>
+                        <strong>Kabag Pendis &amp; Pendag</strong><br>
                         <span style="font-size: 6.5pt;">Tanggal: ................................</span>
                     </div>
                 </td>
                 <td>
-                    <div><strong>Ajuan Besaran Bantuan:</strong></div>
+                    <div><strong>Usulan Besaran Bantuan:</strong></div>
                     <div style="font-size: 8.5pt; margin: 2pt 0;">
                         @if ($permohonan->nominal_disetujui)
                             Rp {{ number_format((int) $permohonan->nominal_disetujui, 0, ',', '.') }}
@@ -247,11 +252,11 @@
                     </div>
                     <div style="margin-top: 4pt;"><strong>Catatan / Disposisi:</strong></div>
                     <div style="min-height: 24pt; font-size: 7pt; color: #333;">
-                        Setuju diajukan bantuan sesuai hasil asesmen lapangan.
+                        Diajukan untuk persetujuan Ketua.
                     </div>
                     <div class="ruang-paraf"></div>
                     <div style="text-align: center; border-top: 0.5pt solid #000; padding-top: 2pt;">
-                        <strong>Wakil Ketua II</strong><br>
+                        <strong>{{ config("sisfozis.peran.".($permohonan->waka_tujuan_peran ?: 'waka_2').".nama", 'Wakil Ketua II') }}</strong><br>
                         <span style="font-size: 6.5pt;">Tanggal: ................................</span>
                     </div>
                 </td>
@@ -266,7 +271,7 @@
                     </div>
                     <div style="margin-top: 4pt;"><strong>Instruksi Ketua:</strong></div>
                     <div style="min-height: 24pt; font-size: 7pt; color: #333;">
-                        Disetujui. Lanjutkan proses pencairan dan serah terima bantuan.
+                        Disetujui untuk diproses Staff Pendis/Pendag.
                     </div>
                     <div class="ruang-paraf"></div>
                     <div style="text-align: center; border-top: 0.5pt solid #000; padding-top: 2pt;">
@@ -295,7 +300,7 @@
                     <td class="tengah">{{ $idx + 1 }}</td>
                     <td>{{ $d->nomor }}</td>
                     <td>{{ $d->dariUser?->name ?? '-' }}</td>
-                    <td>{{ $d->keUser?->name ?? $d->ke_peran ?? '-' }}</td>
+                    <td>{{ $d->keUser?->name ?? ($d->ke_peran ? config("sisfozis.peran.{$d->ke_peran}.nama", $d->ke_peran) : '-') }}</td>
                     <td>{{ $d->waktu_tindak_lanjut?->format('d/m/Y H:i') ?? $d->created_at?->format('d/m/Y H:i') }}</td>
                     <td>{{ $d->instruksi ?: ($d->catatan ?: '-') }}</td>
                 </tr>

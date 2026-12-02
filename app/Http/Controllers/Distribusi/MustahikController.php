@@ -74,7 +74,7 @@ class MustahikController extends Controller
         $mustahik = $action->jalankan($request->all());
 
         return back()
-            ->with('sukses', "Data mustahik {$mustahik->nama} ({$mustahik->kode}) berhasil disimpan.")
+            ->with('sukses', "Data penerima manfaat {$mustahik->nama} ({$mustahik->kode}) berhasil disimpan.")
             ->with('mustahik_baru_id', $mustahik->id);
     }
 
@@ -157,7 +157,7 @@ class MustahikController extends Controller
             'catatan_verifikasi' => $request->input('catatan_verifikasi'),
         ]);
 
-        return back()->with('sukses', 'Status verifikasi mustahik berhasil diperbarui.');
+        return back()->with('sukses', 'Status verifikasi penerima manfaat berhasil diperbarui.');
     }
 
     public function unggahDokumen(Request $request, Mustahik $mustahik, UnggahDokumenMustahik $action): RedirectResponse
@@ -169,6 +169,6 @@ class MustahikController extends Controller
             'keterangan' => $request->input('keterangan'),
         ]);
 
-        return back()->with('sukses', 'Dokumen pendukung mustahik berhasil diunggah.');
+        return back()->with('sukses', 'Dokumen pendukung penerima manfaat berhasil diunggah.');
     }
 }

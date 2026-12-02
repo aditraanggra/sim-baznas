@@ -18,17 +18,28 @@ class Permohonan extends Model
         'kode_tracking',
         'tanggal',
         'mustahik_id',
+        'jenis_pemohon',
         'pemohon_sama_mustahik',
         'pemohon_nama',
         'pemohon_telepon',
         'pemohon_hubungan',
         'pemohon_alamat',
         'program_id',
+        'kegiatan_id',
         'sub_bidang',
         'jenis_dana_id',
+        'sumber_dana_id',
         'asnaf_id',
+        'perihal',
+        'jumlah_pm',
         'nominal_diajukan',
         'nominal_disetujui',
+        'nominal_realisasi',
+        'tanggal_realisasi',
+        'penerima_bantuan_tipe',
+        'penerima_bantuan_nama',
+        'penerima_bantuan_hubungan',
+        'waka_tujuan_peran',
         'status_kode',
         'status_publik',
         'langkah_sekarang',
@@ -46,9 +57,12 @@ class Permohonan extends Model
     {
         return [
             'tanggal' => 'date',
+            'tanggal_realisasi' => 'date',
             'pemohon_sama_mustahik' => 'boolean',
+            'jumlah_pm' => 'integer',
             'nominal_diajukan' => 'integer',
             'nominal_disetujui' => 'integer',
+            'nominal_realisasi' => 'integer',
             'langkah_sekarang' => 'integer',
             'keuangan_siap_at' => 'datetime',
         ];
@@ -69,17 +83,17 @@ class Permohonan extends Model
     }
 
     /**
-     * Pemetaan 8 status internal K8 -> 7 status publik Q-14.
+     * Pemetaan 7 langkah status internal ke status publik.
      */
     public static function statusPublikUntuk(string $statusKode): string
     {
         return match ($statusKode) {
-            'diajukan' => 'diajukan',
-            'disposisi_ketua' => 'disposisi',
-            'asesmen_kabag' => 'verifikasi',
-            'ajuan_waka_2' => 'acc_pimpinan',
-            'acc_ketua', 'minta_keuangan' => 'disetujui',
-            'diterima_mustahik' => 'dicairkan',
+            'revisi_pelayanan', 'diajukan' => 'diajukan',
+            'asesmen' => 'verifikasi',
+            'disposisi_waka' => 'disposisi',
+            'acc_ketua' => 'acc_pimpinan',
+            'proses_staf', 'dana_tersedia' => 'disetujui',
+            'dicairkan', 'diterima_mustahik' => 'dicairkan',
             'ditolak' => 'ditolak',
             default => 'diajukan',
         };
@@ -89,14 +103,111 @@ class Permohonan extends Model
     {
         return match ($statusPublik) {
             'diajukan' => 'Permohonan Diajukan',
-            'disposisi' => 'Dalam Disposisi Pimpinan',
-            'verifikasi' => 'Verifikasi dan Asesmen Lapangan',
-            'acc_pimpinan' => 'Pembahasan Pimpinan',
-            'disetujui' => 'Permohonan Disetujui',
-            'dicairkan' => 'Bantuan Telah Diserahkan',
+            'disposisi' => 'Telaah dan Disposisi Pimpinan',
+            'verifikasi' => 'Proses Asesmen Lapangan',
+            'acc_pimpinan' => 'Menunggu Persetujuan Ketua',
+            'disetujui' => 'Disetujui dan Siap Pencairan',
+            'dicairkan' => 'Bantuan Telah Disalurkan',
             'ditolak' => 'Permohonan Tidak Disetujui',
             default => 'Dalam Proses',
         };
+    }
+
+    public static function labelStatusUntuk(string $statusKode): string
+    {
+        return match ($statusKode) {
+            'revisi_pelayanan' => 'Revisi Pelayanan Mustahik',
+            'diajukan' => 'Diajukan (Menunggu Kabag)',
+            'asesmen' => 'Proses Asesmen',
+            'disposisi_waka' => 'Disposisi Wakil Ketua',
+            'acc_ketua' => 'Menunggu ACC Ketua',
+            'proses_staf' => 'Proses Staff & Keuangan',
+            'dana_tersedia' => 'Dana Tersedia',
+            'dicairkan', 'diterima_mustahik' => 'Dicairkan',
+            'ditolak' => 'Ditolak',
+            default => str_replace('_', ' ', $statusKode),
+        };
+    }
+
+    public function adalahDicairkan(): bool
+    {
+        return in_array($this->status_kode, ['dicairkan', 'diterima_mustahik'], true);
+    }
+
+    public function bolehRollbackOleh(User $user): bool
+    {
+        if ($this->adalahDicairkan() || $this->status_kode === 'revisi_pelayanan') {
+            return false;
+        }
+
+        if ($user->hasAnyRole(['kabag_pendis_pendag', 'ketua', 'admin'])) {
+            return true;
+        }
+
+        return match ($this->status_kode) {
+            'asesmen' => $this->petugas_lapangan_id === $user->id
+                || $user->hasAnyRole(['staf_pendistribusian', 'staf_pendayagunaan']),
+            'disposisi_waka' => $user->hasRole($this->waka_tujuan_peran ?: 'waka_2'),
+            'proses_staf' => $user->hasAnyRole(['staf_pendistribusian', 'staf_pendayagunaan']),
+            'dana_tersedia' => $user->hasRole('pelayanan_mustahik'),
+            default => false,
+        };
+    }
+
+    /**
+     * Daftar tahap tujuan rollback yang tersedia berdasarkan status permohonan saat ini.
+     *
+     * @return list<array{status_kode: string, langkah: int, label: string}>
+     */
+    public function opsiRollback(): array
+    {
+        if ($this->adalahDicairkan() || $this->status_kode === 'revisi_pelayanan') {
+            return [];
+        }
+
+        $semuaTahap = [
+            1 => ['status_kode' => 'revisi_pelayanan', 'langkah' => 1, 'label' => 'Tahap 1: Revisi Pelayanan Mustahik'],
+            2 => ['status_kode' => 'diajukan', 'langkah' => 2, 'label' => 'Tahap 2: Telaah Kepala Bagian'],
+            3 => ['status_kode' => 'asesmen', 'langkah' => 3, 'label' => 'Tahap 3: Proses Asesmen'],
+            4 => ['status_kode' => 'disposisi_waka', 'langkah' => 4, 'label' => 'Tahap 4: Disposisi Wakil Ketua'],
+            5 => ['status_kode' => 'acc_ketua', 'langkah' => 5, 'label' => 'Tahap 5: ACC Ketua'],
+            6 => ['status_kode' => 'proses_staf', 'langkah' => 6, 'label' => 'Tahap 6: Staff & Keuangan'],
+        ];
+
+        if ($this->status_kode === 'ditolak') {
+            $maxLangkah = (int) (
+                $this->disposisi()->where('status', 'ditolak')->latest('id')->value('langkah')
+                ?? $this->disposisi()->latest('id')->value('langkah')
+                ?? 2
+            );
+            $maxLangkah = max(2, min($maxLangkah, 6));
+
+            if ($this->sumber_dana_id === null) {
+                $maxLangkah = min($maxLangkah, 2);
+            }
+            if ($this->nominal_disetujui === null) {
+                $maxLangkah = min($maxLangkah, 5);
+            }
+
+            $hasil = [];
+            for ($langkah = 1; $langkah <= $maxLangkah; $langkah++) {
+                $hasil[] = $semuaTahap[$langkah];
+            }
+
+            return $hasil;
+        }
+
+        $batas = min((int) $this->langkah_sekarang - 1, 6);
+        if ($batas < 1) {
+            return [];
+        }
+
+        $hasil = [];
+        for ($langkah = 1; $langkah <= $batas; $langkah++) {
+            $hasil[] = $semuaTahap[$langkah];
+        }
+
+        return $hasil;
     }
 
     public function mustahik(): BelongsTo
@@ -109,9 +220,19 @@ class Permohonan extends Model
         return $this->belongsTo(Program::class, 'program_id');
     }
 
+    public function kegiatan(): BelongsTo
+    {
+        return $this->belongsTo(Kegiatan::class, 'kegiatan_id');
+    }
+
     public function jenisDana(): BelongsTo
     {
         return $this->belongsTo(JenisDana::class, 'jenis_dana_id');
+    }
+
+    public function sumberDana(): BelongsTo
+    {
+        return $this->belongsTo(SumberDana::class, 'sumber_dana_id');
     }
 
     public function asnaf(): BelongsTo
@@ -134,9 +255,29 @@ class Permohonan extends Model
         return $this->hasMany(PermohonanDokumen::class, 'permohonan_id');
     }
 
+    public function berkas(): HasMany
+    {
+        return $this->hasMany(PermohonanDokumen::class, 'permohonan_id')->where('kategori', 'berkas');
+    }
+
+    public function berkasAsesmen(): HasMany
+    {
+        return $this->hasMany(PermohonanDokumen::class, 'permohonan_id')->where('kategori', 'asesmen');
+    }
+
+    public function dokumentasi(): HasMany
+    {
+        return $this->hasMany(PermohonanDokumen::class, 'permohonan_id')->where('kategori', 'dokumentasi');
+    }
+
+    public function penerimaManfaat(): HasMany
+    {
+        return $this->hasMany(PermohonanPenerimaManfaat::class, 'permohonan_id')->orderBy('urutan')->orderBy('id');
+    }
+
     public function disposisi(): HasMany
     {
-        return $this->hasMany(Disposisi::class, 'permohonan_id')->orderBy('langkah')->orderBy('id');
+        return $this->hasMany(Disposisi::class, 'permohonan_id')->orderBy('id');
     }
 
     public function statusLog(): HasMany

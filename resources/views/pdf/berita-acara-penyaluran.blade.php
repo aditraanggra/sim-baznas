@@ -64,7 +64,7 @@
             <tr>
                 <th style="width: 6%">No</th>
                 <th style="width: 22%">Nomor Penyaluran</th>
-                <th>Mustahik</th>
+                <th>Penerima Manfaat</th>
                 <th style="width: 20%">Program</th>
                 <th class="kanan" style="width: 20%">Total (Rp)</th>
             </tr>

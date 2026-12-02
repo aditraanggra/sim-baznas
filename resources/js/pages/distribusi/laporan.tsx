@@ -85,7 +85,7 @@ export default function LaporanPendistribusian({ laporan, filter, program_list, 
     const kolom: DataTableColumn<BarisLaporan>[] = [
         { id: 'tanggal', header: 'Tanggal', cell: (r) => r.tanggal },
         { id: 'nomor', header: 'Nomor', cell: (r) => r.nomor_penyaluran },
-        { id: 'mustahik', header: 'Mustahik', cell: (r) => r.mustahik },
+        { id: 'mustahik', header: 'Penerima Manfaat', cell: (r) => r.mustahik },
         {
             id: 'program',
             header: 'Program',
@@ -227,7 +227,7 @@ export default function LaporanPendistribusian({ laporan, filter, program_list, 
                         <p className="text-foreground mt-1.5 text-2xl font-semibold tabular-nums">{formatAngka(laporan.jumlah_transaksi)}</p>
                     </div>
                     <div className="bg-card border-border rounded-2xl border p-4">
-                        <p className="text-muted-foreground text-xs font-medium">Mustahik Terbantu</p>
+                        <p className="text-muted-foreground text-xs font-medium">Penerima Manfaat Terbantu</p>
                         <p className="text-foreground mt-1.5 text-2xl font-semibold tabular-nums">{formatAngka(laporan.jumlah_mustahik)}</p>
                     </div>
                 </div>

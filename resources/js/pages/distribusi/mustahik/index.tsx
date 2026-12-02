@@ -15,7 +15,7 @@ import * as React from 'react';
 
 const breadcrumbs: BreadcrumbItem[] = [
     { title: 'Pendistribusian', href: '/distribusi' },
-    { title: 'Data Mustahik', href: '/distribusi/mustahik' },
+    { title: 'Data Penerima Manfaat', href: '/distribusi/mustahik' },
 ];
 
 interface MustahikRow {
@@ -115,7 +115,7 @@ export default function MustahikIndex({ mustahik, filter, asnaf_list, desa_list,
     const kolom: DataTableColumn<MustahikRow>[] = [
         {
             id: 'nama',
-            header: 'Mustahik',
+            header: 'Penerima Manfaat',
             cell: (r) => (
                 <div>
                     <Link href={route('distribusi.mustahik.show', r.id)} className="text-primary font-medium hover:underline">
@@ -146,18 +146,18 @@ export default function MustahikIndex({ mustahik, filter, asnaf_list, desa_list,
 
     return (
         <AppLayout breadcrumbs={breadcrumbs}>
-            <Head title="Data Mustahik" />
+            <Head title="Data Penerima Manfaat" />
 
             <div className="mx-auto flex w-full max-w-[1440px] flex-1 flex-col gap-5 p-4 sm:p-6">
                 <PageHeader
-                    title="Data Mustahik"
-                    description="Basis data penerima manfaat (perorangan atau lembaga) dengan enkripsi NIK dan multi-asnaf."
+                    title="Data Penerima Manfaat"
+                    description="Daftar penerima manfaat perorangan maupun lembaga, lengkap dengan NIK terenkripsi dan kategori asnaf."
                     breadcrumbs={breadcrumbs}
                     actions={
                         bisa_kelola && (
                             <Button type="button" className="h-9 gap-1.5" onClick={() => setDialogBuka(true)}>
                                 <Plus className="h-4 w-4" aria-hidden="true" />
-                                <span>Tambah Mustahik</span>
+                                <span>Tambah Penerima Manfaat</span>
                             </Button>
                         )
                     }
@@ -172,7 +172,7 @@ export default function MustahikIndex({ mustahik, filter, asnaf_list, desa_list,
                                 id="cari-mustahik"
                                 value={cari}
                                 onChange={(e) => setCari(e.target.value)}
-                                placeholder="Nama mustahik atau kode..."
+                                placeholder="Nama penerima manfaat atau kode..."
                                 className="h-9 pl-9"
                             />
                         </div>
@@ -197,7 +197,7 @@ export default function MustahikIndex({ mustahik, filter, asnaf_list, desa_list,
                 </form>
 
                 {mustahik.data.length === 0 ? (
-                    <EmptyState title="Belum Ada Data Mustahik" description="Tambahkan data mustahik baru untuk mencatat permohonan dan penyaluran." />
+                    <EmptyState title="Belum Ada Data Penerima Manfaat" description="Tambahkan penerima manfaat baru untuk mencatat permohonan bantuan." />
                 ) : (
                     <DataTable data={mustahik.data} columns={kolom} keyExtractor={(r) => r.id} />
                 )}
@@ -205,14 +205,14 @@ export default function MustahikIndex({ mustahik, filter, asnaf_list, desa_list,
                 <Dialog open={dialogBuka} onOpenChange={setDialogBuka}>
                     <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
                         <DialogHeader>
-                            <DialogTitle>Tambah Mustahik Baru</DialogTitle>
-                            <DialogDescription>NIK disimpan terenkripsi dengan pengecekan duplikat otomatis.</DialogDescription>
+                            <DialogTitle>Tambah Penerima Manfaat</DialogTitle>
+                            <DialogDescription>NIK disimpan terenkripsi dan otomatis dicek agar tidak ganda.</DialogDescription>
                         </DialogHeader>
 
                         <form onSubmit={simpan} className="space-y-4">
                             <div className="grid gap-3 sm:grid-cols-2">
                                 <div className="space-y-1.5">
-                                    <Label htmlFor="m-jenis">Jenis Mustahik</Label>
+                                    <Label htmlFor="m-jenis">Jenis Penerima Manfaat</Label>
                                     <Select value={form.data.jenis} onValueChange={(v) => form.setData('jenis', v)}>
                                         <SelectTrigger id="m-jenis">
                                             <SelectValue />
@@ -323,7 +323,7 @@ export default function MustahikIndex({ mustahik, filter, asnaf_list, desa_list,
                                     Batal
                                 </Button>
                                 <Button type="submit" disabled={form.processing}>
-                                    {form.processing ? 'Menyimpan...' : 'Simpan Mustahik'}
+                                    {form.processing ? 'Menyimpan...' : 'Simpan Penerima Manfaat'}
                                 </Button>
                             </DialogFooter>
                         </form>

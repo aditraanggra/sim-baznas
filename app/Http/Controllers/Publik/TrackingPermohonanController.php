@@ -54,6 +54,7 @@ class TrackingPermohonanController extends Controller
                         'pemohon_sama_mustahik' => (bool) $permohonan->pemohon_sama_mustahik,
                         'pemohon_samaran' => $identitas->samarkanNamaPublik($namaPemohon),
                         'penerima_manfaat_samaran' => $identitas->samarkanNamaPublik($namaMustahik),
+                        'jumlah_pm' => (int) ($permohonan->jumlah_pm ?? 1),
                         'program' => $permohonan->program?->nama ?? '-',
                         'status_publik' => $permohonan->status_publik,
                         'judul_status' => Permohonan::judulPublikUntuk($permohonan->status_publik),

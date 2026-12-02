@@ -7,18 +7,24 @@ use App\Models\BentukBantuan;
 use App\Models\BeritaAcaraPenyaluran;
 use App\Models\Concerns\MencatatAudit;
 use App\Models\Disposisi;
+use App\Models\Kegiatan;
 use App\Models\MetodeBayar;
 use App\Models\Penyaluran;
 use App\Models\PenyaluranItem;
 use App\Models\Permohonan;
+use App\Models\PermohonanDokumen;
 use App\Models\PermohonanStatusLog;
+use App\Models\Program;
 use App\Models\SumberDana;
 use App\Models\User;
+use App\Services\BerkasPrivatService;
 use App\Services\MakerChecker;
 use App\Services\NotifikasiService;
 use App\Services\PenomoranService;
 use App\Services\SaldoDanaService;
+use Carbon\Carbon;
 use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
@@ -33,23 +39,37 @@ class ProsesLangkahPermohonan extends Action
         private readonly PenomoranService $penomoran,
         private readonly NotifikasiService $notifikasi,
         private readonly SaldoDanaService $saldoService,
+        private readonly BerkasPrivatService $berkasService,
     ) {}
 
     public function jalankan(array $data): Permohonan
     {
         $tervalidasi = validator($data, [
             'permohonan_id' => ['required', 'integer', 'exists:permohonan,id'],
-            'aksi' => ['nullable', Rule::in(['teruskan', 'minta_dana_staf', 'siapkan_keuangan'])],
+            'aksi' => ['nullable', Rule::in(['teruskan', 'catat_permintaan', 'dana_tersedia'])],
+            'sumber_dana_id' => ['nullable', 'integer', 'exists:sumber_dana,id'],
+            'program_id' => ['nullable', 'integer', 'exists:program,id'],
+            'kegiatan_id' => ['nullable', 'integer', 'exists:kegiatan,id'],
+            'asnaf_id' => ['nullable', 'integer', 'exists:asnaf,id'],
+            'waka_tujuan_peran' => ['nullable', Rule::in(['waka_1', 'waka_2', 'waka_3', 'waka_4'])],
             'nominal_usulan' => ['nullable', 'integer', 'min:1'],
             'nominal_disetujui' => ['nullable', 'integer', 'min:1'],
+            'nominal_realisasi' => ['nullable', 'integer', 'min:1'],
+            'tanggal_realisasi' => ['nullable', 'date'],
+            'penerima_bantuan_tipe' => ['nullable', Rule::in(['penerima_manfaat', 'pemohon', 'orang_lain'])],
+            'penerima_bantuan_nama' => ['nullable', 'string', 'max:160'],
+            'penerima_bantuan_hubungan' => ['nullable', 'string', 'max:100'],
             'petugas_lapangan_id' => ['nullable', 'integer', 'exists:users,id'],
             'catatan_asesmen' => ['nullable', 'string', 'max:2000'],
             'instruksi' => ['nullable', 'string', 'max:1000'],
             'catatan' => ['nullable', 'string', 'max:1000'],
-            'sumber_dana_id' => ['nullable', 'integer', 'exists:sumber_dana,id'],
             'bentuk_bantuan_id' => ['nullable', 'integer', 'exists:bentuk_bantuan,id'],
             'metode_bayar_id' => ['nullable', 'integer', 'exists:metode_bayar,id'],
             'rekening_id' => ['nullable', 'integer', 'exists:rekening_bank,id'],
+            'berkas_asesmen' => ['nullable', 'array'],
+            'berkas_asesmen.*' => ['file', 'mimes:pdf,jpg,jpeg,png', 'max:5120'],
+            'dokumentasi' => ['nullable', 'array'],
+            'dokumentasi.*' => ['file', 'mimes:pdf,jpg,jpeg,png', 'max:5120'],
         ])->validate();
 
         $aksi = $tervalidasi['aksi'] ?? 'teruskan';
@@ -60,31 +80,32 @@ class ProsesLangkahPermohonan extends Action
         }
 
         return DB::transaction(function () use ($tervalidasi, $aksi, $user): Permohonan {
-            $permohonan = Permohonan::with('mustahik')->lockForUpdate()->findOrFail($tervalidasi['permohonan_id']);
+            $permohonan = Permohonan::with(['mustahik', 'penerimaManfaat'])->lockForUpdate()->findOrFail($tervalidasi['permohonan_id']);
 
-            if (in_array($permohonan->status_kode, ['diterima_mustahik', 'ditolak'], true)) {
+            if (in_array($permohonan->status_kode, ['dicairkan', 'diterima_mustahik', 'ditolak'], true)) {
                 throw ValidationException::withMessages([
-                    'status_kode' => 'Permohonan ini sudah selesai diproses dan tidak dapat diubah lagi.',
+                    'status_kode' => 'Permohonan ini sudah selesai diproses dan tidak bisa diubah lagi.',
                 ]);
             }
 
-            if ($aksi === 'siapkan_keuangan') {
-                return $this->siapkanDanaKeuangan($permohonan, $user, $tervalidasi);
+            if ($aksi === 'catat_permintaan') {
+                return $this->catatPermintaanKeuangan($permohonan, $user, $tervalidasi);
             }
 
-            if ($aksi === 'minta_dana_staf') {
-                return $this->ajukanDanaKeKeuangan($permohonan, $user, $tervalidasi);
+            if ($aksi === 'dana_tersedia') {
+                return $this->langkah6Ke7DanaTersedia($permohonan, $user, $tervalidasi);
             }
 
             return match ($permohonan->status_kode) {
-                'diajukan' => $this->langkah1Ke2($permohonan, $user, $tervalidasi),
-                'disposisi_ketua' => $this->langkah2Ke3($permohonan, $user, $tervalidasi),
-                'asesmen_kabag' => $this->langkah3Ke4($permohonan, $user, $tervalidasi),
-                'ajuan_waka_2' => $this->langkah4Ke5($permohonan, $user, $tervalidasi),
-                'acc_ketua' => $this->langkah5Ke6($permohonan, $user, $tervalidasi),
-                'minta_keuangan' => $this->langkah6Ke7($permohonan, $user, $tervalidasi),
+                'revisi_pelayanan' => $this->langkah1Ke2AjukanUlang($permohonan, $user, $tervalidasi),
+                'diajukan' => $this->langkah2Ke3KepalaBagian($permohonan, $user, $tervalidasi),
+                'asesmen' => $this->langkah3Ke4Asesmen($permohonan, $user, $tervalidasi),
+                'disposisi_waka' => $this->langkah4Ke5WakilKetua($permohonan, $user, $tervalidasi),
+                'acc_ketua' => $this->langkah5Ke6AccKetua($permohonan, $user, $tervalidasi),
+                'proses_staf' => $this->langkah6Ke7DanaTersedia($permohonan, $user, $tervalidasi),
+                'dana_tersedia' => $this->langkah7SelesaiPencairan($permohonan, $user, $tervalidasi),
                 default => throw ValidationException::withMessages([
-                    'status_kode' => "Status permohonan {$permohonan->status_kode} tidak memiliki transisi lanjutan.",
+                    'status_kode' => "Status permohonan {$permohonan->status_kode} tidak punya langkah lanjutan.",
                 ]),
             };
         });
@@ -106,14 +127,14 @@ class ProsesLangkahPermohonan extends Action
         $petugas = User::findOrFail($userId);
         if (! $petugas->hasAnyRole(['staf_pendistribusian', 'staf_pendayagunaan', 'kabag_pendis_pendag', 'admin'])) {
             throw ValidationException::withMessages([
-                'petugas_lapangan_id' => 'Petugas lapangan harus memiliki peran Staf Pendistribusian atau Staf Pendayagunaan.',
+                'petugas_lapangan_id' => 'Petugas harus punya peran Staf Pendistribusian atau Staf Pendayagunaan.',
             ]);
         }
 
         return $petugas;
     }
 
-    private function tutupDisposisiAktif(Permohonan $permohonan, User $user, ?string $catatan = null, ?int $nominalUsulan = null): void
+    private function tutupDisposisiAktif(Permohonan $permohonan, ?string $catatan = null, ?int $nominalUsulan = null): void
     {
         Disposisi::query()
             ->where('permohonan_id', $permohonan->id)
@@ -126,16 +147,24 @@ class ProsesLangkahPermohonan extends Action
             ]);
     }
 
-    private function langkah1Ke2(Permohonan $permohonan, User $user, array $data): Permohonan
+    /**
+     * Tahap 1 (Revisi): Pelayanan Mustahik mengajukan ulang permohonan ke antrean Kepala Bagian.
+     */
+    private function langkah1Ke2AjukanUlang(Permohonan $permohonan, User $user, array $data): Permohonan
     {
-        $this->pastikanPeran($user, ['pelayanan_mustahik', 'kabag_pendis_pendag', 'admin'], 'verifikasi awal Pelayanan Mustahik');
+        $this->pastikanPeran($user, ['pelayanan_mustahik', 'admin'], 'pengajuan ulang permohonan');
 
+        $catatanPerbaikan = trim((string) ($data['catatan'] ?? ''));
         $lama = $permohonan->only(['status_kode', 'status_publik', 'langkah_sekarang']);
-        $this->tutupDisposisiAktif($permohonan, $user, $data['catatan'] ?? null);
+        $this->tutupDisposisiAktif(
+            $permohonan,
+            $catatanPerbaikan !== '' ? $catatanPerbaikan : 'Diajukan ulang oleh Pelayanan Mustahik.',
+            $permohonan->nominal_diajukan,
+        );
 
         $permohonan->forceFill([
-            'status_kode' => 'disposisi_ketua',
-            'status_publik' => Permohonan::statusPublikUntuk('disposisi_ketua'),
+            'status_kode' => 'diajukan',
+            'status_publik' => Permohonan::statusPublikUntuk('diajukan'),
             'langkah_sekarang' => 2,
         ])->save();
 
@@ -143,150 +172,309 @@ class ProsesLangkahPermohonan extends Action
             'nomor' => $this->penomoran->berikutnya('disposisi', now()),
             'permohonan_id' => $permohonan->id,
             'langkah' => 2,
-            'status_dari' => 'diajukan',
-            'status_ke' => 'disposisi_ketua',
+            'status_dari' => 'revisi_pelayanan',
+            'status_ke' => 'diajukan',
             'dari_user_id' => $user->id,
-            'ke_peran' => 'ketua',
+            'ke_peran' => 'kabag_pendis_pendag',
             'status' => 'aktif',
-            'instruksi' => $data['instruksi'] ?? 'Mohon arahan dan disposisi Ketua untuk asesmen.',
+            'nominal_usulan' => $permohonan->nominal_diajukan,
+            'instruksi' => $catatanPerbaikan !== '' ? $catatanPerbaikan : 'Permohonan diajukan ulang oleh Pelayanan Mustahik untuk ditelaah Kepala Bagian.',
             'created_by' => $user->id,
         ]);
 
+        $ketInternal = 'Permohonan diajukan ulang oleh Pelayanan Mustahik ke Kepala Bagian.';
+        if ($catatanPerbaikan !== '') {
+            $ketInternal .= " Catatan: {$catatanPerbaikan}";
+        }
+
         PermohonanStatusLog::create([
             'permohonan_id' => $permohonan->id,
-            'status_kode' => 'disposisi_ketua',
-            'status_publik' => 'disposisi',
-            'judul_publik' => Permohonan::judulPublikUntuk('disposisi'),
-            'keterangan_internal' => $data['catatan'] ?? 'Berkas diverifikasi awal dan diteruskan ke Ketua.',
-            'keterangan_publik' => 'Permohonan telah diteruskan ke pimpinan untuk penugasan tindak lanjut.',
+            'status_kode' => 'diajukan',
+            'status_publik' => 'diajukan',
+            'judul_publik' => Permohonan::judulPublikUntuk('diajukan'),
+            'keterangan_internal' => $ketInternal,
+            'keterangan_publik' => 'Permohonan telah diperbarui dan kembali diperiksa oleh Kepala Bagian.',
             'user_id' => $user->id,
             'waktu' => now(),
         ]);
 
-        $this->catatAudit('langkah_2', Permohonan::class, $permohonan->id, $lama, $permohonan->only(['status_kode', 'langkah_sekarang']), $data['catatan'] ?? null);
-        $this->notifikasi->kirimKePeran(['ketua'], 'disposisi_ketua', "Disposisi Permohonan {$permohonan->nomor}", 'Permohonan menunggu disposisi Ketua.', "/distribusi/permohonan/{$permohonan->id}", Permohonan::class, $permohonan->id);
+        $this->catatAudit(
+            'langkah_1_ajukan_ulang',
+            Permohonan::class,
+            $permohonan->id,
+            $lama,
+            $permohonan->only(['status_kode', 'status_publik', 'langkah_sekarang']),
+            $catatanPerbaikan !== '' ? $catatanPerbaikan : null,
+        );
+
+        $this->notifikasi->kirimKePeran(
+            ['kabag_pendis_pendag'],
+            'permohonan_revisi_diajukan',
+            "Pengajuan Ulang {$permohonan->nomor}",
+            'Permohonan revisi telah diajukan kembali dan menunggu telaah Kepala Bagian.',
+            "/distribusi/permohonan/{$permohonan->id}",
+            Permohonan::class,
+            $permohonan->id,
+        );
 
         return $permohonan->fresh(['disposisi', 'statusLog']);
     }
 
-    private function langkah2Ke3(Permohonan $permohonan, User $user, array $data): Permohonan
+    /**
+     * Tahap 2: Kepala Bagian Pendistribusian menetapkan Sumber Dana, Program/Kegiatan/Asnaf,
+     * tujuan Wakil Ketua, dan meneruskan ke tahap Asesmen (Staff Pendis/Pendag).
+     */
+    private function langkah2Ke3KepalaBagian(Permohonan $permohonan, User $user, array $data): Permohonan
     {
-        $this->pastikanPeran($user, ['ketua', 'admin'], 'disposisi Ketua');
+        $this->pastikanPeran($user, ['kabag_pendis_pendag', 'admin'], 'telaah Kepala Bagian');
 
+        $sumberDanaId = ! empty($data['sumber_dana_id']) ? (int) $data['sumber_dana_id'] : $permohonan->sumber_dana_id;
+        if (! $sumberDanaId) {
+            throw ValidationException::withMessages([
+                'sumber_dana_id' => 'Sumber dana wajib ditentukan Kepala Bagian sebelum diteruskan ke proses asesmen.',
+            ]);
+        }
+
+        $sumberDana = SumberDana::with('jenisDana')->findOrFail($sumberDanaId);
+        $programId = ! empty($data['program_id']) ? (int) $data['program_id'] : $permohonan->program_id;
+        $program = Program::findOrFail($programId);
+
+        $kegiatanId = array_key_exists('kegiatan_id', $data)
+            ? (! empty($data['kegiatan_id']) ? (int) $data['kegiatan_id'] : null)
+            : $permohonan->kegiatan_id;
+
+        if ($kegiatanId !== null) {
+            $kegiatan = Kegiatan::findOrFail($kegiatanId);
+            if ((int) $kegiatan->program_id !== (int) $program->id) {
+                throw ValidationException::withMessages([
+                    'kegiatan_id' => 'Kegiatan yang dipilih tidak cocok dengan program permohonan.',
+                ]);
+            }
+        }
+
+        $asnafId = array_key_exists('asnaf_id', $data)
+            ? (! empty($data['asnaf_id']) ? (int) $data['asnaf_id'] : null)
+            : $permohonan->asnaf_id;
+
+        $wajibAsnaf = (bool) $sumberDana->jenisDana?->wajib_asnaf;
+        if ($wajibAsnaf && ! $asnafId) {
+            throw ValidationException::withMessages([
+                'asnaf_id' => 'Asnaf wajib dipilih untuk sumber dana Zakat.',
+            ]);
+        }
+        if (! $wajibAsnaf) {
+            $asnafId = null;
+        }
+
+        $wakaTujuan = $data['waka_tujuan_peran'] ?? ($permohonan->waka_tujuan_peran ?: 'waka_2');
         $petugas = $this->validasiPetugasLapangan($data['petugas_lapangan_id'] ?? null);
-        $lama = $permohonan->only(['status_kode', 'status_publik', 'langkah_sekarang', 'petugas_lapangan_id']);
-        $this->tutupDisposisiAktif($permohonan, $user, $data['catatan'] ?? null);
+        $petugasFinalId = $petugas?->id ?? $permohonan->petugas_lapangan_id;
+
+        $roleStaf = $program->sub_bidang === 'pendayagunaan' ? 'staf_pendayagunaan' : 'staf_pendistribusian';
+        if ($petugas?->hasRole('staf_pendayagunaan')) {
+            $roleStaf = 'staf_pendayagunaan';
+        } elseif ($petugas?->hasRole('staf_pendistribusian')) {
+            $roleStaf = 'staf_pendistribusian';
+        }
+
+        $nominalUsulan = isset($data['nominal_usulan'])
+            ? (int) $data['nominal_usulan']
+            : ($permohonan->nominal_diajukan ?? null);
+        $catatanKabag = trim((string) ($data['catatan'] ?? $data['catatan_asesmen'] ?? ''));
+
+        $lama = $permohonan->only(['status_kode', 'langkah_sekarang', 'sumber_dana_id', 'program_id', 'kegiatan_id', 'asnaf_id', 'waka_tujuan_peran', 'petugas_lapangan_id']);
+        $this->tutupDisposisiAktif($permohonan, $catatanKabag !== '' ? $catatanKabag : null, $nominalUsulan);
 
         $permohonan->forceFill([
-            'status_kode' => 'asesmen_kabag',
-            'status_publik' => Permohonan::statusPublikUntuk('asesmen_kabag'),
+            'status_kode' => 'asesmen',
+            'status_publik' => Permohonan::statusPublikUntuk('asesmen'),
             'langkah_sekarang' => 3,
-            'petugas_lapangan_id' => $petugas?->id ?? $permohonan->petugas_lapangan_id,
+            'sumber_dana_id' => $sumberDana->id,
+            'jenis_dana_id' => $sumberDana->jenis_dana_id,
+            'program_id' => $program->id,
+            'sub_bidang' => $program->sub_bidang ?: $permohonan->sub_bidang,
+            'kegiatan_id' => $kegiatanId,
+            'asnaf_id' => $asnafId,
+            'waka_tujuan_peran' => $wakaTujuan,
+            'petugas_lapangan_id' => $petugasFinalId,
         ])->save();
 
         Disposisi::create([
             'nomor' => $this->penomoran->berikutnya('disposisi', now()),
             'permohonan_id' => $permohonan->id,
             'langkah' => 3,
-            'status_dari' => 'disposisi_ketua',
-            'status_ke' => 'asesmen_kabag',
+            'status_dari' => 'diajukan',
+            'status_ke' => 'asesmen',
             'dari_user_id' => $user->id,
-            'ke_user_id' => $petugas?->id,
-            'ke_peran' => 'kabag_pendis_pendag',
+            'ke_user_id' => $petugasFinalId,
+            'ke_peran' => $roleStaf,
             'status' => 'aktif',
-            'instruksi' => $data['instruksi'] ?? 'Lakukan asesmen kelayakan mustahik.',
+            'nominal_usulan' => $nominalUsulan,
+            'instruksi' => $data['instruksi'] ?? "Sumber dana ditetapkan: {$sumberDana->nama}. Lakukan asesmen lapangan dan lengkapi catatan hasil verifikasi.",
             'created_by' => $user->id,
         ]);
 
+        $ketInternal = "Kepala Bagian menetapkan sumber dana {$sumberDana->nama} dan meneruskan ke tahap Asesmen.";
+        if ($catatanKabag !== '') {
+            $ketInternal .= " Catatan: {$catatanKabag}";
+        }
+
         PermohonanStatusLog::create([
             'permohonan_id' => $permohonan->id,
-            'status_kode' => 'asesmen_kabag',
+            'status_kode' => 'asesmen',
             'status_publik' => 'verifikasi',
             'judul_publik' => Permohonan::judulPublikUntuk('verifikasi'),
-            'keterangan_internal' => $data['instruksi'] ?? 'Didisposisikan ke Kabag Pendistribusian & Pendayagunaan.',
-            'keterangan_publik' => 'Permohonan sedang dalam tahap verifikasi dan asesmen kelayakan.',
+            'keterangan_internal' => $ketInternal,
+            'keterangan_publik' => 'Permohonan diteruskan Kepala Bagian ke tim untuk proses asesmen.',
             'user_id' => $user->id,
             'waktu' => now(),
         ]);
 
-        $this->catatAudit('langkah_3', Permohonan::class, $permohonan->id, $lama, $permohonan->only(['status_kode', 'langkah_sekarang', 'petugas_lapangan_id']), $data['instruksi'] ?? null);
-        $this->notifikasi->kirimKePeran(['kabag_pendis_pendag'], 'asesmen_kabag', "Asesmen Permohonan {$permohonan->nomor}", 'Permohonan menunggu hasil asesmen.', "/distribusi/permohonan/{$permohonan->id}", Permohonan::class, $permohonan->id);
+        $this->catatAudit(
+            'langkah_2_kabag',
+            Permohonan::class,
+            $permohonan->id,
+            $lama,
+            $permohonan->only(['status_kode', 'langkah_sekarang', 'sumber_dana_id', 'program_id', 'kegiatan_id', 'asnaf_id', 'waka_tujuan_peran', 'petugas_lapangan_id']),
+        );
 
-        return $permohonan->fresh(['disposisi', 'statusLog']);
+        $this->notifikasi->kirimKePeran(
+            [$roleStaf],
+            'asesmen_permohonan',
+            "Asesmen {$permohonan->nomor}",
+            'Permohonan siap dilakukan asesmen dan survei lapangan.',
+            "/distribusi/permohonan/{$permohonan->id}",
+            Permohonan::class,
+            $permohonan->id,
+        );
+
+        return $permohonan->fresh(['disposisi', 'statusLog', 'sumberDana', 'kegiatan']);
     }
 
-    private function langkah3Ke4(Permohonan $permohonan, User $user, array $data): Permohonan
+    /**
+     * Tahap 3: Staff Pendis/Pendag (atau Kabag) melakukan asesmen lapangan, mengisi hasil asesmen,
+     * mengunggah berkas asesmen opsional, dan meneruskan ke Wakil Ketua.
+     */
+    private function langkah3Ke4Asesmen(Permohonan $permohonan, User $user, array $data): Permohonan
     {
         $bolehStafDitugaskan = $permohonan->petugas_lapangan_id === $user->id
             && $user->hasAnyRole(['staf_pendistribusian', 'staf_pendayagunaan']);
 
         if (! $bolehStafDitugaskan) {
-            $this->pastikanPeran($user, ['kabag_pendis_pendag', 'admin'], 'input hasil asesmen');
+            $this->pastikanPeran($user, ['staf_pendistribusian', 'staf_pendayagunaan', 'kabag_pendis_pendag', 'admin'], 'proses asesmen');
         }
 
-        $catatanAsesmen = trim((string) ($data['catatan_asesmen'] ?? $permohonan->catatan_asesmen ?? ''));
+        $catatanAsesmen = trim((string) ($data['catatan_asesmen'] ?? $data['catatan'] ?? ''));
         if ($catatanAsesmen === '') {
             throw ValidationException::withMessages([
-                'catatan_asesmen' => 'Hasil asesmen wajib diisi sebelum diajukan ke Wakil Ketua II.',
+                'catatan_asesmen' => 'Hasil asesmen wajib diisi sebelum diteruskan ke Wakil Ketua.',
             ]);
         }
 
-        $petugas = $this->validasiPetugasLapangan($data['petugas_lapangan_id'] ?? null);
+        $nominalUsulan = isset($data['nominal_usulan'])
+            ? (int) $data['nominal_usulan']
+            : ($permohonan->nominal_diajukan ?? null);
+
+        $peringatanSaldo = null;
+        if ($permohonan->sumber_dana_id && $nominalUsulan !== null && $nominalUsulan > 0) {
+            $cekSaldo = $this->saldoService->periksaKecukupanSumberDana($permohonan->sumber_dana_id, $nominalUsulan, $permohonan->id);
+            $peringatanSaldo = $cekSaldo['peringatan'];
+        }
+
+        $wakaTujuan = $permohonan->waka_tujuan_peran ?: 'waka_2';
+        $labelWaka = config("sisfozis.peran.{$wakaTujuan}.nama", 'Wakil Ketua');
         $lama = $permohonan->only(['status_kode', 'langkah_sekarang', 'catatan_asesmen']);
-        $this->tutupDisposisiAktif($permohonan, $user, $catatanAsesmen, isset($data['nominal_usulan']) ? (int) $data['nominal_usulan'] : null);
+        $this->tutupDisposisiAktif($permohonan, $catatanAsesmen, $nominalUsulan);
 
         $permohonan->forceFill([
-            'status_kode' => 'ajuan_waka_2',
-            'status_publik' => Permohonan::statusPublikUntuk('ajuan_waka_2'),
+            'status_kode' => 'disposisi_waka',
+            'status_publik' => Permohonan::statusPublikUntuk('disposisi_waka'),
             'langkah_sekarang' => 4,
             'catatan_asesmen' => $catatanAsesmen,
-            'petugas_lapangan_id' => $petugas?->id ?? $permohonan->petugas_lapangan_id,
+            'petugas_lapangan_id' => $permohonan->petugas_lapangan_id ?? $user->id,
         ])->save();
+
+        foreach ($data['berkas_asesmen'] ?? [] as $file) {
+            if (! $file instanceof UploadedFile) {
+                continue;
+            }
+            $berkasPrivat = $this->berkasService->unggah($file, 'permohonan', [
+                'entitas_tipe' => Permohonan::class,
+                'entitas_id' => $permohonan->id,
+                'bidang_kode' => 'distribusi',
+            ]);
+
+            PermohonanDokumen::create([
+                'permohonan_id' => $permohonan->id,
+                'kategori' => 'asesmen',
+                'jenis_dokumen_id' => null,
+                'berkas_privat_id' => $berkasPrivat->id,
+                'keterangan' => 'Lampiran hasil asesmen',
+                'created_by' => $user->id,
+            ]);
+        }
 
         Disposisi::create([
             'nomor' => $this->penomoran->berikutnya('disposisi', now()),
             'permohonan_id' => $permohonan->id,
             'langkah' => 4,
-            'status_dari' => 'asesmen_kabag',
-            'status_ke' => 'ajuan_waka_2',
+            'status_dari' => 'asesmen',
+            'status_ke' => 'disposisi_waka',
             'dari_user_id' => $user->id,
-            'ke_peran' => 'waka_2',
+            'ke_peran' => $wakaTujuan,
             'status' => 'aktif',
-            'nominal_usulan' => isset($data['nominal_usulan']) ? (int) $data['nominal_usulan'] : $permohonan->nominal_diajukan,
-            'instruksi' => $data['instruksi'] ?? 'Mohon penelaahan ajuan besaran bantuan oleh Wakil Ketua II.',
+            'nominal_usulan' => $nominalUsulan,
+            'instruksi' => $data['instruksi'] ?? "Hasil asesmen selesai. Mohon arahan dan usulan besaran dari {$labelWaka}.",
             'created_by' => $user->id,
         ]);
 
+        $ketInternal = $catatanAsesmen;
+        if ($peringatanSaldo) {
+            $ketInternal .= " [Peringatan Saldo: {$peringatanSaldo}]";
+        }
+
         PermohonanStatusLog::create([
             'permohonan_id' => $permohonan->id,
-            'status_kode' => 'ajuan_waka_2',
-            'status_publik' => 'acc_pimpinan',
-            'judul_publik' => Permohonan::judulPublikUntuk('acc_pimpinan'),
-            'keterangan_internal' => $catatanAsesmen,
-            'keterangan_publik' => 'Hasil asesmen telah selesai dan sedang ditelaah pimpinan.',
+            'status_kode' => 'disposisi_waka',
+            'status_publik' => 'disposisi',
+            'judul_publik' => Permohonan::judulPublikUntuk('disposisi'),
+            'keterangan_internal' => $ketInternal,
+            'keterangan_publik' => 'Proses asesmen selesai dan sedang ditelaah Wakil Ketua.',
             'user_id' => $user->id,
             'waktu' => now(),
         ]);
 
-        $this->catatAudit('langkah_4', Permohonan::class, $permohonan->id, $lama, $permohonan->only(['status_kode', 'langkah_sekarang', 'catatan_asesmen']));
-        $this->notifikasi->kirimKePeran(['waka_2'], 'ajuan_waka_2', "Ajuan Besaran {$permohonan->nomor}", 'Permohonan menunggu usulan besaran bantuan dari Wakil Ketua II.', "/distribusi/permohonan/{$permohonan->id}", Permohonan::class, $permohonan->id);
+        $this->catatAudit('langkah_3_asesmen', Permohonan::class, $permohonan->id, $lama, $permohonan->only(['status_kode', 'langkah_sekarang', 'catatan_asesmen']));
+        $this->notifikasi->kirimKePeran(
+            [$wakaTujuan],
+            'disposisi_waka',
+            "Disposisi {$permohonan->nomor}",
+            "Hasil asesmen siap ditinjau oleh {$labelWaka}.",
+            "/distribusi/permohonan/{$permohonan->id}",
+            Permohonan::class,
+            $permohonan->id,
+        );
 
-        return $permohonan->fresh(['disposisi', 'statusLog']);
+        return $permohonan->fresh(['disposisi', 'statusLog', 'berkasAsesmen.berkasPrivat']);
     }
 
-    private function langkah4Ke5(Permohonan $permohonan, User $user, array $data): Permohonan
+    /**
+     * Tahap 4: Wakil Ketua memberi disposisi dan usulan besaran bantuan, lalu meneruskan ke Ketua.
+     */
+    private function langkah4Ke5WakilKetua(Permohonan $permohonan, User $user, array $data): Permohonan
     {
-        $this->pastikanPeran($user, ['waka_2', 'admin'], 'ajuan besaran Wakil Ketua II');
+        $wakaTarget = $permohonan->waka_tujuan_peran ?: 'waka_2';
+        $this->pastikanPeran($user, [$wakaTarget, 'admin'], 'disposisi Wakil Ketua');
 
         $nominalUsulan = (int) ($data['nominal_usulan'] ?? 0);
         if ($nominalUsulan < 1) {
             throw ValidationException::withMessages([
-                'nominal_usulan' => 'Nominal ajuan besaran bantuan wajib lebih besar dari Rp 0.',
+                'nominal_usulan' => 'Nominal usulan bantuan wajib diisi lebih dari Rp 0.',
             ]);
         }
 
         $lama = $permohonan->only(['status_kode', 'langkah_sekarang']);
-        $this->tutupDisposisiAktif($permohonan, $user, $data['catatan'] ?? null, $nominalUsulan);
+        $this->tutupDisposisiAktif($permohonan, $data['catatan'] ?? null, $nominalUsulan);
 
         $permohonan->forceFill([
             'status_kode' => 'acc_ketua',
@@ -298,59 +486,72 @@ class ProsesLangkahPermohonan extends Action
             'nomor' => $this->penomoran->berikutnya('disposisi', now()),
             'permohonan_id' => $permohonan->id,
             'langkah' => 5,
-            'status_dari' => 'ajuan_waka_2',
+            'status_dari' => 'disposisi_waka',
             'status_ke' => 'acc_ketua',
             'dari_user_id' => $user->id,
             'ke_peran' => 'ketua',
             'status' => 'aktif',
             'nominal_usulan' => $nominalUsulan,
-            'instruksi' => $data['instruksi'] ?? 'Mohon ACC besaran bantuan oleh Ketua.',
+            'instruksi' => $data['instruksi'] ?? 'Mohon persetujuan (ACC) besaran bantuan dari Ketua.',
             'created_by' => $user->id,
         ]);
 
         PermohonanStatusLog::create([
             'permohonan_id' => $permohonan->id,
             'status_kode' => 'acc_ketua',
-            'status_publik' => 'disetujui',
-            'judul_publik' => Permohonan::judulPublikUntuk('disetujui'),
-            'keterangan_internal' => 'Ajuan besaran Rp '.number_format($nominalUsulan, 0, ',', '.').' diteruskan ke Ketua.',
-            'keterangan_publik' => 'Besaran bantuan telah diajukan untuk persetujuan akhir pimpinan.',
+            'status_publik' => 'acc_pimpinan',
+            'judul_publik' => Permohonan::judulPublikUntuk('acc_pimpinan'),
+            'keterangan_internal' => 'Usulan bantuan Rp '.number_format($nominalUsulan, 0, ',', '.').' diteruskan ke Ketua.',
+            'keterangan_publik' => 'Usulan bantuan sudah dibahas Wakil Ketua dan menunggu persetujuan Ketua.',
             'user_id' => $user->id,
             'waktu' => now(),
         ]);
 
-        $this->catatAudit('langkah_5', Permohonan::class, $permohonan->id, $lama, ['status_kode' => 'acc_ketua', 'nominal_usulan' => $nominalUsulan]);
-        $this->notifikasi->kirimKePeran(['ketua'], 'acc_ketua', "Menunggu ACC Ketua {$permohonan->nomor}", 'Ajuan besaran Rp '.number_format($nominalUsulan, 0, ',', '.').' siap di-ACC.', "/distribusi/permohonan/{$permohonan->id}", Permohonan::class, $permohonan->id);
+        $this->catatAudit('langkah_4_waka', Permohonan::class, $permohonan->id, $lama, ['status_kode' => 'acc_ketua', 'nominal_usulan' => $nominalUsulan]);
+        $this->notifikasi->kirimKePeran(
+            ['ketua'],
+            'acc_ketua',
+            "Menunggu ACC Ketua {$permohonan->nomor}",
+            'Usulan bantuan Rp '.number_format($nominalUsulan, 0, ',', '.').' siap disetujui Ketua.',
+            "/distribusi/permohonan/{$permohonan->id}",
+            Permohonan::class,
+            $permohonan->id,
+        );
 
         return $permohonan->fresh(['disposisi', 'statusLog']);
     }
 
-    private function langkah5Ke6(Permohonan $permohonan, User $user, array $data): Permohonan
+    /**
+     * Tahap 5: Ketua menyetujui (ACC) besaran bantuan dan meneruskan ke Staff Pendis/Pendag.
+     */
+    private function langkah5Ke6AccKetua(Permohonan $permohonan, User $user, array $data): Permohonan
     {
-        $this->pastikanPeran($user, ['ketua', 'admin'], 'ACC besaran bantuan Ketua');
+        $this->pastikanPeran($user, ['ketua', 'admin'], 'ACC Ketua');
 
-        // Maker-checker: Ketua yang meng-ACC tidak boleh merupakan pengaju besaran (Waka II) maupun pembuat permohonan awal.
-        $ajuanWaka2 = Disposisi::query()
+        // Maker-checker: Ketua yang meng-ACC bukan pengaju besaran (Waka) maupun pembuat permohonan awal.
+        $ajuanWaka = Disposisi::query()
             ->where('permohonan_id', $permohonan->id)
             ->where('langkah', 5)
+            ->where('status_dari', 'disposisi_waka')
+            ->where('status_ke', 'acc_ketua')
             ->latest('id')
             ->first();
 
-        if ($ajuanWaka2?->dari_user_id) {
-            $this->makerChecker->pastikanBukanPembuat($ajuanWaka2->dari_user_id, $user, 'ajuan besaran bantuan', izinkanAdmin: true);
+        if ($ajuanWaka?->dari_user_id) {
+            $this->makerChecker->pastikanBukanPembuat($ajuanWaka->dari_user_id, $user, 'usulan besaran bantuan', izinkanAdmin: true);
         }
         $this->makerChecker->pastikanBukanPembuat($permohonan->created_by, $user, 'permohonan bantuan ini', izinkanAdmin: true);
 
-        $nominalDisetujui = (int) ($data['nominal_disetujui'] ?? $ajuanWaka2?->nominal_usulan ?? $permohonan->nominal_diajukan);
+        $nominalDisetujui = (int) ($data['nominal_disetujui'] ?? $ajuanWaka?->nominal_usulan ?? $permohonan->nominal_diajukan ?? 0);
         if ($nominalDisetujui < 1) {
             throw ValidationException::withMessages([
-                'nominal_disetujui' => 'Nominal yang di-ACC wajib lebih besar dari Rp 0.',
+                'nominal_disetujui' => 'Nominal yang disetujui wajib lebih dari Rp 0.',
             ]);
         }
 
         $petugas = $this->validasiPetugasLapangan($data['petugas_lapangan_id'] ?? null);
         $lama = $permohonan->only(['status_kode', 'status_publik', 'langkah_sekarang', 'nominal_disetujui', 'kesiapan_keuangan']);
-        $this->tutupDisposisiAktif($permohonan, $user, $data['catatan'] ?? null, $nominalDisetujui);
+        $this->tutupDisposisiAktif($permohonan, $data['catatan'] ?? null, $nominalDisetujui);
 
         $roleStaf = $permohonan->sub_bidang === 'pendayagunaan' ? 'staf_pendayagunaan' : 'staf_pendistribusian';
         $petugasFinalId = $petugas?->id ?? $permohonan->petugas_lapangan_id;
@@ -361,9 +562,8 @@ class ProsesLangkahPermohonan extends Action
         }
 
         $permohonan->forceFill([
-            'status_kode' => 'minta_keuangan',
-            // Q-14: status internal minta_keuangan (tampil_publik=false) memetakan status publik tetap pada 'disetujui'.
-            'status_publik' => Permohonan::statusPublikUntuk('minta_keuangan'),
+            'status_kode' => 'proses_staf',
+            'status_publik' => Permohonan::statusPublikUntuk('proses_staf'),
             'langkah_sekarang' => 6,
             'nominal_disetujui' => $nominalDisetujui,
             'petugas_lapangan_id' => $petugasFinalId,
@@ -375,187 +575,283 @@ class ProsesLangkahPermohonan extends Action
             'permohonan_id' => $permohonan->id,
             'langkah' => 6,
             'status_dari' => 'acc_ketua',
-            'status_ke' => 'minta_keuangan',
+            'status_ke' => 'proses_staf',
             'dari_user_id' => $user->id,
             'ke_user_id' => $petugasFinalId,
             'ke_peran' => $roleStaf,
             'status' => 'aktif',
             'nominal_usulan' => $nominalDisetujui,
-            'instruksi' => $data['instruksi'] ?? 'Koordinasikan permintaan dana Rp '.number_format($nominalDisetujui, 0, ',', '.').' ke bagian Keuangan.',
+            'instruksi' => $data['instruksi'] ?? 'Ajukan permintaan dana Rp '.number_format($nominalDisetujui, 0, ',', '.').' ke Bagian Keuangan lalu tandai Dana Tersedia.',
             'created_by' => $user->id,
         ]);
 
         PermohonanStatusLog::create([
             'permohonan_id' => $permohonan->id,
-            'status_kode' => 'minta_keuangan',
+            'status_kode' => 'proses_staf',
             'status_publik' => 'disetujui',
             'judul_publik' => Permohonan::judulPublikUntuk('disetujui'),
-            'keterangan_internal' => 'ACC Ketua Rp '.number_format($nominalDisetujui, 0, ',', '.').'. Menunggu kesiapan Keuangan.',
-            'keterangan_publik' => 'Permohonan telah disetujui dan memasuki tahap penyiapan pencairan dana.',
+            'keterangan_internal' => 'ACC Ketua Rp '.number_format($nominalDisetujui, 0, ',', '.').'. Staff menindaklanjuti permintaan dana ke Keuangan.',
+            'keterangan_publik' => 'Permohonan disetujui Ketua dan masuk tahap penyiapan dana.',
             'user_id' => $user->id,
             'waktu' => now(),
         ]);
 
-        $this->catatAudit('langkah_6_acc_ketua', Permohonan::class, $permohonan->id, $lama, $permohonan->only(['status_kode', 'nominal_disetujui', 'kesiapan_keuangan']));
-        $this->notifikasi->kirimKePeran([$roleStaf, 'keuangan'], 'minta_keuangan', "Permintaan Dana {$permohonan->nomor}", 'Permohonan sudah di-ACC Ketua dan menunggu penyiapan dana oleh Keuangan.', "/distribusi/permohonan/{$permohonan->id}", Permohonan::class, $permohonan->id);
+        $this->catatAudit('langkah_5_acc_ketua', Permohonan::class, $permohonan->id, $lama, $permohonan->only(['status_kode', 'nominal_disetujui', 'kesiapan_keuangan']));
+        $this->notifikasi->kirimKePeran(
+            [$roleStaf],
+            'proses_staf',
+            "Tindak Lanjut Dana {$permohonan->nomor}",
+            'Permohonan sudah di-ACC Ketua. Silakan koordinasikan pencairan dana ke Keuangan.',
+            "/distribusi/permohonan/{$permohonan->id}",
+            Permohonan::class,
+            $permohonan->id,
+        );
 
         return $permohonan->fresh(['disposisi', 'statusLog']);
     }
 
-    private function ajukanDanaKeKeuangan(Permohonan $permohonan, User $user, array $data): Permohonan
+    /**
+     * Opsional pada Tahap 6: Staff mencatat pengajuan berkas permintaan dana ke Bagian Keuangan.
+     */
+    private function catatPermintaanKeuangan(Permohonan $permohonan, User $user, array $data): Permohonan
     {
         $this->pastikanPeran($user, ['staf_pendistribusian', 'staf_pendayagunaan', 'kabag_pendis_pendag', 'admin'], 'permintaan dana ke Keuangan');
 
-        if ($permohonan->status_kode !== 'minta_keuangan') {
+        if ($permohonan->status_kode !== 'proses_staf') {
             throw ValidationException::withMessages([
-                'status_kode' => 'Permintaan dana ke Keuangan hanya dapat diajukan setelah ACC Ketua.',
+                'status_kode' => 'Permintaan dana ke Keuangan hanya dicatat pada tahap Staff Pendis/Pendag.',
             ]);
         }
 
         PermohonanStatusLog::create([
             'permohonan_id' => $permohonan->id,
-            'status_kode' => 'minta_keuangan',
+            'status_kode' => 'proses_staf',
             'status_publik' => 'disetujui',
             'judul_publik' => Permohonan::judulPublikUntuk('disetujui'),
-            'keterangan_internal' => $data['catatan'] ?? 'Staf mengajukan permintaan pencairan dana ke bagian Keuangan.',
-            'keterangan_publik' => 'Berkas pencairan sedang diproses untuk penyiapan dana.',
+            'keterangan_internal' => $data['catatan'] ?? 'Staff mengajukan permintaan pencairan dana ke Bagian Keuangan.',
+            'keterangan_publik' => 'Pengajuan pencairan dana sedang diproses bersama Bagian Keuangan.',
             'user_id' => $user->id,
             'waktu' => now(),
         ]);
 
-        $this->catatAudit('minta_dana_keuangan', Permohonan::class, $permohonan->id, null, ['aksi' => 'minta_dana_staf'], $data['catatan'] ?? null);
-        $this->notifikasi->kirimKePeran(['keuangan'], 'minta_dana_keuangan', "Permintaan Penyiapan Dana {$permohonan->nomor}", 'Staf meminta penyiapan dana sebesar Rp '.number_format((int) $permohonan->nominal_disetujui, 0, ',', '.').'.', "/distribusi/permohonan/{$permohonan->id}", Permohonan::class, $permohonan->id);
+        $this->catatAudit('catat_permintaan_keuangan', Permohonan::class, $permohonan->id, null, ['aksi' => 'catat_permintaan'], $data['catatan'] ?? null);
 
         return $permohonan->fresh(['disposisi', 'statusLog']);
     }
 
-    private function siapkanDanaKeuangan(Permohonan $permohonan, User $user, array $data): Permohonan
+    /**
+     * Tahap 6 -> 7: Hanya Staff Pendis/Pendag (atau Kabag/Admin, BUKAN peran Keuangan) yang menandai Dana Tersedia.
+     */
+    private function langkah6Ke7DanaTersedia(Permohonan $permohonan, User $user, array $data): Permohonan
     {
-        $this->pastikanPeran($user, ['keuangan', 'admin'], 'konfirmasi kesiapan dana Keuangan');
+        $this->pastikanPeran($user, ['staf_pendistribusian', 'staf_pendayagunaan', 'kabag_pendis_pendag', 'admin'], 'penandaan Dana Tersedia oleh Staff Pendis/Pendag');
 
-        if ($permohonan->status_kode !== 'minta_keuangan') {
+        if ($permohonan->status_kode !== 'proses_staf') {
             throw ValidationException::withMessages([
-                'status_kode' => 'Kesiapan dana hanya dapat ditandai pada tahap permintaan Keuangan.',
+                'status_kode' => 'Dana Tersedia hanya dapat ditandai setelah ACC Ketua pada tahap Staff Pendis/Pendag.',
             ]);
         }
 
-        $lama = $permohonan->only(['kesiapan_keuangan', 'keuangan_diproses_oleh']);
+        $lama = $permohonan->only(['status_kode', 'langkah_sekarang', 'kesiapan_keuangan', 'keuangan_diproses_oleh']);
+        $this->tutupDisposisiAktif($permohonan, $data['catatan'] ?? 'Dana sudah diambil/tersedia dari Bagian Keuangan.', $permohonan->nominal_disetujui);
 
         $permohonan->forceFill([
+            'status_kode' => 'dana_tersedia',
+            'status_publik' => Permohonan::statusPublikUntuk('dana_tersedia'),
+            'langkah_sekarang' => 7,
             'kesiapan_keuangan' => 'siap',
             'keuangan_diproses_oleh' => $user->id,
             'keuangan_siap_at' => now(),
-        ])->save();
-
-        PermohonanStatusLog::create([
-            'permohonan_id' => $permohonan->id,
-            'status_kode' => 'minta_keuangan',
-            'status_publik' => 'disetujui',
-            'judul_publik' => 'Dana Bantuan Siap Diserahkan',
-            'keterangan_internal' => $data['catatan'] ?? 'Bagian Keuangan menyatakan dana bantuan siap diserahkan.',
-            'keterangan_publik' => 'Dana bantuan telah disiapkan untuk penyerahan kepada mustahik.',
-            'user_id' => $user->id,
-            'waktu' => now(),
-        ]);
-
-        $this->catatAudit('keuangan_siap', Permohonan::class, $permohonan->id, $lama, $permohonan->only(['kesiapan_keuangan', 'keuangan_diproses_oleh']), $data['catatan'] ?? null);
-        $this->notifikasi->kirimKePeran(['pelayanan_mustahik', 'staf_pendistribusian', 'staf_pendayagunaan'], 'dana_siap', "Dana Siap Diserahkan {$permohonan->nomor}", 'Bagian Keuangan telah menyiapkan dana. Silakan serahkan bantuan ke mustahik.', "/distribusi/permohonan/{$permohonan->id}", Permohonan::class, $permohonan->id);
-
-        return $permohonan->fresh(['disposisi', 'statusLog']);
-    }
-
-    private function langkah6Ke7(Permohonan $permohonan, User $user, array $data): Permohonan
-    {
-        $this->pastikanPeran($user, ['pelayanan_mustahik', 'admin'], 'konfirmasi bantuan diterima mustahik');
-
-        if ($permohonan->kesiapan_keuangan !== 'siap') {
-            throw ValidationException::withMessages([
-                'kesiapan_keuangan' => 'Bagian Keuangan belum menandai dana siap untuk permohonan ini.',
-            ]);
-        }
-
-        $lama = $permohonan->only(['status_kode', 'status_publik', 'langkah_sekarang']);
-        $this->tutupDisposisiAktif($permohonan, $user, $data['catatan'] ?? 'Bantuan telah diserahkan kepada mustahik.');
-
-        $permohonan->forceFill([
-            'status_kode' => 'diterima_mustahik',
-            'status_publik' => Permohonan::statusPublikUntuk('diterima_mustahik'),
-            'langkah_sekarang' => 7,
         ])->save();
 
         Disposisi::create([
             'nomor' => $this->penomoran->berikutnya('disposisi', now()),
             'permohonan_id' => $permohonan->id,
             'langkah' => 7,
-            'status_dari' => 'minta_keuangan',
-            'status_ke' => 'diterima_mustahik',
+            'status_dari' => 'proses_staf',
+            'status_ke' => 'dana_tersedia',
             'dari_user_id' => $user->id,
-            'ke_user_id' => $user->id,
             'ke_peran' => 'pelayanan_mustahik',
-            'status' => 'selesai',
+            'status' => 'aktif',
             'nominal_usulan' => $permohonan->nominal_disetujui,
-            'catatan' => $data['catatan'] ?? 'Bantuan diterima mustahik.',
-            'waktu_tindak_lanjut' => now(),
+            'instruksi' => $data['instruksi'] ?? 'Dana bantuan sudah tersedia. Silakan lakukan pencairan dan serah terima ke penerima manfaat.',
             'created_by' => $user->id,
         ]);
 
         PermohonanStatusLog::create([
             'permohonan_id' => $permohonan->id,
-            'status_kode' => 'diterima_mustahik',
-            'status_publik' => 'dicairkan',
-            'judul_publik' => Permohonan::judulPublikUntuk('dicairkan'),
-            'keterangan_internal' => $data['catatan'] ?? 'Bantuan telah diterima mustahik.',
-            'keterangan_publik' => 'Bantuan telah dicairkan dan diterima oleh mustahik.',
+            'status_kode' => 'dana_tersedia',
+            'status_publik' => 'disetujui',
+            'judul_publik' => 'Dana Tersedia untuk Pencairan',
+            'keterangan_internal' => $data['catatan'] ?? 'Staff Pendis/Pendag menandai dana tersedia dari Bagian Keuangan.',
+            'keterangan_publik' => 'Dana bantuan sudah tersedia dan siap diserahkan kepada penerima manfaat.',
             'user_id' => $user->id,
             'waktu' => now(),
         ]);
 
-        $this->catatAudit('langkah_7_selesai', Permohonan::class, $permohonan->id, $lama, $permohonan->only(['status_kode', 'status_publik', 'langkah_sekarang']), $data['catatan'] ?? null);
-
-        $this->terbitkanPenyaluran($permohonan, $user, $data);
-
-        if ($permohonan->created_by && $permohonan->created_by !== $user->id) {
-            $this->notifikasi->kirimKeUser($permohonan->created_by, 'permohonan_selesai', "Permohonan {$permohonan->nomor} Selesai", 'Bantuan telah diserahkan kepada mustahik.', "/distribusi/permohonan/{$permohonan->id}", Permohonan::class, $permohonan->id);
-        }
+        $this->catatAudit('langkah_6_dana_tersedia', Permohonan::class, $permohonan->id, $lama, $permohonan->only(['status_kode', 'kesiapan_keuangan', 'keuangan_diproses_oleh']), $data['catatan'] ?? null);
+        $this->notifikasi->kirimKePeran(
+            ['pelayanan_mustahik'],
+            'dana_tersedia',
+            "Dana Tersedia {$permohonan->nomor}",
+            'Dana bantuan sudah tersedia. Silakan proses pencairan dan serah terima.',
+            "/distribusi/permohonan/{$permohonan->id}",
+            Permohonan::class,
+            $permohonan->id,
+        );
 
         return $permohonan->fresh(['disposisi', 'statusLog']);
     }
 
-    private function terbitkanPenyaluran(Permohonan $permohonan, User $user, array $data): Penyaluran
+    /**
+     * Tahap 7: Pelayanan Mustahik menyelesaikan pencairan dengan data Realisasi, Tanggal Realisasi,
+     * Nama Penerima (3 opsi), dan Upload Dokumentasi, sekaligus menerbitkan catatan penyaluran otomatis.
+     */
+    private function langkah7SelesaiPencairan(Permohonan $permohonan, User $user, array $data): Permohonan
     {
-        $tanggal = now()->toDateString();
+        $this->pastikanPeran($user, ['pelayanan_mustahik', 'admin'], 'pencairan bantuan Pelayanan Mustahik');
+
+        $nominalRealisasi = (int) ($data['nominal_realisasi'] ?? $permohonan->nominal_disetujui ?? $permohonan->nominal_diajukan ?? 0);
+        if ($nominalRealisasi < 1) {
+            throw ValidationException::withMessages([
+                'nominal_realisasi' => 'Nominal realisasi bantuan wajib diisi lebih dari Rp 0.',
+            ]);
+        }
+
+        $tanggalRealisasi = ! empty($data['tanggal_realisasi'])
+            ? Carbon::parse($data['tanggal_realisasi'])->toDateString()
+            : Carbon::today()->toDateString();
 
         $terkunciBa = BeritaAcaraPenyaluran::query()
-            ->whereDate('tanggal', $tanggal)
+            ->whereDate('tanggal', $tanggalRealisasi)
             ->where('status', 'final')
             ->exists();
 
         if ($terkunciBa) {
             throw ValidationException::withMessages([
-                'tanggal' => 'Tanggal hari ini sudah dikunci Berita Acara Penyaluran final. Batalkan berita acara tersebut atau selesaikan serah terima pada hari berikutnya.',
+                'tanggal_realisasi' => 'Tanggal realisasi ini sudah dikunci Berita Acara Penyaluran final. Batalkan berita acara tersebut atau pilih tanggal lain.',
             ]);
         }
 
-        $nominal = (int) ($permohonan->nominal_disetujui ?? $permohonan->nominal_diajukan);
+        $tipePenerima = $data['penerima_bantuan_tipe'] ?? 'penerima_manfaat';
+        $namaPenerimaInput = trim((string) ($data['penerima_bantuan_nama'] ?? ''));
+        $hubunganInput = trim((string) ($data['penerima_bantuan_hubungan'] ?? ''));
 
-        $sumber = isset($data['sumber_dana_id'])
-            ? SumberDana::with('jenisDana')->find($data['sumber_dana_id'])
+        if ($tipePenerima === 'orang_lain' && $namaPenerimaInput === '') {
+            throw ValidationException::withMessages([
+                'penerima_bantuan_nama' => 'Nama penerima wajib diisi apabila bantuan diambil oleh orang lain.',
+            ]);
+        }
+
+        $namaPenerimaFinal = match ($tipePenerima) {
+            'pemohon' => $permohonan->namaPemohonEfektif() ?? $permohonan->mustahik?->nama ?? 'Pemohon',
+            'orang_lain' => $namaPenerimaInput,
+            default => $permohonan->mustahik?->nama ?? $permohonan->namaPemohonEfektif() ?? 'Penerima Manfaat',
+        };
+
+        $hubunganFinal = match ($tipePenerima) {
+            'pemohon' => $permohonan->pemohon_hubungan ?: 'Pemohon',
+            'orang_lain' => $hubunganInput !== '' ? $hubunganInput : 'Kuasa / Perwakilan',
+            default => 'Penerima Manfaat Langsung',
+        };
+
+        $lama = $permohonan->only(['status_kode', 'status_publik', 'langkah_sekarang', 'nominal_realisasi', 'tanggal_realisasi']);
+        $this->tutupDisposisiAktif($permohonan, $data['catatan'] ?? "Bantuan dicairkan kepada {$namaPenerimaFinal}.", $nominalRealisasi);
+
+        $permohonan->forceFill([
+            'status_kode' => 'dicairkan',
+            'status_publik' => Permohonan::statusPublikUntuk('dicairkan'),
+            'langkah_sekarang' => 7,
+            'nominal_realisasi' => $nominalRealisasi,
+            'tanggal_realisasi' => $tanggalRealisasi,
+            'penerima_bantuan_tipe' => $tipePenerima,
+            'penerima_bantuan_nama' => $namaPenerimaFinal,
+            'penerima_bantuan_hubungan' => $hubunganFinal,
+        ])->save();
+
+        foreach ($data['dokumentasi'] ?? [] as $file) {
+            if (! $file instanceof UploadedFile) {
+                continue;
+            }
+            $berkasPrivat = $this->berkasService->unggah($file, 'permohonan', [
+                'entitas_tipe' => Permohonan::class,
+                'entitas_id' => $permohonan->id,
+                'bidang_kode' => 'distribusi',
+            ]);
+
+            PermohonanDokumen::create([
+                'permohonan_id' => $permohonan->id,
+                'kategori' => 'dokumentasi',
+                'jenis_dokumen_id' => null,
+                'berkas_privat_id' => $berkasPrivat->id,
+                'keterangan' => 'Dokumentasi pencairan bantuan',
+                'created_by' => $user->id,
+            ]);
+        }
+
+        PermohonanStatusLog::create([
+            'permohonan_id' => $permohonan->id,
+            'status_kode' => 'dicairkan',
+            'status_publik' => 'dicairkan',
+            'judul_publik' => Permohonan::judulPublikUntuk('dicairkan'),
+            'keterangan_internal' => $data['catatan'] ?? 'Bantuan sebesar Rp '.number_format($nominalRealisasi, 0, ',', '.')." dicairkan kepada {$namaPenerimaFinal} ({$hubunganFinal}).",
+            'keterangan_publik' => 'Bantuan sudah dicairkan dan diterima oleh penerima manfaat.',
+            'user_id' => $user->id,
+            'waktu' => now(),
+        ]);
+
+        $this->catatAudit(
+            'langkah_7_dicairkan',
+            Permohonan::class,
+            $permohonan->id,
+            $lama,
+            $permohonan->only(['status_kode', 'nominal_realisasi', 'tanggal_realisasi', 'penerima_bantuan_tipe', 'penerima_bantuan_nama']),
+            $data['catatan'] ?? null,
+        );
+
+        $this->terbitkanPenyaluran($permohonan, $user, $data, $nominalRealisasi, $tanggalRealisasi);
+
+        if ($permohonan->created_by && $permohonan->created_by !== $user->id) {
+            $this->notifikasi->kirimKeUser(
+                $permohonan->created_by,
+                'permohonan_selesai',
+                "Permohonan {$permohonan->nomor} Dicairkan",
+                'Bantuan Rp '.number_format($nominalRealisasi, 0, ',', '.')." sudah diserahkan kepada {$namaPenerimaFinal}.",
+                "/distribusi/permohonan/{$permohonan->id}",
+                Permohonan::class,
+                $permohonan->id,
+            );
+        }
+
+        return $permohonan->fresh(['disposisi', 'statusLog', 'dokumentasi.berkasPrivat']);
+    }
+
+    private function terbitkanPenyaluran(
+        Permohonan $permohonan,
+        User $user,
+        array $data,
+        int $nominal,
+        string $tanggal,
+    ): Penyaluran {
+        $sumberId = ! empty($data['sumber_dana_id']) ? (int) $data['sumber_dana_id'] : $permohonan->sumber_dana_id;
+        $sumber = $sumberId
+            ? SumberDana::with('jenisDana')->find($sumberId)
             : SumberDana::with('jenisDana')
                 ->where('aktif', true)
-                ->where('jenis_dana_id', $permohonan->jenis_dana_id)
+                ->when($permohonan->jenis_dana_id, fn ($q) => $q->where('jenis_dana_id', $permohonan->jenis_dana_id))
                 ->orderBy('id')
                 ->first();
 
         if (! $sumber || ($permohonan->jenis_dana_id && (int) $sumber->jenis_dana_id !== (int) $permohonan->jenis_dana_id)) {
             throw ValidationException::withMessages([
-                'sumber_dana_id' => 'Pilih sumber dana yang sesuai dengan jenis dana permohonan untuk mencatat penyaluran.',
+                'sumber_dana_id' => 'Pilih sumber dana yang sesuai dengan jenis dana permohonan.',
             ]);
         }
 
         $wajibAsnaf = (bool) $sumber->jenisDana?->wajib_asnaf;
         if ($wajibAsnaf && ! $permohonan->asnaf_id) {
             throw ValidationException::withMessages([
-                'sumber_dana_id' => 'Asnaf wajib terisi pada permohonan untuk penyaluran bersumber dana Zakat.',
+                'sumber_dana_id' => 'Asnaf wajib terisi pada permohonan bersumber dana Zakat.',
             ]);
         }
 
@@ -579,8 +875,6 @@ class ProsesLangkahPermohonan extends Action
             ]);
         }
 
-        $item = [['sumber_dana_id' => $sumber->id, 'jumlah' => $nominal]];
-
         $penyaluran = Penyaluran::query()
             ->where('permohonan_id', $permohonan->id)
             ->whereIn('status', ['draft', 'disetujui', 'dicairkan'])
@@ -592,14 +886,14 @@ class ProsesLangkahPermohonan extends Action
             return $penyaluran;
         }
 
-        $hasilSaldo = $this->saldoService->periksaKecukupan($item, $penyaluran?->id);
-        $peringatan = ! $hasilSaldo['cukup'] ? implode(' ', $hasilSaldo['peringatan']) : null;
+        $hasilSaldo = $this->saldoService->periksaKecukupanSumberDana($sumber->id, $nominal, $permohonan->id);
+        $peringatan = $hasilSaldo['peringatan'];
         $lama = $penyaluran?->only(['status']);
-        $catatan = $data['catatan'] ?? "Serah terima bantuan permohonan {$permohonan->nomor}.";
+        $catatan = $data['catatan'] ?? "Pencairan bantuan permohonan {$permohonan->nomor} kepada {$permohonan->penerima_bantuan_nama}.";
 
         if ($penyaluran) {
             $penyaluran->forceFill([
-                'nomor' => $penyaluran->nomor ?: $this->penomoran->berikutnya('penyaluran', now()),
+                'nomor' => $penyaluran->nomor ?: $this->penomoran->berikutnya('penyaluran', Carbon::parse($tanggal)),
                 'tanggal' => $tanggal,
                 'status' => 'dicairkan',
                 'disetujui_oleh' => $penyaluran->disetujui_oleh ?? $user->id,
@@ -611,7 +905,7 @@ class ProsesLangkahPermohonan extends Action
             ])->save();
         } else {
             $penyaluran = Penyaluran::create([
-                'nomor' => $this->penomoran->berikutnya('penyaluran', now()),
+                'nomor' => $this->penomoran->berikutnya('penyaluran', Carbon::parse($tanggal)),
                 'tanggal' => $tanggal,
                 'status' => 'dicairkan',
                 'permohonan_id' => $permohonan->id,
@@ -646,7 +940,7 @@ class ProsesLangkahPermohonan extends Action
             $penyaluran->id,
             $lama,
             $penyaluran->only(['nomor', 'status', 'permohonan_id', 'tanggal']),
-            "Serah terima permohonan {$permohonan->nomor}",
+            "Pencairan permohonan {$permohonan->nomor}",
         );
 
         return $penyaluran;

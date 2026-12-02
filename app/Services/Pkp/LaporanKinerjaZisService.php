@@ -344,11 +344,11 @@ class LaporanKinerjaZisService
 
         $permohonanAktif = Permohonan::query()
             ->whereBetween('tanggal', [$awalTahun, $akhirTahun])
-            ->whereNotIn('status_kode', ['diterima_mustahik', 'ditolak'])
+            ->whereNotIn('status_kode', ['dicairkan', 'diterima_mustahik', 'ditolak'])
             ->count();
         $permohonanSelesai = Permohonan::query()
             ->whereBetween('tanggal', [$awalTahun, $akhirTahun])
-            ->where('status_kode', 'diterima_mustahik')
+            ->whereIn('status_kode', ['dicairkan', 'diterima_mustahik'])
             ->count();
         $permohonanDitolak = Permohonan::query()
             ->whereBetween('tanggal', [$awalTahun, $akhirTahun])

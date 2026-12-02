@@ -50,7 +50,7 @@ export default function MustahikShow({
 
     const breadcrumbs: BreadcrumbItem[] = [
         { title: 'Pendistribusian', href: '/distribusi' },
-        { title: 'Data Mustahik', href: '/distribusi/mustahik' },
+        { title: 'Data Penerima Manfaat', href: '/distribusi/mustahik' },
         { title: mustahik.kode, href: `/distribusi/mustahik/${mustahik.id}` },
     ];
 
@@ -81,7 +81,7 @@ export default function MustahikShow({
 
     return (
         <AppLayout breadcrumbs={breadcrumbs}>
-            <Head title={`Profil Mustahik ${mustahik.nama}`} />
+            <Head title={`Profil Penerima Manfaat ${mustahik.nama}`} />
 
             <div className="mx-auto flex w-full max-w-[1440px] flex-1 flex-col gap-5 p-4 sm:p-6">
                 <PageHeader
@@ -143,7 +143,7 @@ export default function MustahikShow({
                     </section>
 
                     <section className="bg-card border-border space-y-3 rounded-2xl border p-5">
-                        <h2 className="text-foreground text-base font-semibold">Verifikasi Mustahik</h2>
+                        <h2 className="text-foreground text-base font-semibold">Verifikasi Penerima Manfaat</h2>
                         {mustahik.diverifikasi_oleh && (
                             <p className="text-muted-foreground text-xs">
                                 Diperiksa oleh {mustahik.diverifikasi_oleh} pada {mustahik.waktu_verifikasi}.
@@ -231,7 +231,7 @@ export default function MustahikShow({
                     )}
 
                     {dokumen.length === 0 ? (
-                        <EmptyState title="Belum Ada Dokumen Diunggah" description="Unggah KTP, KK, atau SKTM mustahik sebagai arsip privat." />
+                        <EmptyState title="Belum Ada Dokumen" description="Unggah KTP, KK, atau SKTM penerima manfaat sebagai arsip." />
                     ) : (
                         <div className="divide-border divide-y">
                             {dokumen.map((d) => (
@@ -260,7 +260,7 @@ export default function MustahikShow({
                     <section className="bg-card border-border rounded-2xl border p-5">
                         <h2 className="text-foreground text-base font-semibold">Riwayat Permohonan</h2>
                         {riwayat_permohonan.length === 0 ? (
-                            <EmptyState title="Belum Ada Permohonan" description="Mustahik ini belum memiliki riwayat permohonan." />
+                            <EmptyState title="Belum Ada Permohonan" description="Penerima manfaat ini belum punya riwayat permohonan." />
                         ) : (
                             <div className="mt-3 divide-y">
                                 {riwayat_permohonan.map((p) => (
@@ -281,9 +281,9 @@ export default function MustahikShow({
                     </section>
 
                     <section className="bg-card border-border rounded-2xl border p-5">
-                        <h2 className="text-foreground text-base font-semibold">Riwayat Penyaluran</h2>
+                        <h2 className="text-foreground text-base font-semibold">Riwayat Bantuan Diterima</h2>
                         {riwayat_penyaluran.length === 0 ? (
-                            <EmptyState title="Belum Ada Penyaluran" description="Belum ada realisasi penyaluran untuk mustahik ini." />
+                            <EmptyState title="Belum Ada Bantuan Cair" description="Belum ada bantuan yang dicairkan untuk penerima manfaat ini." />
                         ) : (
                             <div className="mt-3 divide-y">
                                 {riwayat_penyaluran.map((py) => (

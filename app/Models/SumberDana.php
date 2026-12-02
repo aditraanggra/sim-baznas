@@ -5,6 +5,8 @@ namespace App\Models;
 use App\Models\Concerns\MemilikiPembuat;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
 class SumberDana extends Model
@@ -39,5 +41,15 @@ class SumberDana extends Model
     public function danaKelompok(): BelongsTo
     {
         return $this->belongsTo(DanaKelompok::class, 'dana_kelompok_id');
+    }
+
+    public function pengaturanSaldo(): HasOne
+    {
+        return $this->hasOne(SaldoDanaPengaturan::class, 'sumber_dana_id');
+    }
+
+    public function penyesuaianSaldo(): HasMany
+    {
+        return $this->hasMany(SaldoDanaPenyesuaian::class, 'sumber_dana_id');
     }
 }

@@ -17,7 +17,6 @@ use App\Actions\Pengumpulan\SimpanMuzakki;
 use App\Models\Asnaf;
 use App\Models\BentukBantuan;
 use App\Models\BeritaAcaraPenyaluran;
-use App\Models\JenisDana;
 use App\Models\MetodeBayar;
 use App\Models\Program;
 use App\Models\SumberDana;
@@ -212,22 +211,21 @@ it('PDP-T12 & PDP-T13 Q-09 Q-14: portal lacak publik memvalidasi 4 digit telepon
         'telepon' => '081399885678',
     ]);
     $program = Program::firstOrFail();
-    $zakat = JenisDana::where('kode', 'ZAKAT')->firstOrFail();
+    $zm = SumberDana::where('kode', 'ZM')->firstOrFail();
     $fakir = Asnaf::where('kode', 'ilike', 'fakir')->firstOrFail();
 
     $permohonan = app(BuatPermohonan::class)->jalankan([
         'mustahik_id' => $mustahik->id,
         'program_id' => $program->id,
-        'jenis_dana_id' => $zakat->id,
+        'sumber_dana_id' => $zm->id,
         'asnaf_id' => $fakir->id,
+        'perihal' => 'Bantuan biaya hidup',
         'nominal_diajukan' => 1_500_000,
     ]);
 
-    app(ProsesLangkahPermohonan::class)->jalankan(['permohonan_id' => $permohonan->id]);
-    $this->actingAs($ketua);
-    app(ProsesLangkahPermohonan::class)->jalankan(['permohonan_id' => $permohonan->id]);
     $this->actingAs($kabag);
-    app(ProsesLangkahPermohonan::class)->jalankan(['permohonan_id' => $permohonan->id, 'catatan_asesmen' => 'Layak']);
+    app(ProsesLangkahPermohonan::class)->jalankan(['permohonan_id' => $permohonan->id, 'sumber_dana_id' => $zm->id, 'asnaf_id' => $fakir->id]);
+    app(ProsesLangkahPermohonan::class)->jalankan(['permohonan_id' => $permohonan->id, 'catatan_asesmen' => 'Layak dibantu sesuai hasil asesmen lapangan.']);
     $this->actingAs($waka2);
     app(ProsesLangkahPermohonan::class)->jalankan(['permohonan_id' => $permohonan->id, 'nominal_usulan' => 1_500_000]);
     $this->actingAs($ketua);
@@ -246,7 +244,7 @@ it('PDP-T12 & PDP-T13 Q-09 Q-14: portal lacak publik memvalidasi 4 digit telepon
             ->where('hasil', null)
             ->where('pesan_error', fn ($v) => ! empty($v)));
 
-    // Kombinasi benar menampilkan status publik 'disetujui' (bukan internal 'minta_keuangan'), menyamarkan pemohon, dan tidak membocorkan nama petugas internal.
+    // Kombinasi benar menampilkan status publik 'disetujui' (bukan internal 'proses_staf'), menyamarkan pemohon, dan tidak membocorkan nama petugas internal.
     $this->get(route('publik.lacak-permohonan', ['kode_tracking' => $permohonan->kode_tracking, 'telepon_4' => '5678']))
         ->assertOk()
         ->assertInertia(fn (Assert $page) => $page
@@ -256,7 +254,7 @@ it('PDP-T12 & PDP-T13 Q-09 Q-14: portal lacak publik memvalidasi 4 digit telepon
             ->where('hasil.pemohon_samaran', fn ($v) => str_contains((string) $v, '*')))
         ->assertDontSee('Petugas Internal Rahasia')
         ->assertDontSee('Ketua Rahasia')
-        ->assertDontSee('minta_keuangan');
+        ->assertDontSee('proses_staf');
 });
 
 it('PDP-T10 Q-06: draft dan final BA penyaluran dapat diubah serta dibatalkan untuk membuka kunci tanggal dan revisi', function () {
@@ -314,25 +312,15 @@ it('PDP-T10 Q-06: draft dan final BA penyaluran dapat diubah serta dibatalkan un
     expect($baRevisi->revisi_ke)->toBe(1);
 });
 
-it('PDP-T09 & PDP-T13: dasbor pendistribusian tanpa saldo kelompok dana, tabel penyaluran memuat asnaf & program, dan QR lacak terisi rapi', function () {
+it('PDP-T09 & PDP-T13: dasbor memuat saldo sumber dana, menu penyaluran mengarah ke permohonan dicairkan, dan QR lacak terisi rapi', function () {
     $kabagDist = User::factory()->create()->assignRole(['kabag_pendis_pendag', 'amil']);
-    $stafDist = User::factory()->create()->assignRole(['staf_pendistribusian', 'amil']);
+    $pelayanan = User::factory()->create()->assignRole(['pelayanan_mustahik', 'amil']);
 
-    $tunai = MetodeBayar::where('kode', 'TUNAI')->firstOrFail();
-    $zm = SumberDana::where('kode', 'ZM')->firstOrFail();
-    $fakir = Asnaf::where('kode', 'ilike', 'fakir')->firstOrFail();
-    $uang = BentukBantuan::where('kode', 'UANG')->firstOrFail();
+    $iftt = SumberDana::where('kode', 'IFTT')->firstOrFail();
     $program = Program::where('sub_bidang', 'pendistribusian')->firstOrFail();
 
-    $this->actingAs($stafDist);
+    $this->actingAs($pelayanan);
     $mustahik = app(SimpanMustahik::class)->jalankan(['jenis' => 'perorangan', 'nama' => 'Pak Rahman', 'telepon' => '081200001234']);
-    app(SimpanPenyaluran::class)->jalankan([
-        'tanggal' => now()->toDateString(),
-        'mustahik_id' => $mustahik->id,
-        'program_id' => $program->id,
-        'metode_bayar_id' => $tunai->id,
-        'items' => [['sumber_dana_id' => $zm->id, 'asnaf_id' => $fakir->id, 'bentuk_bantuan_id' => $uang->id, 'jumlah' => 450_000]],
-    ]);
 
     $permohonan = app(BuatPermohonan::class)->jalankan([
         'mustahik_id' => $mustahik->id,
@@ -341,8 +329,8 @@ it('PDP-T09 & PDP-T13: dasbor pendistribusian tanpa saldo kelompok dana, tabel p
         'pemohon_telepon' => '081377774321',
         'pemohon_hubungan' => 'Keluarga',
         'program_id' => $program->id,
-        'jenis_dana_id' => JenisDana::where('kode', 'ZAKAT')->firstOrFail()->id,
-        'asnaf_id' => $fakir->id,
+        'sumber_dana_id' => $iftt->id,
+        'perihal' => 'Bantuan kesehatan keluarga',
         'nominal_diajukan' => 450_000,
     ]);
 
@@ -351,18 +339,13 @@ it('PDP-T09 & PDP-T13: dasbor pendistribusian tanpa saldo kelompok dana, tabel p
         ->assertOk()
         ->assertInertia(fn (Assert $page) => $page
             ->component('distribusi/dasbor')
-            ->missing('saldo_kelompok')
+            ->has('saldo_sumber_dana')
             ->has('grafik_program')
             ->has('grafik_asnaf'));
 
     $this->get(route('distribusi.penyaluran.index'))
-        ->assertOk()
-        ->assertInertia(fn (Assert $page) => $page
-            ->component('distribusi/penyaluran/index')
-            ->where('penyaluran.data.0.program', $program->nama)
-            ->where('penyaluran.data.0.asnaf', $fakir->nama));
+        ->assertRedirect(route('distribusi.permohonan.index', ['status' => 'dicairkan']));
 
-    // Buka portal lacak langsung dari QR (?kode_tracking=...) tanpa memunculkan pesan error lebih dulu.
     auth()->logout();
     $this->get(route('publik.lacak-permohonan', ['kode_tracking' => $permohonan->kode_tracking]))
         ->assertOk()
@@ -372,7 +355,6 @@ it('PDP-T09 & PDP-T13: dasbor pendistribusian tanpa saldo kelompok dana, tabel p
             ->where('pesan_error', null)
             ->where('kode_tracking', $permohonan->kode_tracking));
 
-    // Lacak menggunakan 4 digit akhir telepon pemohon terpisah.
     $this->get(route('publik.lacak-permohonan', ['kode_tracking' => $permohonan->kode_tracking, 'telepon_4' => '4321', 'cari' => 1]))
         ->assertOk()
         ->assertInertia(fn (Assert $page) => $page

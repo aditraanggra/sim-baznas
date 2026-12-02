@@ -29,7 +29,7 @@ class LaporanPendistribusianExport implements FromArray, WithColumnFormatting, W
             ['Periode: '.($this->data['periode']['label'] ?? '-')],
             ['Total Penyaluran (Rp)', (int) ($this->data['total_nominal'] ?? 0)],
             [''],
-            ['No', 'Tanggal', 'Nomor Penyaluran', 'Sub Bidang', 'Mustahik', 'Program', 'Jenis Dana', 'Sumber Dana', 'Asnaf', 'Bentuk', 'Uraian Barang', 'Nominal (Rp)'],
+            ['No', 'Tanggal', 'Nomor Penyaluran', 'Sub Bidang', 'Penerima Manfaat', 'Program', 'Jenis Dana', 'Sumber Dana', 'Asnaf', 'Bentuk', 'Uraian Barang', 'Nominal (Rp)'],
         ];
 
         foreach ($this->data['baris'] ?? [] as $idx => $b) {

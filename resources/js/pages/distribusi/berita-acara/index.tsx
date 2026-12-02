@@ -141,7 +141,7 @@ export default function BeritaAcaraPenyaluranIndex({
             <div className="mx-auto flex w-full max-w-[1440px] flex-1 flex-col gap-5 p-4 sm:p-6">
                 <PageHeader
                     title="Berita Acara Penyaluran Harian"
-                    description="Rekap transaksi dicairkan harian. Berita Acara final mengunci tanggal transaksi dari perubahan langsung (Q-06)."
+                    description="Rekap penyaluran yang dicairkan harian. Berita Acara final mengunci tanggal transaksi agar tidak berubah."
                     breadcrumbs={breadcrumbs}
                 />
 
@@ -176,8 +176,8 @@ export default function BeritaAcaraPenyaluranIndex({
 
                 {berita_acara.length === 0 ? (
                     <EmptyState
-                        title="Belum Ada Berita Acara Penyaluran"
-                        description="Buat Berita Acara untuk mengunci transaksi penyaluran harian yang telah dicairkan."
+                        title="Belum Ada Berita Acara Harian"
+                        description="Buat Berita Acara untuk mengunci catatan penyaluran harian yang sudah dicairkan."
                     />
                 ) : (
                     <DataTable data={berita_acara} columns={kolom} keyExtractor={(r) => r.id} />

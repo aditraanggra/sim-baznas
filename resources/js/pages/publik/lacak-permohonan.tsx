@@ -14,6 +14,7 @@ interface HasilLacak {
     pemohon_sama_mustahik: boolean;
     pemohon_samaran: string | null;
     penerima_manfaat_samaran: string | null;
+    jumlah_pm?: number;
     program: string;
     status_publik: string;
     judul_status: string;
@@ -97,6 +98,7 @@ export default function LacakPermohonan({ kode_tracking, telepon_4, sudah_dicari
                                         {!hasil.pemohon_sama_mustahik && hasil.penerima_manfaat_samaran
                                             ? ` · Penerima Manfaat: ${hasil.penerima_manfaat_samaran}`
                                             : ''}
+                                        {hasil.jumlah_pm && hasil.jumlah_pm > 1 ? ` (${hasil.jumlah_pm} PM)` : ''}
                                         {` · Program: ${hasil.program}`}
                                     </p>
                                 </div>

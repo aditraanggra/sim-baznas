@@ -14,6 +14,7 @@ class PermohonanDokumen extends Model
 
     protected $fillable = [
         'permohonan_id',
+        'kategori',
         'jenis_dokumen_id',
         'berkas_privat_id',
         'keterangan',

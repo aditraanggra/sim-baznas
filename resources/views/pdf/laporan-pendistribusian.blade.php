@@ -11,9 +11,9 @@
             <td><strong>Rp {{ number_format((int) $nominal, 0, ',', '.') }}</strong></td>
         </tr>
         <tr>
-            <td class="label">Transaksi / Mustahik</td>
+            <td class="label">Transaksi / Penerima Manfaat</td>
             <td class="titik">:</td>
-            <td>{{ number_format((int) $jumlah_transaksi, 0, ',', '.') }} transaksi / {{ number_format((int) $jumlah_mustahik, 0, ',', '.') }} mustahik</td>
+            <td>{{ number_format((int) $jumlah_transaksi, 0, ',', '.') }} transaksi / {{ number_format((int) $jumlah_mustahik, 0, ',', '.') }} penerima manfaat</td>
         </tr>
     </table>
 
@@ -23,7 +23,7 @@
                 <th style="width: 5%">No</th>
                 <th style="width: 11%">Tanggal</th>
                 <th style="width: 18%">Nomor</th>
-                <th>Mustahik</th>
+                <th>Penerima Manfaat</th>
                 <th style="width: 18%">Program</th>
                 <th style="width: 13%">Asnaf / Dana</th>
                 <th class="kanan" style="width: 15%">Nilai (Rp)</th>

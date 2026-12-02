@@ -51,4 +51,9 @@ class Program extends Model
     {
         return $this->hasMany(self::class, 'parent_id');
     }
+
+    public function kegiatan(): HasMany
+    {
+        return $this->hasMany(Kegiatan::class, 'program_id');
+    }
 }

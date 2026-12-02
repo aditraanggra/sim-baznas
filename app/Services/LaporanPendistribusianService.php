@@ -38,7 +38,18 @@ class LaporanPendistribusianService
 
         $totalNominal = (int) (clone $base)->sum('pyi.jumlah');
         $jumlahTransaksi = (int) (clone $base)->distinct()->count('py.id');
-        $jumlahMustahik = (int) (clone $base)->distinct()->count('py.mustahik_id');
+        $jumlahMustahik = (int) DB::query()
+            ->fromSub(
+                (clone $base)
+                    ->leftJoin('permohonan as pmh', 'pmh.id', '=', 'py.permohonan_id')
+                    ->select([
+                        'py.id as py_id',
+                        DB::raw('COALESCE(pmh.jumlah_pm, 1) as jml_pm'),
+                    ])
+                    ->distinct(),
+                'sub_pm'
+            )
+            ->sum('jml_pm');
 
         $perSubBidang = (clone $base)
             ->select([

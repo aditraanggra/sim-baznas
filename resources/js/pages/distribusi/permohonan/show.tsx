@@ -9,8 +9,31 @@ import AppLayout from '@/layouts/app-layout';
 import { formatRupiah } from '@/lib/format';
 import { type BreadcrumbItem } from '@/types';
 import { Head, Link, useForm } from '@inertiajs/react';
-import { Ban, CheckCircle2, Copy, ExternalLink, FileDown, HandHeart, Printer, QrCode, Send } from 'lucide-react';
+import { AlertTriangle, Ban, CheckCircle2, Copy, ExternalLink, FileDown, History, Pencil, Printer, QrCode, RotateCcw, Send, Trash2, Upload } from 'lucide-react';
 import * as React from 'react';
+
+interface PenerimaManfaatRow {
+    id: number;
+    mustahik_id: number;
+    nama: string;
+    nik_masked: string | null;
+    alamat: string | null;
+    desa: string | null;
+    kecamatan: string | null;
+}
+
+type RiwayatUtamaData = {
+    jumlah_riwayat: number;
+    total_nominal: number;
+    riwayat: {
+        id: number;
+        nomor: string;
+        tanggal: string | null;
+        program: string;
+        nominal: number;
+        status_label: string;
+    }[];
+} | null;
 
 interface Props {
     permohonan: {
@@ -18,6 +41,7 @@ interface Props {
         nomor: string;
         kode_tracking: string;
         tanggal: string | null;
+        jenis_pemohon: string;
         mustahik_id: number;
         mustahik: string | null;
         mustahik_kode: string | null;
@@ -28,13 +52,28 @@ interface Props {
         pemohon_telepon: string | null;
         pemohon_hubungan: string | null;
         pemohon_alamat: string | null;
+        program_id: number;
         program: string | null;
+        kegiatan_id: number | null;
+        kegiatan: string | null;
         sub_bidang: string;
+        sumber_dana_id: number | null;
+        sumber_dana: string | null;
         jenis_dana: string | null;
+        asnaf_id: number | null;
         asnaf: string | null;
-        nominal_diajukan: number;
+        perihal: string | null;
+        jumlah_pm: number;
+        nominal_diajukan: number | null;
         nominal_disetujui: number | null;
+        nominal_realisasi: number | null;
+        tanggal_realisasi: string | null;
+        penerima_bantuan_tipe: string | null;
+        penerima_bantuan_nama: string | null;
+        penerima_bantuan_hubungan: string | null;
+        waka_tujuan_peran: string;
         status_kode: string;
+        status_label: string;
         status_publik: string;
         langkah_sekarang: number;
         petugas_lapangan_id: number | null;
@@ -46,10 +85,14 @@ interface Props {
         uraian: string | null;
         alasan_tolak: string | null;
     };
+    penerima_manfaat_list: PenerimaManfaatRow[];
+    riwayat_penerima_utama: RiwayatUtamaData;
     disposisi: {
         id: number;
         nomor: string;
         langkah: number;
+        status_dari?: string | null;
+        status_ke?: string;
         dari: string;
         ke: string;
         status: string;
@@ -66,38 +109,74 @@ interface Props {
         petugas: string;
         waktu: string | null;
     }[];
-    dokumen: { id: number; jenis: string | null; nama_file: string | null; url_unduh: string | null }[];
+    berkas: { id: number; jenis: string | null; nama_file: string | null; keterangan: string | null; url_unduh: string | null }[];
+    berkas_asesmen: { id: number; jenis: string | null; nama_file: string | null; keterangan: string | null; url_unduh: string | null }[];
+    dokumentasi: { id: number; jenis: string | null; nama_file: string | null; keterangan: string | null; url_unduh: string | null }[];
     staf_list: { id: number; name: string }[];
     penyaluran: { id: number; nomor: string | null; status: string } | null;
-    sumber_dana_list: { id: number; kode: string; nama: string }[];
+    program_list: { id: number; kode: string; nama: string; sub_bidang: string | null }[];
+    kegiatan_list: { id: number; program_id: number; kode: string; nama: string }[];
+    asnaf_list: { id: number; kode: string; nama: string }[];
+    sumber_dana_list: {
+        id: number;
+        kode: string;
+        nama: string;
+        jenis_dana_id: number;
+        jenis_dana: string | null;
+        wajib_asnaf: boolean;
+        sisa_saldo?: number;
+        saldo_tersedia: number;
+    }[];
     metode_bayar_list: { id: number; kode: string; nama: string; butuh_rekening: boolean }[];
     rekening_list: { id: number; bank: string; no_rekening: string; atas_nama: string }[];
+    jenis_dokumen_list?: { id: number; nama: string }[];
     peran_user: string[];
+    bisa_rollback?: boolean;
+    opsi_rollback?: { status_kode: string; langkah: number; label: string }[];
+    catatan_rollback_terakhir?: string | null;
 }
 
-const DAFTAR_LANGKAH_K8 = [
-    '1. Pelayanan Mustahik',
-    '2. Disposisi Ketua',
-    '3. Asesmen Kabag',
-    '4. Ajuan Waka II',
+const DAFTAR_LANGKAH_7 = [
+    '1. Diajukan',
+    '2. Kepala Bagian',
+    '3. Asesmen',
+    '4. Disposisi Waka',
     '5. ACC Ketua',
-    '6. Staf & Keuangan',
-    '7. Diterima Mustahik',
+    '6. Staff & Keuangan',
+    '7. Pencairan',
 ];
+
+const LABEL_WAKA: Record<string, string> = {
+    waka_1: 'Wakil Ketua I (Pengumpulan)',
+    waka_2: 'Wakil Ketua II (Pendistribusian & Pendayagunaan)',
+    waka_3: 'Wakil Ketua III (Perencanaan & Keuangan)',
+    waka_4: 'Wakil Ketua IV (SDM & Umum)',
+};
 
 export default function PermohonanShow({
     permohonan,
+    penerima_manfaat_list,
+    riwayat_penerima_utama,
     disposisi,
     status_log,
-    dokumen,
+    berkas,
+    berkas_asesmen = [],
+    dokumentasi,
     staf_list,
     penyaluran,
+    program_list,
+    kegiatan_list,
+    asnaf_list,
     sumber_dana_list,
     metode_bayar_list,
     rekening_list,
     peran_user,
+    bisa_rollback = false,
+    opsi_rollback = [],
+    catatan_rollback_terakhir = null,
 }: Props) {
     const [dialogTolak, setDialogTolak] = React.useState(false);
+    const [dialogRollback, setDialogRollback] = React.useState(false);
 
     const breadcrumbs: BreadcrumbItem[] = [
         { title: 'Pendistribusian', href: '/distribusi' },
@@ -105,62 +184,173 @@ export default function PermohonanShow({
         { title: permohonan.nomor, href: `/distribusi/permohonan/${permohonan.id}` },
     ];
 
-    const formLangkah = useForm({
+    const nominalUsulanWaka = React.useMemo(
+        () =>
+            [...disposisi]
+                .reverse()
+                .find((d) => d.langkah === 5 && (!d.status_dari || d.status_dari === 'disposisi_waka') && d.nominal_usulan !== null)
+                ?.nominal_usulan ?? null,
+        [disposisi],
+    );
+
+    const nominalUsulanAsesmen = React.useMemo(
+        () => [...disposisi].reverse().find((d) => d.langkah === 4 && d.nominal_usulan !== null)?.nominal_usulan ?? null,
+        [disposisi],
+    );
+
+    const formLangkah = useForm<{
+        aksi: string;
+        sumber_dana_id: string;
+        program_id: string;
+        kegiatan_id: string;
+        asnaf_id: string;
+        waka_tujuan_peran: string;
+        nominal_usulan: number;
+        nominal_disetujui: number;
+        nominal_realisasi: number;
+        tanggal_realisasi: string;
+        penerima_bantuan_tipe: 'penerima_manfaat' | 'pemohon' | 'orang_lain';
+        penerima_bantuan_nama: string;
+        penerima_bantuan_hubungan: string;
+        petugas_lapangan_id: string;
+        catatan_asesmen: string;
+        instruksi: string;
+        catatan: string;
+        metode_bayar_id: string;
+        rekening_id: string;
+        berkas_asesmen: File[];
+        dokumentasi: File[];
+    }>({
         aksi: 'teruskan',
-        nominal_usulan: permohonan.nominal_diajukan,
-        nominal_disetujui: permohonan.nominal_disetujui ?? permohonan.nominal_diajukan,
+        sumber_dana_id: permohonan.sumber_dana_id ? String(permohonan.sumber_dana_id) : (sumber_dana_list[0] ? String(sumber_dana_list[0].id) : ''),
+        program_id: String(permohonan.program_id),
+        kegiatan_id: permohonan.kegiatan_id ? String(permohonan.kegiatan_id) : '',
+        asnaf_id: permohonan.asnaf_id ? String(permohonan.asnaf_id) : '',
+        waka_tujuan_peran: permohonan.waka_tujuan_peran || 'waka_2',
+        nominal_usulan: nominalUsulanWaka ?? nominalUsulanAsesmen ?? permohonan.nominal_diajukan ?? 0,
+        nominal_disetujui: permohonan.nominal_disetujui ?? nominalUsulanWaka ?? permohonan.nominal_diajukan ?? 0,
+        nominal_realisasi: permohonan.nominal_realisasi ?? permohonan.nominal_disetujui ?? permohonan.nominal_diajukan ?? 0,
+        tanggal_realisasi: new Date().toISOString().slice(0, 10),
+        penerima_bantuan_tipe: permohonan.jenis_pemohon === 'lembaga' ? 'pemohon' : 'penerima_manfaat',
+        penerima_bantuan_nama: '',
+        penerima_bantuan_hubungan: '',
         petugas_lapangan_id: permohonan.petugas_lapangan_id ? String(permohonan.petugas_lapangan_id) : '',
         catatan_asesmen: permohonan.catatan_asesmen ?? '',
         instruksi: '',
         catatan: '',
-        sumber_dana_id: sumber_dana_list[0] ? String(sumber_dana_list[0].id) : '',
         metode_bayar_id: String((metode_bayar_list.find((m) => m.kode === 'TUNAI') ?? metode_bayar_list[0])?.id ?? ''),
         rekening_id: '',
+        berkas_asesmen: [],
+        dokumentasi: [],
     });
 
-    const metodeTerpilih = metode_bayar_list.find((m) => String(m.id) === formLangkah.data.metode_bayar_id);
-    const daftarGalat = Object.values(formLangkah.errors as Record<string, string>).filter(Boolean);
-    const nominalUsulanLangkah5 = React.useMemo(
-        () => [...disposisi].reverse().find((d) => d.langkah === 5 && d.nominal_usulan !== null)?.nominal_usulan ?? null,
-        [disposisi],
-    );
+    const formTolak = useForm({ alasan_tolak: '' });
+    const formRollback = useForm({
+        status_tujuan: opsi_rollback.length > 0 ? opsi_rollback[opsi_rollback.length - 1].status_kode : '',
+        alasan_rollback: '',
+    });
 
     const setDataLangkah = formLangkah.setData;
     React.useEffect(() => {
         setDataLangkah((prev) => ({
             ...prev,
-            nominal_usulan: nominalUsulanLangkah5 ?? permohonan.nominal_diajukan,
-            nominal_disetujui: permohonan.nominal_disetujui ?? nominalUsulanLangkah5 ?? permohonan.nominal_diajukan,
+            sumber_dana_id: permohonan.sumber_dana_id ? String(permohonan.sumber_dana_id) : prev.sumber_dana_id,
+            program_id: String(permohonan.program_id),
+            kegiatan_id: permohonan.kegiatan_id ? String(permohonan.kegiatan_id) : '',
+            asnaf_id: permohonan.asnaf_id ? String(permohonan.asnaf_id) : '',
+            waka_tujuan_peran: permohonan.waka_tujuan_peran || 'waka_2',
+            nominal_usulan: nominalUsulanWaka ?? nominalUsulanAsesmen ?? permohonan.nominal_diajukan ?? 0,
+            nominal_disetujui: permohonan.nominal_disetujui ?? nominalUsulanWaka ?? permohonan.nominal_diajukan ?? 0,
+            nominal_realisasi: permohonan.nominal_realisasi ?? permohonan.nominal_disetujui ?? permohonan.nominal_diajukan ?? 0,
             petugas_lapangan_id: permohonan.petugas_lapangan_id ? String(permohonan.petugas_lapangan_id) : '',
             catatan_asesmen: permohonan.catatan_asesmen ?? '',
             instruksi: '',
             catatan: '',
+            berkas_asesmen: [],
+            dokumentasi: [],
         }));
     }, [
         permohonan.id,
         permohonan.status_kode,
+        permohonan.sumber_dana_id,
+        permohonan.program_id,
+        permohonan.kegiatan_id,
+        permohonan.asnaf_id,
+        permohonan.waka_tujuan_peran,
         permohonan.nominal_diajukan,
         permohonan.nominal_disetujui,
+        permohonan.nominal_realisasi,
         permohonan.petugas_lapangan_id,
         permohonan.catatan_asesmen,
-        nominalUsulanLangkah5,
+        nominalUsulanWaka,
+        nominalUsulanAsesmen,
         setDataLangkah,
     ]);
-    const formKeuangan = useForm({ catatan: '' });
-    const formTolak = useForm({ alasan_tolak: '' });
+
+    const sumberTerpilih = sumber_dana_list.find((s) => String(s.id) === formLangkah.data.sumber_dana_id);
+    const wajibAsnaf = Boolean(sumberTerpilih?.wajib_asnaf);
+    const kegiatanTersedia = React.useMemo(
+        () => kegiatan_list.filter((k) => String(k.program_id) === formLangkah.data.program_id),
+        [kegiatan_list, formLangkah.data.program_id],
+    );
+    const metodeTerpilih = metode_bayar_list.find((m) => String(m.id) === formLangkah.data.metode_bayar_id);
+    const daftarGalat = Object.values(formLangkah.errors as Record<string, string>).filter(Boolean);
 
     const punyaPeran = (daftar: string[]) => daftar.some((p) => peran_user.includes(p));
-    const selesai = permohonan.status_kode === 'diterima_mustahik' || permohonan.status_kode === 'ditolak';
+    const selesai = permohonan.status_kode === 'dicairkan' || permohonan.status_kode === 'diterima_mustahik' || permohonan.status_kode === 'ditolak';
+
+    const bolehProsesLangkahSekarang = React.useMemo(() => {
+        if (selesai) return false;
+        if (peran_user.includes('admin')) return true;
+        return matchPeranTahap(permohonan.status_kode, permohonan.waka_tujuan_peran, peran_user);
+    }, [selesai, permohonan.status_kode, permohonan.waka_tujuan_peran, peran_user]);
+
+    function matchPeranTahap(statusKode: string, wakaTujuan: string, peran: string[]): boolean {
+        if (statusKode === 'revisi_pelayanan') return peran.includes('pelayanan_mustahik');
+        if (statusKode === 'diajukan') return peran.includes('kabag_pendis_pendag');
+        if (statusKode === 'asesmen') return ['staf_pendistribusian', 'staf_pendayagunaan', 'kabag_pendis_pendag'].some((r) => peran.includes(r));
+        if (statusKode === 'disposisi_waka') return peran.includes(wakaTujuan || 'waka_2');
+        if (statusKode === 'acc_ketua') return peran.includes('ketua');
+        if (statusKode === 'proses_staf') return ['staf_pendistribusian', 'staf_pendayagunaan', 'kabag_pendis_pendag'].some((r) => peran.includes(r));
+        if (statusKode === 'dana_tersedia') return peran.includes('pelayanan_mustahik');
+        return false;
+    }
+
+    const bukaDialogRollback = () => {
+        formRollback.setData({
+            status_tujuan: opsi_rollback.length > 0 ? opsi_rollback[opsi_rollback.length - 1].status_kode : '',
+            alasan_rollback: '',
+        });
+        formRollback.clearErrors();
+        setDialogRollback(true);
+    };
+
+    const kirimRollback = (e: React.FormEvent) => {
+        e.preventDefault();
+        formRollback.post(route('distribusi.permohonan.rollback', permohonan.id), {
+            preserveScroll: true,
+            onSuccess: () => setDialogRollback(false),
+        });
+    };
+
+    const targetRollbackDipilih = opsi_rollback.find((o) => o.status_kode === formRollback.data.status_tujuan);
 
     const kirimLangkah = (e: React.FormEvent, aksi = 'teruskan') => {
         e.preventDefault();
-        formLangkah.transform((data) => ({ ...data, aksi }));
-        formLangkah.post(route('distribusi.permohonan.proses-langkah', permohonan.id), { preserveScroll: true });
-    };
-
-    const konfirmasiKeuangan = (e: React.FormEvent) => {
-        e.preventDefault();
-        formKeuangan.post(route('distribusi.permohonan.siap-keuangan', permohonan.id), { preserveScroll: true });
+        formLangkah.transform((data) => ({
+            ...data,
+            aksi,
+            sumber_dana_id: data.sumber_dana_id || null,
+            kegiatan_id: data.kegiatan_id || null,
+            asnaf_id: wajibAsnaf ? data.asnaf_id || null : null,
+            nominal_usulan: data.nominal_usulan > 0 ? data.nominal_usulan : null,
+            nominal_disetujui: data.nominal_disetujui > 0 ? data.nominal_disetujui : null,
+            nominal_realisasi: data.nominal_realisasi > 0 ? data.nominal_realisasi : null,
+        }));
+        formLangkah.post(route('distribusi.permohonan.proses-langkah', permohonan.id), {
+            forceFormData: true,
+            preserveScroll: true,
+        });
     };
 
     const kirimTolak = (e: React.FormEvent) => {
@@ -171,17 +361,33 @@ export default function PermohonanShow({
         });
     };
 
+    const saldoKurangPadaAsesmen =
+        permohonan.status_kode === 'asesmen' &&
+        sumberTerpilih &&
+        formLangkah.data.nominal_usulan > 0 &&
+        (sumberTerpilih.sisa_saldo ?? sumberTerpilih.saldo_tersedia) < formLangkah.data.nominal_usulan;
+
+    const salinKodeLacak = async () => {
+        const urlPublik = `${window.location.origin}/publik/lacak-permohonan?kode_tracking=${encodeURIComponent(permohonan.kode_tracking)}`;
+        try {
+            await navigator.clipboard.writeText(`${permohonan.kode_tracking} (${urlPublik})`);
+            toast.success(`Kode lacak ${permohonan.kode_tracking} disalin.`);
+        } catch {
+            toast.info(`Kode lacak: ${permohonan.kode_tracking}`);
+        }
+    };
+
     return (
         <AppLayout breadcrumbs={breadcrumbs}>
             <Head title={`Permohonan ${permohonan.nomor}`} />
 
             <div className="mx-auto flex w-full max-w-[1440px] flex-1 flex-col gap-5 p-4 sm:p-6">
                 <PageHeader
-                    title={permohonan.nomor}
-                    description={`Kode Lacak Publik: ${permohonan.kode_tracking} · Diajukan ${permohonan.tanggal ?? '-'}`}
+                    title={`Permohonan ${permohonan.nomor}`}
+                    description={`Kode Lacak: ${permohonan.kode_tracking} · ${permohonan.status_label}`}
                     breadcrumbs={breadcrumbs}
                     actions={
-                        <>
+                        <div className="flex flex-wrap gap-2">
                             <Button asChild variant="outline" className="h-9 gap-1.5">
                                 <a href={route('distribusi.permohonan.tanda-terima', permohonan.id)} target="_blank" rel="noreferrer">
                                     <QrCode className="h-4 w-4" aria-hidden="true" />
@@ -191,239 +397,396 @@ export default function PermohonanShow({
                             <Button asChild variant="outline" className="h-9 gap-1.5">
                                 <a href={route('distribusi.permohonan.lembar-disposisi', permohonan.id)} target="_blank" rel="noreferrer">
                                     <Printer className="h-4 w-4" aria-hidden="true" />
-                                    <span>Lembar Disposisi</span>
+                                    <span>Lembar Disposisi PDF</span>
                                 </a>
                             </Button>
-                            {!selesai && permohonan.status_kode !== 'diajukan' && (
-                                <Button asChild className="h-9 gap-1.5">
-                                    <Link href={route('distribusi.penyaluran.create', { permohonan_id: permohonan.id })}>
-                                        <HandHeart className="h-4 w-4" aria-hidden="true" />
-                                        <span>Buat Penyaluran</span>
-                                    </Link>
+                            {bisa_rollback && opsi_rollback.length > 0 && (
+                                <Button type="button" variant="outline" className="h-9 gap-1.5" onClick={bukaDialogRollback}>
+                                    <RotateCcw className="h-4 w-4" aria-hidden="true" />
+                                    <span>Kembalikan Tahap</span>
                                 </Button>
                             )}
-                        </>
-                    }
-                />
-
-                <div className="bg-card border-border flex flex-wrap items-center justify-between gap-3 rounded-2xl border p-4">
-                    <div className="space-y-0.5">
-                        <p className="text-muted-foreground text-xs font-medium">Bukti Tanda Terima &amp; Kode Lacak Publik</p>
-                        <div className="flex flex-wrap items-center gap-2">
-                            <span className="text-foreground font-mono text-lg font-semibold tabular-nums">{permohonan.kode_tracking}</span>
-                            <Button
-                                type="button"
-                                variant="outline"
-                                size="sm"
-                                className="h-8 gap-1 px-2.5 text-xs"
-                                onClick={() => {
-                                    void navigator.clipboard?.writeText(permohonan.kode_tracking);
-                                    toast.success('Kode lacak publik berhasil disalin.');
-                                }}
-                            >
-                                <Copy className="h-3.5 w-3.5" aria-hidden="true" />
-                                <span>Salin Kode</span>
-                            </Button>
-                        </div>
-                        <p className="text-muted-foreground text-xs">
-                            Verifikasi memakai 4 digit terakhir telepon{' '}
-                            {permohonan.pemohon_sama_mustahik ? 'mustahik' : 'pemohon'}:{' '}
-                            <span className="text-foreground font-medium tabular-nums">
-                                {permohonan.pemohon_telepon ?? permohonan.mustahik_telepon ?? '-'}
-                            </span>
-                        </p>
-                    </div>
-
-                    <div className="flex flex-wrap items-center gap-2">
-                        <Button asChild variant="outline" size="sm" className="h-9 gap-1.5">
-                            <a
-                                href={route('publik.lacak-permohonan', { kode_tracking: permohonan.kode_tracking })}
-                                target="_blank"
-                                rel="noreferrer"
-                            >
-                                <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
-                                <span>Buka Portal Lacak</span>
-                            </a>
-                        </Button>
-                        <Button asChild size="sm" className="h-9 gap-1.5">
-                            <a href={route('distribusi.permohonan.tanda-terima', permohonan.id)} target="_blank" rel="noreferrer">
-                                <Printer className="h-3.5 w-3.5" aria-hidden="true" />
-                                <span>Cetak Bukti Lacak (PDF)</span>
-                            </a>
-                        </Button>
-                    </div>
-                </div>
-
-                <div className="bg-card border-border rounded-2xl border p-4">
-                    <p className="text-muted-foreground mb-3 text-xs font-medium">Progres Disposisi 7 Langkah (K8)</p>
-                    <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-7">
-                        {DAFTAR_LANGKAH_K8.map((label, idx) => {
-                            const no = idx + 1;
-                            const aktif = permohonan.langkah_sekarang === no && permohonan.status_kode !== 'ditolak';
-                            const lewat = permohonan.langkah_sekarang > no || permohonan.status_kode === 'diterima_mustahik';
-                            return (
-                                <div
-                                    key={label}
-                                    className={`rounded-xl border px-3 py-2 text-xs font-medium ${
-                                        aktif
-                                            ? 'border-primary bg-primary/10 text-primary'
-                                            : lewat
-                                              ? 'border-success/40 bg-success/10 text-foreground'
-                                              : 'border-border text-muted-foreground'
-                                    }`}
-                                >
-                                    {label}
-                                </div>
-                            );
-                        })}
-                    </div>
-                </div>
-
-                <div className="grid gap-5 lg:grid-cols-3">
-                    <section className="bg-card border-border space-y-4 rounded-2xl border p-5 lg:col-span-2">
-                        <div className="flex flex-wrap items-center justify-between gap-2">
-                            <h2 className="text-foreground text-base font-semibold">Ringkasan Permohonan</h2>
-                            <StatusBadge
-                                status={permohonan.status_kode}
-                                variant={permohonan.status_kode === 'diterima_mustahik' ? 'success' : permohonan.status_kode === 'ditolak' ? 'ditolak' : 'aktif'}
-                                label={`Publik: ${permohonan.status_publik}`}
-                            />
-                        </div>
-
-                        <dl className="grid gap-3 text-sm sm:grid-cols-2">
-                            <div>
-                                <dt className="text-muted-foreground text-xs">Penerima Manfaat (Mustahik)</dt>
-                                <dd className="text-foreground mt-0.5 font-medium">
-                                    <Link href={route('distribusi.mustahik.show', permohonan.mustahik_id)} className="text-primary hover:underline">
-                                        {permohonan.mustahik} ({permohonan.mustahik_kode})
-                                    </Link>
-                                </dd>
-                                <dd className="text-muted-foreground text-xs">
-                                    {permohonan.mustahik_wilayah || '-'}
-                                    {permohonan.mustahik_telepon ? ` · Telp: ${permohonan.mustahik_telepon}` : ''}
-                                </dd>
-                            </div>
-                            <div>
-                                <dt className="text-muted-foreground text-xs">Data Pemohon</dt>
-                                {permohonan.pemohon_sama_mustahik ? (
-                                    <>
-                                        <dd className="text-foreground mt-0.5 font-medium">{permohonan.mustahik}</dd>
-                                        <dd className="text-muted-foreground text-xs">Sama dengan Penerima Manfaat (Diri Sendiri)</dd>
-                                    </>
-                                ) : (
-                                    <>
-                                        <dd className="text-foreground mt-0.5 font-medium">
-                                            {permohonan.pemohon_nama ?? '-'} ({permohonan.pemohon_hubungan ?? 'Perwakilan'})
-                                        </dd>
-                                        <dd className="text-muted-foreground text-xs">
-                                            Telp: {permohonan.pemohon_telepon ?? '-'}
-                                            {permohonan.pemohon_alamat ? ` · ${permohonan.pemohon_alamat}` : ''}
-                                        </dd>
-                                    </>
-                                )}
-                            </div>
-                            <div>
-                                <dt className="text-muted-foreground text-xs">Program & Dana</dt>
-                                <dd className="text-foreground mt-0.5 font-medium">{permohonan.program}</dd>
-                                <dd className="text-muted-foreground text-xs">
-                                    {permohonan.jenis_dana ?? '-'} {permohonan.asnaf ? `· ${permohonan.asnaf}` : ''}
-                                </dd>
-                            </div>
-                            <div>
-                                <dt className="text-muted-foreground text-xs">Nominal Diajukan</dt>
-                                <dd className="text-foreground mt-0.5 font-semibold tabular-nums">{formatRupiah(permohonan.nominal_diajukan)}</dd>
-                            </div>
-                            <div>
-                                <dt className="text-muted-foreground text-xs">Nominal ACC Ketua</dt>
-                                <dd className="text-foreground mt-0.5 font-semibold tabular-nums">
-                                    {permohonan.nominal_disetujui ? formatRupiah(permohonan.nominal_disetujui) : 'Belum ditetapkan'}
-                                </dd>
-                            </div>
-                            <div>
-                                <dt className="text-muted-foreground text-xs">Staf Lapangan Ditugaskan</dt>
-                                <dd className="text-foreground mt-0.5">{permohonan.petugas_lapangan ?? 'Belum ditunjuk'}</dd>
-                            </div>
-                            <div>
-                                <dt className="text-muted-foreground text-xs">Kesiapan Dana Keuangan</dt>
-                                <dd className="text-foreground mt-0.5 font-medium">
-                                    {permohonan.kesiapan_keuangan === 'siap'
-                                        ? `Siap (${permohonan.keuangan_diproses_oleh ?? '-'} · ${permohonan.keuangan_siap_at ?? ''})`
-                                        : permohonan.kesiapan_keuangan === 'diminta'
-                                          ? 'Diminta ke Bagian Keuangan'
-                                          : 'Belum diminta'}
-                                </dd>
-                            </div>
-                            <div>
-                                <dt className="text-muted-foreground text-xs">Data Penyaluran</dt>
-                                <dd className="text-foreground mt-0.5 font-medium">
-                                    {penyaluran ? (
-                                        <Link href={route('distribusi.penyaluran.index', { cari: penyaluran.nomor ?? '' })} className="text-primary hover:underline">
-                                            {penyaluran.nomor ?? '(Draft)'} · {penyaluran.status}
-                                        </Link>
-                                    ) : (
-                                        'Terbit otomatis saat bantuan diterima mustahik'
-                                    )}
-                                </dd>
-                            </div>
-                        </dl>
-
-                        {permohonan.catatan_asesmen && (
-                            <div className="bg-muted/40 rounded-xl p-3 text-xs">
-                                <p className="text-foreground font-semibold">Hasil Asesmen:</p>
-                                <p className="text-muted-foreground mt-0.5">{permohonan.catatan_asesmen}</p>
-                            </div>
-                        )}
-
-                        {permohonan.alasan_tolak && (
-                            <div className="border-destructive/40 bg-destructive/10 text-destructive rounded-xl border p-3 text-xs">
-                                <p className="font-semibold">Alasan Penolakan:</p>
-                                <p className="mt-0.5">{permohonan.alasan_tolak}</p>
-                            </div>
-                        )}
-                    </section>
-
-                    <section className="bg-card border-border space-y-4 rounded-2xl border p-5">
-                        <div className="flex items-center justify-between gap-2">
-                            <h2 className="text-foreground text-base font-semibold">Tindak Lanjut Tahap</h2>
-                            {!selesai && punyaPeran(['ketua', 'waka_2', 'kabag_pendis_pendag', 'pelayanan_mustahik', 'admin']) && (
-                                <Button type="button" size="sm" variant="destructive" className="h-8 gap-1" onClick={() => setDialogTolak(true)}>
-                                    <Ban className="h-3.5 w-3.5" aria-hidden="true" />
+                            {!selesai && punyaPeran(['ketua', 'waka_1', 'waka_2', 'waka_3', 'waka_4', 'kabag_pendis_pendag', 'pelayanan_mustahik', 'admin']) && (
+                                <Button type="button" variant="destructive" className="h-9 gap-1.5" onClick={() => setDialogTolak(true)}>
+                                    <Ban className="h-4 w-4" aria-hidden="true" />
                                     <span>Tolak</span>
                                 </Button>
                             )}
                         </div>
+                    }
+                />
+
+                {/* Stepper 7 Tahap Disposisi */}
+                <section className="bg-card border-border rounded-2xl border p-4">
+                    <ol className="grid gap-2 sm:grid-cols-7">
+                        {DAFTAR_LANGKAH_7.map((judul, idx) => {
+                            const nomor = idx + 1;
+                            const aktif = !selesai && permohonan.langkah_sekarang === nomor;
+                            const sudah = permohonan.status_kode === 'dicairkan' || permohonan.status_kode === 'diterima_mustahik' || permohonan.langkah_sekarang > nomor;
+                            return (
+                                <li
+                                    key={judul}
+                                    className={`rounded-xl border px-2.5 py-2 text-xs ${
+                                        aktif
+                                            ? 'border-primary bg-primary-soft text-primary font-semibold'
+                                            : sudah
+                                              ? 'border-success/30 bg-success-soft text-success font-medium'
+                                              : 'border-border bg-surface-subtle text-muted-foreground'
+                                    }`}
+                                >
+                                    {judul}
+                                </li>
+                            );
+                        })}
+                    </ol>
+                </section>
+
+                <div className="grid gap-5 lg:grid-cols-3">
+                    <section className="bg-card border-border space-y-4 rounded-2xl border p-5 lg:col-span-2">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                            <h2 className="text-foreground text-base font-semibold">Rincian Permohonan &amp; Penerima Manfaat</h2>
+                            <StatusBadge status={permohonan.status_kode} label={permohonan.status_label} />
+                        </div>
+
+                        <dl className="grid gap-3 text-sm sm:grid-cols-2">
+                            <div>
+                                <dt className="text-muted-foreground text-xs">Pemohon ({permohonan.jenis_pemohon === 'lembaga' ? 'Lembaga' : 'Perorangan'})</dt>
+                                <dd className="text-foreground mt-0.5 font-medium">
+                                    {permohonan.pemohon_nama ?? permohonan.mustahik ?? '-'}
+                                    {permohonan.pemohon_hubungan ? ` (${permohonan.pemohon_hubungan})` : ''}
+                                </dd>
+                                <dd className="text-muted-foreground text-xs">{permohonan.pemohon_telepon ?? permohonan.mustahik_telepon ?? '-'}</dd>
+                            </div>
+                            <div>
+                                <dt className="text-muted-foreground text-xs">Penerima Manfaat ({permohonan.jumlah_pm} PM)</dt>
+                                <dd className="text-foreground mt-0.5 font-medium">
+                                    <Link href={route('distribusi.mustahik.show', permohonan.mustahik_id)} className="text-primary hover:underline">
+                                        {permohonan.mustahik ?? '-'}
+                                    </Link>
+                                    {permohonan.jumlah_pm > 1 && ` + ${permohonan.jumlah_pm - 1} lainnya`}
+                                </dd>
+                                <dd className="text-muted-foreground text-xs">{permohonan.mustahik_wilayah || '-'}</dd>
+                            </div>
+                            <div>
+                                <dt className="text-muted-foreground text-xs">Program &amp; Kegiatan</dt>
+                                <dd className="text-foreground mt-0.5 font-medium">{permohonan.program ?? '-'}</dd>
+                                <dd className="text-muted-foreground text-xs">{permohonan.kegiatan ?? 'Belum ada kegiatan spesifik'}</dd>
+                            </div>
+                            <div>
+                                <dt className="text-muted-foreground text-xs">Sumber Dana &amp; Asnaf</dt>
+                                <dd className="text-foreground mt-0.5 font-medium">
+                                    {permohonan.sumber_dana ?? permohonan.jenis_dana ?? 'Belum ditentukan Kepala Bagian'}
+                                </dd>
+                                <dd className="text-muted-foreground text-xs">{permohonan.asnaf ?? 'Non-Zakat / Tanpa Asnaf'}</dd>
+                            </div>
+                            <div>
+                                <dt className="text-muted-foreground text-xs">Nominal Pengajuan / ACC Ketua</dt>
+                                <dd className="text-foreground mt-0.5 font-medium tabular-nums">
+                                    Ajuan: {permohonan.nominal_diajukan ? formatRupiah(permohonan.nominal_diajukan) : 'Tidak dicantumkan'}
+                                </dd>
+                                <dd className="text-foreground text-xs font-semibold tabular-nums">
+                                    ACC Ketua: {permohonan.nominal_disetujui ? formatRupiah(permohonan.nominal_disetujui) : 'Menunggu ACC'}
+                                </dd>
+                            </div>
+                            <div>
+                                <dt className="text-muted-foreground text-xs">Realisasi &amp; Pencairan</dt>
+                                <dd className="text-success mt-0.5 font-semibold tabular-nums">
+                                    {permohonan.nominal_realisasi ? formatRupiah(permohonan.nominal_realisasi) : 'Belum dicairkan'}
+                                </dd>
+                                {permohonan.tanggal_realisasi && (
+                                    <dd className="text-muted-foreground text-xs">
+                                        Cair {permohonan.tanggal_realisasi} · Diterima oleh {permohonan.penerima_bantuan_nama} ({permohonan.penerima_bantuan_hubungan})
+                                    </dd>
+                                )}
+                            </div>
+                            <div className="sm:col-span-2">
+                                <dt className="text-muted-foreground text-xs">Perihal &amp; Keterangan</dt>
+                                <dd className="text-foreground mt-0.5 font-medium">{permohonan.perihal ?? '-'}</dd>
+                                {permohonan.uraian && <dd className="text-muted-foreground mt-0.5">{permohonan.uraian}</dd>}
+                            </div>
+                            {permohonan.catatan_asesmen && (
+                                <div className="sm:col-span-2">
+                                    <dt className="text-muted-foreground text-xs">Hasil Asesmen Lapangan</dt>
+                                    <dd className="text-foreground mt-0.5">{permohonan.catatan_asesmen}</dd>
+                                </div>
+                            )}
+                            {permohonan.alasan_tolak && (
+                                <div className="sm:col-span-2">
+                                    <dt className="text-destructive text-xs">Alasan Penolakan</dt>
+                                    <dd className="text-destructive mt-0.5 font-medium">{permohonan.alasan_tolak}</dd>
+                                </div>
+                            )}
+                        </dl>
+
+                        {/* Daftar Multi Penerima Manfaat */}
+                        {penerima_manfaat_list.length > 0 && (
+                            <div className="border-border space-y-2 border-t pt-3">
+                                <p className="text-foreground text-xs font-semibold">
+                                    Daftar Penerima Manfaat Terlampir ({penerima_manfaat_list.length} orang)
+                                </p>
+                                <div className="border-border max-h-48 overflow-y-auto rounded-xl border">
+                                    <table className="w-full text-left text-xs">
+                                        <thead className="bg-surface-subtle text-muted-foreground border-b">
+                                            <tr>
+                                                <th className="px-3 py-2 font-medium">Nama</th>
+                                                <th className="px-3 py-2 font-medium">NIK</th>
+                                                <th className="px-3 py-2 font-medium">Wilayah</th>
+                                                <th className="px-3 py-2 font-medium">Alamat</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody className="divide-border divide-y">
+                                            {penerima_manfaat_list.map((pm) => (
+                                                <tr key={pm.id}>
+                                                    <td className="px-3 py-2 font-medium">
+                                                        <Link href={route('distribusi.mustahik.show', pm.mustahik_id)} className="text-primary hover:underline">
+                                                            {pm.nama}
+                                                        </Link>
+                                                    </td>
+                                                    <td className="px-3 py-2 tabular-nums">{pm.nik_masked ?? '-'}</td>
+                                                    <td className="px-3 py-2">
+                                                        {[pm.desa, pm.kecamatan].filter(Boolean).join(', ') || '-'}
+                                                    </td>
+                                                    <td className="px-3 py-2">{pm.alamat ?? '-'}</td>
+                                                </tr>
+                                            ))}
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </div>
+                        )}
+
+                        {/* Riwayat Bantuan Penerima Manfaat Utama */}
+                        {riwayat_penerima_utama && riwayat_penerima_utama.jumlah_riwayat > 1 && (
+                            <div className="border-warning/30 bg-warning-soft text-warning flex items-start gap-2 rounded-xl border p-3 text-xs">
+                                <History className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+                                <div>
+                                    <p className="font-semibold">
+                                        Penerima manfaat utama tercatat dalam {riwayat_penerima_utama.jumlah_riwayat} riwayat pengajuan (total cair{' '}
+                                        {formatRupiah(riwayat_penerima_utama.total_nominal)}).
+                                    </p>
+                                </div>
+                            </div>
+                        )}
+
+                        <div className="border-border bg-surface-subtle flex flex-wrap items-center justify-between gap-2 rounded-xl border p-3 text-xs">
+                            <div>
+                                <p className="text-foreground font-semibold">Kode Lacak Publik: {permohonan.kode_tracking}</p>
+                                <p className="text-muted-foreground">Pemohon dapat memantau status di portal publik memakai kode lacak dan 4 digit akhir HP.</p>
+                            </div>
+                            <div className="flex flex-wrap gap-2">
+                                <Button type="button" variant="outline" size="sm" className="h-8 gap-1" onClick={salinKodeLacak}>
+                                    <Copy className="h-3.5 w-3.5" aria-hidden="true" />
+                                    <span>Salin Kode</span>
+                                </Button>
+                                <Button asChild variant="outline" size="sm" className="h-8 gap-1">
+                                    <a
+                                        href={route('publik.lacak-permohonan', { kode_tracking: permohonan.kode_tracking })}
+                                        target="_blank"
+                                        rel="noreferrer"
+                                    >
+                                        <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+                                        <span>Portal Publik</span>
+                                    </a>
+                                </Button>
+                            </div>
+                        </div>
+
+                        {penyaluran && (
+                            <div className="border-success/30 bg-success-soft text-success flex items-center justify-between rounded-xl border p-3 text-xs">
+                                <span>
+                                    Tercatat di penyaluran otomatis: <strong>{penyaluran.nomor ?? 'Draft'}</strong> ({penyaluran.status})
+                                </span>
+                                <Link href={route('distribusi.berita-acara.index')} className="font-semibold underline">
+                                    Berita Acara Harian
+                                </Link>
+                            </div>
+                        )}
+                    </section>
+
+                    {/* Panel Aksi Kontekstual per Tahap */}
+                    <section className="bg-card border-border space-y-4 rounded-2xl border p-5">
+                        <h2 className="text-foreground text-base font-semibold">Tindak Lanjut Tahap {permohonan.langkah_sekarang}</h2>
 
                         {selesai ? (
-                            <p className="text-muted-foreground text-sm">Alur disposisi permohonan ini telah berakhir ({permohonan.status_kode}).</p>
+                            <EmptyState
+                                title="Alur Disposisi Selesai"
+                                description={
+                                    permohonan.status_kode === 'ditolak'
+                                        ? bisa_rollback
+                                            ? 'Permohonan ini berstatus ditolak. Anda masih dapat membukanya kembali ke tahap sebelumnya lewat tombol Kembalikan Tahap di kanan atas.'
+                                            : 'Permohonan sudah ditutup dengan status ditolak.'
+                                        : 'Bantuan sudah dicairkan dan masuk ke rekap realisasi.'
+                                }
+                            />
+                        ) : !bolehProsesLangkahSekarang ? (
+                            <div className="border-border bg-surface-subtle rounded-xl border p-4 text-xs">
+                                <p className="text-foreground font-semibold">Menunggu Tindak Lanjut Peran Berwenang</p>
+                                <p className="text-muted-foreground mt-1">
+                                    Tahap ini ditangani oleh{' '}
+                                    {permohonan.status_kode === 'revisi_pelayanan' && 'Pelayanan Mustahik (perbaikan data dan pengajuan ulang).'}
+                                    {permohonan.status_kode === 'diajukan' && 'Kepala Bagian Pendistribusian & Pendayagunaan.'}
+                                    {permohonan.status_kode === 'asesmen' && 'Staff Pendistribusian / Pendayagunaan (Asesmen).'}
+                                    {permohonan.status_kode === 'disposisi_waka' && `${LABEL_WAKA[permohonan.waka_tujuan_peran] ?? 'Wakil Ketua'}.`}
+                                    {permohonan.status_kode === 'acc_ketua' && 'Ketua BAZNAS.'}
+                                    {permohonan.status_kode === 'proses_staf' && 'Staff Pendistribusian / Pendayagunaan.'}
+                                    {permohonan.status_kode === 'dana_tersedia' && 'Pelayanan Mustahik.'}
+                                </p>
+                            </div>
                         ) : (
-                            <div className="space-y-4">
-                                <form onSubmit={(e) => kirimLangkah(e, 'teruskan')} className="space-y-3">
-                                    {permohonan.status_kode === 'asesmen_kabag' && (
-                                        <div className="space-y-1.5">
-                                            <Label htmlFor="l-asesmen">Catatan Hasil Asesmen</Label>
+                            <form onSubmit={(e) => kirimLangkah(e, 'teruskan')} className="space-y-3">
+                                {/* Tahap 1 (Revisi): Pelayanan Mustahik */}
+                                {permohonan.status_kode === 'revisi_pelayanan' && (
+                                    <div className="space-y-3">
+                                        {catatan_rollback_terakhir && (
+                                            <div className="border-warning/40 bg-warning-soft text-warning flex items-start gap-2 rounded-xl border p-3 text-xs">
+                                                <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+                                                <div>
+                                                    <p className="font-semibold">Permohonan Dikembalikan untuk Revisi</p>
+                                                    <p className="mt-0.5">{catatan_rollback_terakhir}</p>
+                                                </div>
+                                            </div>
+                                        )}
+
+                                        <div className="border-border bg-surface-subtle rounded-xl border p-3 text-xs">
+                                            <p className="text-foreground font-medium">
+                                                Silakan perbaiki data pemohon, daftar penerima manfaat, program, nominal, atau berkas lalu ajukan kembali ke Kepala Bagian.
+                                            </p>
+                                        </div>
+
+                                        <Button asChild className="w-full gap-1.5">
+                                            <Link href={route('distribusi.permohonan.edit', permohonan.id)}>
+                                                <Pencil className="h-4 w-4" aria-hidden="true" />
+                                                <span>Perbaiki Data Permohonan</span>
+                                            </Link>
+                                        </Button>
+
+                                        <div className="border-border space-y-1.5 border-t pt-3">
+                                            <Label htmlFor="rev-catatan">Catatan Tindak Lanjut (Bila Langsung Ajukan Ulang)</Label>
                                             <Input
-                                                id="l-asesmen"
-                                                value={formLangkah.data.catatan_asesmen}
-                                                onChange={(e) => formLangkah.setData('catatan_asesmen', e.target.value)}
-                                                placeholder="Ringkasan kelayakan lapangan..."
-                                                required
+                                                id="rev-catatan"
+                                                value={formLangkah.data.catatan}
+                                                onChange={(e) => formLangkah.setData('catatan', e.target.value)}
+                                                placeholder="Contoh: Berkas fisik sudah dilengkapi di Pelayanan..."
                                             />
                                         </div>
-                                    )}
+                                    </div>
+                                )}
 
-                                    {(permohonan.status_kode === 'disposisi_ketua' ||
-                                        permohonan.status_kode === 'asesmen_kabag' ||
-                                        permohonan.status_kode === 'acc_ketua') && (
+                                {/* Tahap 2: Kepala Bagian */}
+                                {permohonan.status_kode === 'diajukan' && (
+                                    <>
                                         <div className="space-y-1.5">
-                                            <Label htmlFor="l-staf">Tugaskan Staf Pendis / Pendag</Label>
+                                            <Label htmlFor="k-sumber">Tentukan Sumber Dana (Acuan Saldo Dana)</Label>
                                             <Select
-                                                value={formLangkah.data.petugas_lapangan_id}
-                                                onValueChange={(v) => formLangkah.setData('petugas_lapangan_id', v)}
+                                                value={formLangkah.data.sumber_dana_id}
+                                                onValueChange={(v) =>
+                                                    formLangkah.setData((prev) => ({
+                                                        ...prev,
+                                                        sumber_dana_id: v,
+                                                        asnaf_id: '',
+                                                    }))
+                                                }
                                             >
-                                                <SelectTrigger id="l-staf">
-                                                    <SelectValue placeholder="Pilih staf (opsional)" />
+                                                <SelectTrigger id="k-sumber">
+                                                    <SelectValue placeholder="Pilih sumber dana..." />
                                                 </SelectTrigger>
                                                 <SelectContent>
+                                                    {sumber_dana_list.map((s) => (
+                                                        <SelectItem key={s.id} value={String(s.id)}>
+                                                            {s.nama} (Sisa Saldo: {formatRupiah(s.sisa_saldo ?? s.saldo_tersedia)})
+                                                        </SelectItem>
+                                                    ))}
+                                                </SelectContent>
+                                            </Select>
+                                            {sumberTerpilih && (
+                                                <p className="text-muted-foreground text-xs">
+                                                    Sisa saldo {sumberTerpilih.nama}:{' '}
+                                                    <strong className={(sumberTerpilih.sisa_saldo ?? sumberTerpilih.saldo_tersedia) < 0 ? 'text-destructive' : 'text-success'}>
+                                                        {formatRupiah(sumberTerpilih.sisa_saldo ?? sumberTerpilih.saldo_tersedia)}
+                                                    </strong>
+                                                </p>
+                                            )}
+                                        </div>
+
+                                        <div className="grid gap-2 sm:grid-cols-2">
+                                            <div className="space-y-1.5">
+                                                <Label htmlFor="k-program">Program</Label>
+                                                <Select
+                                                    value={formLangkah.data.program_id}
+                                                    onValueChange={(v) =>
+                                                        formLangkah.setData((prev) => ({
+                                                            ...prev,
+                                                            program_id: v,
+                                                            kegiatan_id: '',
+                                                        }))
+                                                    }
+                                                >
+                                                    <SelectTrigger id="k-program">
+                                                        <SelectValue />
+                                                    </SelectTrigger>
+                                                    <SelectContent>
+                                                        {program_list.map((p) => (
+                                                            <SelectItem key={p.id} value={String(p.id)}>
+                                                                {p.nama}
+                                                            </SelectItem>
+                                                        ))}
+                                                    </SelectContent>
+                                                </Select>
+                                            </div>
+                                            <div className="space-y-1.5">
+                                                <Label htmlFor="k-kegiatan">Kegiatan</Label>
+                                                <Select
+                                                    value={formLangkah.data.kegiatan_id || 'kosong'}
+                                                    onValueChange={(v) => formLangkah.setData('kegiatan_id', v === 'kosong' ? '' : v)}
+                                                >
+                                                    <SelectTrigger id="k-kegiatan">
+                                                        <SelectValue />
+                                                    </SelectTrigger>
+                                                    <SelectContent>
+                                                        <SelectItem value="kosong">Belum dipilih</SelectItem>
+                                                        {kegiatanTersedia.map((k) => (
+                                                            <SelectItem key={k.id} value={String(k.id)}>
+                                                                {k.nama}
+                                                            </SelectItem>
+                                                        ))}
+                                                    </SelectContent>
+                                                </Select>
+                                            </div>
+                                        </div>
+
+                                        {wajibAsnaf && (
+                                            <div className="space-y-1.5">
+                                                <Label htmlFor="k-asnaf">Asnaf Penerima (Wajib untuk Zakat)</Label>
+                                                <Select
+                                                    value={formLangkah.data.asnaf_id || 'kosong'}
+                                                    onValueChange={(v) => formLangkah.setData('asnaf_id', v === 'kosong' ? '' : v)}
+                                                >
+                                                    <SelectTrigger id="k-asnaf">
+                                                        <SelectValue placeholder="Pilih asnaf..." />
+                                                    </SelectTrigger>
+                                                    <SelectContent>
+                                                        <SelectItem value="kosong">Pilih Asnaf</SelectItem>
+                                                        {asnaf_list.map((a) => (
+                                                            <SelectItem key={a.id} value={String(a.id)}>
+                                                                {a.nama}
+                                                            </SelectItem>
+                                                        ))}
+                                                    </SelectContent>
+                                                </Select>
+                                            </div>
+                                        )}
+
+                                        <div className="space-y-1.5">
+                                            <Label htmlFor="k-staf-asesmen">Tugaskan Petugas Asesmen (Opsional)</Label>
+                                            <Select
+                                                value={formLangkah.data.petugas_lapangan_id || 'semua'}
+                                                onValueChange={(v) => formLangkah.setData('petugas_lapangan_id', v === 'semua' ? '' : v)}
+                                            >
+                                                <SelectTrigger id="k-staf-asesmen">
+                                                    <SelectValue placeholder="Pilih staff asesmen" />
+                                                </SelectTrigger>
+                                                <SelectContent>
+                                                    <SelectItem value="semua">Semua Staff Pendis/Pendag</SelectItem>
                                                     {staf_list.map((s) => (
                                                         <SelectItem key={s.id} value={String(s.id)}>
                                                             {s.name}
@@ -432,144 +795,426 @@ export default function PermohonanShow({
                                                 </SelectContent>
                                             </Select>
                                         </div>
-                                    )}
 
-                                    {permohonan.status_kode === 'ajuan_waka_2' && (
                                         <div className="space-y-1.5">
-                                            <Label htmlFor="l-usulan">Ajuan Besaran Bantuan (Waka II)</Label>
+                                            <Label htmlFor="k-waka">Tujuan Disposisi Wakil Ketua (Setelah Asesmen)</Label>
+                                            <Select
+                                                value={formLangkah.data.waka_tujuan_peran}
+                                                onValueChange={(v) => formLangkah.setData('waka_tujuan_peran', v)}
+                                            >
+                                                <SelectTrigger id="k-waka">
+                                                    <SelectValue />
+                                                </SelectTrigger>
+                                                <SelectContent>
+                                                    <SelectItem value="waka_2">Wakil Ketua II (Default Pendistribusian)</SelectItem>
+                                                    <SelectItem value="waka_1">Wakil Ketua I (Pengganti)</SelectItem>
+                                                    <SelectItem value="waka_3">Wakil Ketua III (Pengganti)</SelectItem>
+                                                    <SelectItem value="waka_4">Wakil Ketua IV (Pengganti)</SelectItem>
+                                                </SelectContent>
+                                            </Select>
+                                        </div>
+
+                                        <div className="space-y-1.5">
+                                            <Label htmlFor="k-catatan">Arahan Kepala Bagian untuk Asesmen</Label>
+                                            <Input
+                                                id="k-catatan"
+                                                value={formLangkah.data.instruksi}
+                                                onChange={(e) => formLangkah.setData('instruksi', e.target.value)}
+                                                placeholder="Fokus verifikasi lapangan atau cek kelayakan..."
+                                            />
+                                        </div>
+                                    </>
+                                )}
+
+                                {/* Tahap 3: Proses Asesmen */}
+                                {permohonan.status_kode === 'asesmen' && (
+                                    <>
+                                        <div className="border-border bg-surface-subtle rounded-xl border p-3 text-xs">
+                                            <p className="text-foreground font-semibold">
+                                                Sumber Dana: {permohonan.sumber_dana ?? '-'}
+                                                {sumberTerpilih ? ` (Sisa Saldo: ${formatRupiah(sumberTerpilih.sisa_saldo ?? sumberTerpilih.saldo_tersedia)})` : ''}
+                                            </p>
+                                            <p className="text-muted-foreground mt-1">
+                                                Catat hasil asesmen lapangan lalu teruskan ke {LABEL_WAKA[permohonan.waka_tujuan_peran] ?? 'Wakil Ketua'}.
+                                            </p>
+                                        </div>
+
+                                        <div className="space-y-1.5">
+                                            <Label htmlFor="a-hasil">Hasil Asesmen Lapangan</Label>
+                                            <textarea
+                                                id="a-hasil"
+                                                rows={3}
+                                                value={formLangkah.data.catatan_asesmen}
+                                                onChange={(e) => formLangkah.setData('catatan_asesmen', e.target.value)}
+                                                placeholder="Uraikan kondisi penerima manfaat dan rekomendasi kelayakan..."
+                                                required
+                                                className="border-border-strong bg-card text-foreground placeholder:text-muted-foreground focus-visible:ring-ring w-full rounded-md border px-3 py-2 text-sm focus-visible:ring-2 focus-visible:outline-hidden"
+                                            />
+                                        </div>
+
+                                        <div className="space-y-1.5">
+                                            <Label htmlFor="a-nominal">Rekomendasi Nominal Awal (Opsional)</Label>
                                             <InputRupiah
-                                                id="l-usulan"
+                                                id="a-nominal"
                                                 value={formLangkah.data.nominal_usulan}
                                                 onChange={(v) => formLangkah.setData('nominal_usulan', v)}
                                             />
                                         </div>
-                                    )}
 
-                                    {permohonan.status_kode === 'acc_ketua' && (
+                                        {saldoKurangPadaAsesmen && (
+                                            <div className="border-warning/40 bg-warning-soft text-warning flex items-start gap-2 rounded-xl border p-2.5 text-xs">
+                                                <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+                                                <span>Nominal rekomendasi melebihi sisa saldo sumber dana. Anda tetap bisa melanjutkan dengan catatan.</span>
+                                            </div>
+                                        )}
+
                                         <div className="space-y-1.5">
-                                            <Label htmlFor="l-acc">Nominal ACC Ketua</Label>
+                                            <div className="flex items-center justify-between">
+                                                <Label htmlFor="a-berkas">Upload Foto / Berkas Asesmen (Opsional)</Label>
+                                                <label
+                                                    htmlFor="a-berkas"
+                                                    className="border-border-strong hover:bg-surface-subtle inline-flex cursor-pointer items-center gap-1 rounded-md border px-2.5 py-1 text-xs font-medium"
+                                                >
+                                                    <Upload className="h-3.5 w-3.5" aria-hidden="true" />
+                                                    <span>Tambah Lampiran</span>
+                                                </label>
+                                                <input
+                                                    id="a-berkas"
+                                                    type="file"
+                                                    multiple
+                                                    accept=".pdf,.jpg,.jpeg,.png"
+                                                    className="sr-only"
+                                                    onChange={(e) => {
+                                                        const files = e.target.files ? Array.from(e.target.files) : [];
+                                                        formLangkah.setData('berkas_asesmen', [...formLangkah.data.berkas_asesmen, ...files]);
+                                                    }}
+                                                />
+                                            </div>
+                                            {formLangkah.data.berkas_asesmen.length > 0 && (
+                                                <ul className="divide-border border-border divide-y rounded-lg border text-xs">
+                                                    {formLangkah.data.berkas_asesmen.map((f, idx) => (
+                                                        <li key={`${f.name}-${idx}`} className="flex items-center justify-between px-2.5 py-1.5">
+                                                            <span className="truncate">{f.name}</span>
+                                                            <button
+                                                                type="button"
+                                                                className="text-destructive"
+                                                                onClick={() =>
+                                                                    formLangkah.setData(
+                                                                        'berkas_asesmen',
+                                                                        formLangkah.data.berkas_asesmen.filter((_, i) => i !== idx),
+                                                                    )
+                                                                }
+                                                            >
+                                                                <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                                                            </button>
+                                                        </li>
+                                                    ))}
+                                                </ul>
+                                            )}
+                                        </div>
+                                    </>
+                                )}
+
+                                {/* Tahap 4: Wakil Ketua */}
+                                {permohonan.status_kode === 'disposisi_waka' && (
+                                    <>
+                                        <div className="space-y-1.5">
+                                            <Label htmlFor="w-nominal">Usulan Besaran Bantuan</Label>
                                             <InputRupiah
-                                                id="l-acc"
+                                                id="w-nominal"
+                                                value={formLangkah.data.nominal_usulan}
+                                                onChange={(v) => formLangkah.setData('nominal_usulan', v)}
+                                            />
+                                        </div>
+                                        <div className="space-y-1.5">
+                                            <Label htmlFor="w-instruksi">Arahan Disposisi ke Ketua</Label>
+                                            <Input
+                                                id="w-instruksi"
+                                                value={formLangkah.data.instruksi}
+                                                onChange={(e) => formLangkah.setData('instruksi', e.target.value)}
+                                                placeholder="Mohon persetujuan Ketua..."
+                                            />
+                                        </div>
+                                    </>
+                                )}
+
+                                {/* Tahap 4: ACC Ketua */}
+                                {permohonan.status_kode === 'acc_ketua' && (
+                                    <>
+                                        <div className="space-y-1.5">
+                                            <Label htmlFor="c-nominal">Nominal ACC Ketua</Label>
+                                            <InputRupiah
+                                                id="c-nominal"
                                                 value={formLangkah.data.nominal_disetujui}
                                                 onChange={(v) => formLangkah.setData('nominal_disetujui', v)}
                                             />
                                         </div>
-                                    )}
+                                        <div className="space-y-1.5">
+                                            <Label htmlFor="c-staf">Tugaskan Staff Pendis / Pendag (Opsional)</Label>
+                                            <Select
+                                                value={formLangkah.data.petugas_lapangan_id || 'semua'}
+                                                onValueChange={(v) => formLangkah.setData('petugas_lapangan_id', v === 'semua' ? '' : v)}
+                                            >
+                                                <SelectTrigger id="c-staf">
+                                                    <SelectValue placeholder="Sesuai sub-bidang program" />
+                                                </SelectTrigger>
+                                                <SelectContent>
+                                                    <SelectItem value="semua">Semua Staff Pendis/Pendag</SelectItem>
+                                                    {staf_list.map((s) => (
+                                                        <SelectItem key={s.id} value={String(s.id)}>
+                                                            {s.name}
+                                                        </SelectItem>
+                                                    ))}
+                                                </SelectContent>
+                                            </Select>
+                                        </div>
+                                        <div className="space-y-1.5">
+                                            <Label htmlFor="c-instruksi">Catatan ACC Ketua</Label>
+                                            <Input
+                                                id="c-instruksi"
+                                                value={formLangkah.data.instruksi}
+                                                onChange={(e) => formLangkah.setData('instruksi', e.target.value)}
+                                                placeholder="Disetujui untuk segera diproses..."
+                                            />
+                                        </div>
+                                    </>
+                                )}
 
-                                    <div className="space-y-1.5">
-                                        <Label htmlFor="l-catatan">Catatan / Instruksi</Label>
-                                        <Input
-                                            id="l-catatan"
-                                            value={formLangkah.data.instruksi}
-                                            onChange={(e) => {
-                                                formLangkah.setData('instruksi', e.target.value);
-                                                formLangkah.setData('catatan', e.target.value);
-                                            }}
-                                            placeholder="Catatan untuk tahap berikutnya..."
-                                        />
+                                {/* Tahap 5: Staff Pendis/Pendag */}
+                                {permohonan.status_kode === 'proses_staf' && (
+                                    <div className="space-y-3">
+                                        <div className="border-border bg-surface-subtle rounded-xl border p-3 text-xs">
+                                            <p className="text-foreground font-semibold">Nominal ACC Ketua: {formatRupiah(permohonan.nominal_disetujui ?? 0)}</p>
+                                            <p className="text-muted-foreground mt-1">
+                                                Koordinasikan permintaan dana ke Bagian Keuangan, lalu tandai Dana Tersedia apabila dana sudah siap diserahkan.
+                                            </p>
+                                        </div>
+                                        <div className="space-y-1.5">
+                                            <Label htmlFor="s-catatan">Catatan Pengambilan / Kesiapan Dana</Label>
+                                            <Input
+                                                id="s-catatan"
+                                                value={formLangkah.data.catatan}
+                                                onChange={(e) => formLangkah.setData('catatan', e.target.value)}
+                                                placeholder="Contoh: Dana sudah dicairkan dari kas Keuangan..."
+                                            />
+                                        </div>
                                     </div>
+                                )}
 
-                                    {permohonan.status_kode === 'minta_keuangan' && permohonan.kesiapan_keuangan === 'siap' && (
-                                        <div className="border-border grid gap-3 rounded-xl border p-3">
-                                            <p className="text-foreground text-xs font-semibold">Pencatatan Penyaluran saat Serah Terima</p>
-                                            <div className="space-y-1.5">
-                                                <Label htmlFor="l-sumber">Sumber Dana</Label>
-                                                <Select
-                                                    value={formLangkah.data.sumber_dana_id}
-                                                    onValueChange={(v) => formLangkah.setData('sumber_dana_id', v)}
-                                                >
-                                                    <SelectTrigger id="l-sumber">
-                                                        <SelectValue placeholder="Pilih sumber dana" />
-                                                    </SelectTrigger>
-                                                    <SelectContent>
-                                                        {sumber_dana_list.map((s) => (
-                                                            <SelectItem key={s.id} value={String(s.id)}>
-                                                                {s.nama}
-                                                            </SelectItem>
-                                                        ))}
-                                                    </SelectContent>
-                                                </Select>
-                                            </div>
-                                            <div className="space-y-1.5">
-                                                <Label htmlFor="l-metode">Metode Pembayaran</Label>
-                                                <Select
-                                                    value={formLangkah.data.metode_bayar_id}
-                                                    onValueChange={(v) => formLangkah.setData('metode_bayar_id', v)}
-                                                >
-                                                    <SelectTrigger id="l-metode">
-                                                        <SelectValue placeholder="Pilih metode" />
-                                                    </SelectTrigger>
-                                                    <SelectContent>
-                                                        {metode_bayar_list.map((m) => (
-                                                            <SelectItem key={m.id} value={String(m.id)}>
-                                                                {m.nama}
-                                                            </SelectItem>
-                                                        ))}
-                                                    </SelectContent>
-                                                </Select>
-                                            </div>
-                                            {metodeTerpilih?.butuh_rekening && (
+                                {/* Tahap 6: Pelayanan Mustahik - Pencairan */}
+                                {permohonan.status_kode === 'dana_tersedia' && (
+                                    <div className="space-y-3">
+                                        <div className="border-success/30 bg-success-soft text-success rounded-xl border p-3 text-xs">
+                                            Dana sudah tersedia (ACC Ketua {formatRupiah(permohonan.nominal_disetujui ?? 0)}). Lengkapi data pencairan di bawah ini.
+                                        </div>
+
+                                        <div className="space-y-1.5">
+                                            <Label htmlFor="r-nominal">Realisasi Bantuan</Label>
+                                            <InputRupiah
+                                                id="r-nominal"
+                                                value={formLangkah.data.nominal_realisasi}
+                                                onChange={(v) => formLangkah.setData('nominal_realisasi', v)}
+                                            />
+                                            <p className="text-muted-foreground text-xs">Nilai ini yang dihitung pada Dasbor &amp; Laporan.</p>
+                                        </div>
+
+                                        <div className="space-y-1.5">
+                                            <Label htmlFor="r-tanggal">Tanggal Realisasi</Label>
+                                            <Input
+                                                id="r-tanggal"
+                                                type="date"
+                                                value={formLangkah.data.tanggal_realisasi}
+                                                onChange={(e) => formLangkah.setData('tanggal_realisasi', e.target.value)}
+                                                required
+                                            />
+                                        </div>
+
+                                        <div className="space-y-1.5">
+                                            <Label htmlFor="r-tipe">Bantuan Diterima Oleh</Label>
+                                            <Select
+                                                value={formLangkah.data.penerima_bantuan_tipe}
+                                                onValueChange={(v: 'penerima_manfaat' | 'pemohon' | 'orang_lain') =>
+                                                    formLangkah.setData('penerima_bantuan_tipe', v)
+                                                }
+                                            >
+                                                <SelectTrigger id="r-tipe">
+                                                    <SelectValue />
+                                                </SelectTrigger>
+                                                <SelectContent>
+                                                    <SelectItem value="penerima_manfaat">
+                                                        Penerima Manfaat Langsung ({permohonan.mustahik ?? '-'})
+                                                    </SelectItem>
+                                                    <SelectItem value="pemohon">
+                                                        Pemohon / Perwakilan ({permohonan.pemohon_nama ?? permohonan.mustahik ?? '-'})
+                                                    </SelectItem>
+                                                    <SelectItem value="orang_lain">Orang Lain (Dengan Kuasa)</SelectItem>
+                                                </SelectContent>
+                                            </Select>
+                                        </div>
+
+                                        {formLangkah.data.penerima_bantuan_tipe === 'orang_lain' && (
+                                            <div className="grid gap-2 sm:grid-cols-2">
                                                 <div className="space-y-1.5">
-                                                    <Label htmlFor="l-rekening">Rekening Bank</Label>
-                                                    <Select value={formLangkah.data.rekening_id} onValueChange={(v) => formLangkah.setData('rekening_id', v)}>
-                                                        <SelectTrigger id="l-rekening">
-                                                            <SelectValue placeholder="Pilih rekening" />
-                                                        </SelectTrigger>
-                                                        <SelectContent>
-                                                            {rekening_list.map((r) => (
-                                                                <SelectItem key={r.id} value={String(r.id)}>
-                                                                    {r.bank} · {r.no_rekening}
-                                                                </SelectItem>
-                                                            ))}
-                                                        </SelectContent>
-                                                    </Select>
+                                                    <Label htmlFor="r-penerima-nama">Nama Penerima</Label>
+                                                    <Input
+                                                        id="r-penerima-nama"
+                                                        value={formLangkah.data.penerima_bantuan_nama}
+                                                        onChange={(e) => formLangkah.setData('penerima_bantuan_nama', e.target.value)}
+                                                        placeholder="Nama lengkap penerima..."
+                                                        required
+                                                    />
                                                 </div>
+                                                <div className="space-y-1.5">
+                                                    <Label htmlFor="r-penerima-hub">Hubungan / Keterangan</Label>
+                                                    <Input
+                                                        id="r-penerima-hub"
+                                                        value={formLangkah.data.penerima_bantuan_hubungan}
+                                                        onChange={(e) => formLangkah.setData('penerima_bantuan_hubungan', e.target.value)}
+                                                        placeholder="Anak kandung / kuasa..."
+                                                    />
+                                                </div>
+                                            </div>
+                                        )}
+
+                                        <div className="space-y-1.5">
+                                            <Label htmlFor="r-metode">Metode Penyerahan</Label>
+                                            <Select
+                                                value={formLangkah.data.metode_bayar_id}
+                                                onValueChange={(v) => formLangkah.setData('metode_bayar_id', v)}
+                                            >
+                                                <SelectTrigger id="r-metode">
+                                                    <SelectValue />
+                                                </SelectTrigger>
+                                                <SelectContent>
+                                                    {metode_bayar_list.map((m) => (
+                                                        <SelectItem key={m.id} value={String(m.id)}>
+                                                            {m.nama}
+                                                        </SelectItem>
+                                                    ))}
+                                                </SelectContent>
+                                            </Select>
+                                        </div>
+
+                                        {metodeTerpilih?.butuh_rekening && (
+                                            <div className="space-y-1.5">
+                                                <Label htmlFor="r-rekening">Rekening Bank Pengirim</Label>
+                                                <Select value={formLangkah.data.rekening_id} onValueChange={(v) => formLangkah.setData('rekening_id', v)}>
+                                                    <SelectTrigger id="r-rekening">
+                                                        <SelectValue placeholder="Pilih rekening" />
+                                                    </SelectTrigger>
+                                                    <SelectContent>
+                                                        {rekening_list.map((r) => (
+                                                            <SelectItem key={r.id} value={String(r.id)}>
+                                                                {r.bank} · {r.no_rekening}
+                                                            </SelectItem>
+                                                        ))}
+                                                    </SelectContent>
+                                                </Select>
+                                            </div>
+                                        )}
+
+                                        <div className="space-y-1.5">
+                                            <div className="flex items-center justify-between">
+                                                <Label htmlFor="r-dok">Upload Dokumentasi Serah Terima</Label>
+                                                <label
+                                                    htmlFor="r-dok"
+                                                    className="border-border-strong hover:bg-surface-subtle inline-flex cursor-pointer items-center gap-1 rounded-md border px-2.5 py-1 text-xs font-medium"
+                                                >
+                                                    <Upload className="h-3.5 w-3.5" aria-hidden="true" />
+                                                    <span>Pilih Foto / Bukti</span>
+                                                </label>
+                                                <input
+                                                    id="r-dok"
+                                                    type="file"
+                                                    multiple
+                                                    accept=".pdf,.jpg,.jpeg,.png"
+                                                    className="sr-only"
+                                                    onChange={(e) => {
+                                                        const files = e.target.files ? Array.from(e.target.files) : [];
+                                                        formLangkah.setData('dokumentasi', [...formLangkah.data.dokumentasi, ...files]);
+                                                    }}
+                                                />
+                                            </div>
+                                            {formLangkah.data.dokumentasi.length > 0 && (
+                                                <ul className="divide-border border-border divide-y rounded-lg border text-xs">
+                                                    {formLangkah.data.dokumentasi.map((f, idx) => (
+                                                        <li key={`${f.name}-${idx}`} className="flex items-center justify-between px-2.5 py-1.5">
+                                                            <span className="truncate">{f.name}</span>
+                                                            <button
+                                                                type="button"
+                                                                className="text-destructive"
+                                                                onClick={() =>
+                                                                    formLangkah.setData(
+                                                                        'dokumentasi',
+                                                                        formLangkah.data.dokumentasi.filter((_, i) => i !== idx),
+                                                                    )
+                                                                }
+                                                            >
+                                                                <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                                                            </button>
+                                                        </li>
+                                                    ))}
+                                                </ul>
                                             )}
                                         </div>
-                                    )}
 
-                                    {daftarGalat.length > 0 && (
-                                        <div role="alert" className="border-destructive/40 bg-destructive/10 text-destructive rounded-xl border p-3 text-xs">
-                                            <p className="font-semibold">Langkah belum dapat diproses:</p>
-                                            <ul className="mt-1 list-disc pl-4">
-                                                {daftarGalat.map((pesan) => (
-                                                    <li key={pesan}>{pesan}</li>
-                                                ))}
-                                            </ul>
+                                        <div className="space-y-1.5">
+                                            <Label htmlFor="r-catatan">Catatan Pencairan</Label>
+                                            <Input
+                                                id="r-catatan"
+                                                value={formLangkah.data.catatan}
+                                                onChange={(e) => formLangkah.setData('catatan', e.target.value)}
+                                                placeholder="Opsional..."
+                                            />
                                         </div>
-                                    )}
+                                    </div>
+                                )}
 
+                                {daftarGalat.length > 0 && (
+                                    <div role="alert" className="border-destructive/40 bg-destructive-soft text-destructive rounded-xl border p-3 text-xs">
+                                        <p className="font-semibold">Langkah belum bisa diproses:</p>
+                                        <ul className="mt-1 list-disc pl-4">
+                                            {daftarGalat.map((pesan) => (
+                                                <li key={pesan}>{pesan}</li>
+                                            ))}
+                                        </ul>
+                                    </div>
+                                )}
+
+                                {permohonan.status_kode === 'proses_staf' ? (
+                                    <div className="space-y-2">
+                                        <Button
+                                            type="button"
+                                            variant="outline"
+                                            className="w-full"
+                                            disabled={formLangkah.processing}
+                                            onClick={(e) => kirimLangkah(e, 'catat_permintaan')}
+                                        >
+                                            Catat Pengajuan ke Keuangan
+                                        </Button>
+                                        <Button type="submit" className="w-full gap-1.5" disabled={formLangkah.processing}>
+                                            <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
+                                            <span>Tandai Dana Tersedia</span>
+                                        </Button>
+                                    </div>
+                                ) : permohonan.status_kode === 'revisi_pelayanan' ? (
+                                    <Button type="submit" variant="outline" className="w-full gap-1.5" disabled={formLangkah.processing}>
+                                        <Send className="h-4 w-4" aria-hidden="true" />
+                                        <span>Ajukan Ulang Tanpa Ubah Data</span>
+                                    </Button>
+                                ) : (
                                     <Button type="submit" className="w-full gap-1.5" disabled={formLangkah.processing}>
                                         <Send className="h-4 w-4" aria-hidden="true" />
                                         <span>
-                                            {permohonan.status_kode === 'diajukan' && 'Teruskan ke Ketua'}
-                                            {permohonan.status_kode === 'disposisi_ketua' && 'Disposisi ke Kabag'}
-                                            {permohonan.status_kode === 'asesmen_kabag' && 'Kirim Asesmen ke Waka II'}
-                                            {permohonan.status_kode === 'ajuan_waka_2' && 'Kirim Ajuan ke Ketua'}
-                                            {permohonan.status_kode === 'acc_ketua' && 'ACC & Minta Dana Keuangan'}
-                                            {permohonan.status_kode === 'minta_keuangan' && 'Tandai Diterima Mustahik'}
+                                            {permohonan.status_kode === 'diajukan' && 'Teruskan ke Proses Asesmen'}
+                                            {permohonan.status_kode === 'asesmen' && 'Kirim Hasil Asesmen ke Wakil Ketua'}
+                                            {permohonan.status_kode === 'disposisi_waka' && 'Teruskan Usulan ke Ketua'}
+                                            {permohonan.status_kode === 'acc_ketua' && 'ACC & Teruskan ke Staff'}
+                                            {permohonan.status_kode === 'dana_tersedia' && 'Selesaikan Pencairan'}
                                         </span>
                                     </Button>
-                                </form>
-
-                                {permohonan.status_kode === 'minta_keuangan' &&
-                                    permohonan.kesiapan_keuangan !== 'siap' &&
-                                    punyaPeran(['keuangan', 'admin']) && (
-                                        <form onSubmit={konfirmasiKeuangan} className="border-border space-y-2 border-t pt-3">
-                                            <Label htmlFor="k-catatan">Konfirmasi Kesiapan Dana (Keuangan)</Label>
-                                            <Input
-                                                id="k-catatan"
-                                                value={formKeuangan.data.catatan}
-                                                onChange={(e) => formKeuangan.setData('catatan', e.target.value)}
-                                                placeholder="Kas / rekening siap dicairkan..."
-                                            />
-                                            <Button type="submit" variant="secondary" className="w-full gap-1.5" disabled={formKeuangan.processing}>
-                                                <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
-                                                <span>Tandai Dana Siap</span>
-                                            </Button>
-                                        </form>
-                                    )}
-                            </div>
+                                )}
+                            </form>
                         )}
                     </section>
                 </div>
@@ -590,33 +1235,71 @@ export default function PermohonanShow({
                     </section>
 
                     <section className="bg-card border-border space-y-4 rounded-2xl border p-5">
-                        <h2 className="text-foreground text-base font-semibold">Riwayat Disposisi & Dokumen</h2>
+                        <h2 className="text-foreground text-base font-semibold">Riwayat Disposisi, Berkas &amp; Dokumentasi</h2>
                         {disposisi.length === 0 ? (
                             <EmptyState title="Belum Ada Disposisi" description="Catatan disposisi akan tampil di sini." />
                         ) : (
                             <div className="divide-border divide-y text-sm">
                                 {disposisi.map((d) => (
                                     <div key={d.id} className="py-2.5">
-                                        <div className="flex items-center justify-between gap-2">
-                                            <span className="font-medium">
-                                                Langkah {d.langkah}: {d.dari} ke {d.ke}
-                                            </span>
+                                        <div className="flex flex-wrap items-center justify-between gap-2">
+                                            <div className="flex flex-wrap items-center gap-2">
+                                                <span className="font-medium">
+                                                    Tahap {d.langkah}: {d.dari} ke {d.ke}
+                                                </span>
+                                                {d.status === 'dikembalikan' && (
+                                                    <StatusBadge status="dibatalkan" variant="warning" label="Dikembalikan" />
+                                                )}
+                                            </div>
                                             <span className="text-muted-foreground text-xs">{d.waktu}</span>
                                         </div>
                                         {d.instruksi && <p className="text-muted-foreground mt-0.5 text-xs">{d.instruksi}</p>}
+                                        {d.catatan && <p className="text-foreground mt-0.5 text-xs">Catatan: {d.catatan}</p>}
                                     </div>
                                 ))}
                             </div>
                         )}
 
-                        {dokumen.length > 0 && (
+                        {berkas.length > 0 && (
                             <div className="border-border space-y-2 border-t pt-3">
-                                <p className="text-foreground text-xs font-semibold">Dokumen Lampiran Permohonan</p>
-                                {dokumen.map((dok) => (
+                                <p className="text-foreground text-xs font-semibold">Berkas Persyaratan Pengajuan</p>
+                                {berkas.map((dok) => (
                                     <div key={dok.id} className="flex items-center justify-between text-xs">
-                                        <span>
-                                            {dok.jenis}: {dok.nama_file}
-                                        </span>
+                                        <span>{dok.nama_file ?? dok.jenis ?? 'Berkas'}</span>
+                                        {dok.url_unduh && (
+                                            <a href={dok.url_unduh} className="text-primary inline-flex items-center gap-1 hover:underline">
+                                                <FileDown className="h-3.5 w-3.5" aria-hidden="true" />
+                                                <span>Unduh</span>
+                                            </a>
+                                        )}
+                                    </div>
+                                ))}
+                            </div>
+                        )}
+
+                        {berkas_asesmen.length > 0 && (
+                            <div className="border-border space-y-2 border-t pt-3">
+                                <p className="text-foreground text-xs font-semibold">Berkas &amp; Foto Asesmen</p>
+                                {berkas_asesmen.map((dok) => (
+                                    <div key={dok.id} className="flex items-center justify-between text-xs">
+                                        <span>{dok.nama_file ?? 'Lampiran Asesmen'}</span>
+                                        {dok.url_unduh && (
+                                            <a href={dok.url_unduh} className="text-primary inline-flex items-center gap-1 hover:underline">
+                                                <FileDown className="h-3.5 w-3.5" aria-hidden="true" />
+                                                <span>Unduh</span>
+                                            </a>
+                                        )}
+                                    </div>
+                                ))}
+                            </div>
+                        )}
+
+                        {dokumentasi.length > 0 && (
+                            <div className="border-border space-y-2 border-t pt-3">
+                                <p className="text-foreground text-xs font-semibold">Dokumentasi Pencairan</p>
+                                {dokumentasi.map((dok) => (
+                                    <div key={dok.id} className="flex items-center justify-between text-xs">
+                                        <span>{dok.nama_file ?? 'Dokumentasi'}</span>
                                         {dok.url_unduh && (
                                             <a href={dok.url_unduh} className="text-primary inline-flex items-center gap-1 hover:underline">
                                                 <FileDown className="h-3.5 w-3.5" aria-hidden="true" />
@@ -630,11 +1313,83 @@ export default function PermohonanShow({
                     </section>
                 </div>
 
+                <Dialog open={dialogRollback} onOpenChange={setDialogRollback}>
+                    <DialogContent>
+                        <DialogHeader>
+                            <DialogTitle>Kembalikan ke Tahap Sebelumnya</DialogTitle>
+                            <DialogDescription>
+                                Pilih tahap tujuan pengembalian dan cantumkan alasan agar petugas berikutnya mengetahui bagian yang perlu ditinjau ulang.
+                            </DialogDescription>
+                        </DialogHeader>
+                        <form onSubmit={kirimRollback} className="space-y-4">
+                            <div className="space-y-1.5">
+                                <Label htmlFor="rb-tujuan">Tahap Tujuan</Label>
+                                <Select
+                                    value={formRollback.data.status_tujuan}
+                                    onValueChange={(v) => formRollback.setData('status_tujuan', v)}
+                                >
+                                    <SelectTrigger id="rb-tujuan">
+                                        <SelectValue placeholder="Pilih tahap tujuan..." />
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                        {opsi_rollback.map((opsi) => (
+                                            <SelectItem key={opsi.status_kode} value={opsi.status_kode}>
+                                                {opsi.label}
+                                            </SelectItem>
+                                        ))}
+                                    </SelectContent>
+                                </Select>
+                                {formRollback.errors.status_tujuan && (
+                                    <p className="text-destructive text-xs">{formRollback.errors.status_tujuan}</p>
+                                )}
+                            </div>
+
+                            {targetRollbackDipilih && (
+                                <div className="border-warning/30 bg-warning-soft text-warning rounded-xl border p-3 text-xs">
+                                    {targetRollbackDipilih.langkah <= 5
+                                        ? 'Keputusan setelah tahap tujuan (nominal ACC Ketua dan kesiapan dana keuangan) akan dikosongkan. Riwayat disposisi, catatan asesmen, dan seluruh berkas tetap tersimpan.'
+                                        : 'Nominal ACC Ketua tetap dipertahankan, namun status Dana Tersedia akan direset ke tahap koordinasi Staff & Keuangan.'}
+                                </div>
+                            )}
+
+                            <div className="space-y-1.5">
+                                <Label htmlFor="rb-alasan">Alasan Pengembalian</Label>
+                                <textarea
+                                    id="rb-alasan"
+                                    rows={3}
+                                    value={formRollback.data.alasan_rollback}
+                                    onChange={(e) => formRollback.setData('alasan_rollback', e.target.value)}
+                                    placeholder="Jelaskan bagian data, nominal, atau berkas yang perlu diperbaiki..."
+                                    required
+                                    className="border-border-strong bg-card text-foreground placeholder:text-muted-foreground focus-visible:ring-ring w-full rounded-md border px-3 py-2 text-sm focus-visible:ring-2 focus-visible:outline-hidden"
+                                />
+                                {formRollback.errors.alasan_rollback && (
+                                    <p className="text-destructive text-xs">{formRollback.errors.alasan_rollback}</p>
+                                )}
+                                {(formRollback.errors as Record<string, string | undefined>).status_kode && (
+                                    <p className="text-destructive text-xs">
+                                        {(formRollback.errors as Record<string, string | undefined>).status_kode}
+                                    </p>
+                                )}
+                            </div>
+
+                            <DialogFooter>
+                                <Button type="button" variant="outline" onClick={() => setDialogRollback(false)}>
+                                    Batal
+                                </Button>
+                                <Button type="submit" disabled={formRollback.processing || !formRollback.data.status_tujuan}>
+                                    {formRollback.processing ? 'Memproses...' : 'Konfirmasi Pengembalian'}
+                                </Button>
+                            </DialogFooter>
+                        </form>
+                    </DialogContent>
+                </Dialog>
+
                 <Dialog open={dialogTolak} onOpenChange={setDialogTolak}>
                     <DialogContent>
                         <DialogHeader>
                             <DialogTitle>Tolak Permohonan Bantuan</DialogTitle>
-                            <DialogDescription>Masukkan alasan penolakan minimal 10 karakter.</DialogDescription>
+                            <DialogDescription>Tulis alasan penolakan minimal 10 karakter.</DialogDescription>
                         </DialogHeader>
                         <form onSubmit={kirimTolak} className="space-y-4">
                             <div className="space-y-1.5">

@@ -44,7 +44,7 @@ it('X1-01 K3 K7 K12: matriks 18 peran tetap dan admin ditegakkan di seluruh modu
             ->assertStatus($bolehLihatDistribusi ? 200 : 403);
 
         $this->actingAs($pengguna)
-            ->get(route('distribusi.penyaluran.create'))
+            ->get(route('distribusi.permohonan.create'))
             ->assertStatus($bolehBuatDistribusi ? 200 : 403);
 
         $this->actingAs($pengguna)
@@ -63,7 +63,7 @@ it('X1-01 K7 K12: kabag melihat bidang lain view-only dan akun upz hanya melihat
     $this->actingAs($kabagPkp)->get(route('pengumpulan.index'))->assertOk();
     $this->actingAs($kabagPkp)->get(route('pengumpulan.penerimaan.create'))->assertForbidden();
     $this->actingAs($kabagPkp)->get(route('distribusi.index'))->assertOk();
-    $this->actingAs($kabagPkp)->get(route('distribusi.penyaluran.create'))->assertForbidden();
+    $this->actingAs($kabagPkp)->get(route('distribusi.permohonan.create'))->assertForbidden();
 
     $jenis = JenisUpz::firstOrFail();
     $desa = Desa::firstOrFail();

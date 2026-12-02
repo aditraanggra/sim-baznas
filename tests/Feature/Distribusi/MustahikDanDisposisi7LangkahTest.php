@@ -8,11 +8,12 @@ use App\Actions\Distribusi\VerifikasiMustahik;
 use App\Models\Asnaf;
 use App\Models\AuditLog;
 use App\Models\Desa;
-use App\Models\JenisDana;
 use App\Models\JenisDokumen;
+use App\Models\Kegiatan;
 use App\Models\Penyaluran;
 use App\Models\Permohonan;
 use App\Models\Program;
+use App\Models\SumberDana;
 use App\Models\User;
 use App\Services\IdentitasPribadiService;
 use Database\Seeders\BidangSeeder;
@@ -84,7 +85,9 @@ it('PDP-T01 & PDP-T02: mustahik menyimpan NIK terenkripsi, multi-asnaf, dokumen 
         ->and(AuditLog::where('entitas_tipe', get_class($mustahik))->where('entitas_id', $mustahik->id)->count())->toBeGreaterThanOrEqual(2);
 });
 
-it('PDP-T03, PDP-T04 & PDP-T05 K8 Q-14: rute permohonan 7 langkah dan gerbang kesiapan Keuangan ditegakkan', function () {
+it('PDP-T03, PDP-T04 & PDP-T05 K8 Q-14: rute permohonan 6 tahap baru dan wewenang Staff Pendis/Pendag ditegakkan', function () {
+    Storage::fake('private');
+
     $pelayanan = User::factory()->create(['name' => 'Staf Pelayanan Mustahik'])->assignRole(['pelayanan_mustahik', 'amil']);
     $ketua = User::factory()->create(['name' => 'Ketua BAZNAS'])->assignRole(['ketua', 'amil']);
     $kabag = User::factory()->create(['name' => 'Kabag Pendis Pendag'])->assignRole(['kabag_pendis_pendag', 'amil']);
@@ -101,112 +104,132 @@ it('PDP-T03, PDP-T04 & PDP-T05 K8 Q-14: rute permohonan 7 langkah dan gerbang ke
     ]);
 
     $program = Program::where('sub_bidang', 'pendistribusian')->firstOrFail();
-    $zakat = JenisDana::where('kode', 'ZAKAT')->firstOrFail();
-    $infak = JenisDana::where('kode', 'INFAK')->firstOrFail();
+    $kegiatan = Kegiatan::where('program_id', $program->id)->firstOrFail();
+    $zm = SumberDana::where('kode', 'ZM')->firstOrFail();
+    $iftt = SumberDana::where('kode', 'IFTT')->firstOrFail();
     $miskin = Asnaf::where('kode', 'ilike', 'miskin')->firstOrFail();
 
     // K10: Zakat wajib asnaf, Infak tidak boleh memakai asnaf.
     expect(fn () => app(BuatPermohonan::class)->jalankan([
         'mustahik_id' => $mustahik->id,
         'program_id' => $program->id,
-        'jenis_dana_id' => $zakat->id,
-        'nominal_diajukan' => 2_000_000,
+        'sumber_dana_id' => $zm->id,
+        'perihal' => 'Bantuan Pengobatan',
     ]))->toThrow(ValidationException::class);
 
     expect(fn () => app(BuatPermohonan::class)->jalankan([
         'mustahik_id' => $mustahik->id,
         'program_id' => $program->id,
-        'jenis_dana_id' => $infak->id,
+        'sumber_dana_id' => $iftt->id,
         'asnaf_id' => $miskin->id,
-        'nominal_diajukan' => 2_000_000,
+        'perihal' => 'Bantuan Pengobatan',
     ]))->toThrow(ValidationException::class);
 
-    // Langkah 1: Pelayanan Mustahik input permohonan.
+    // Tahap 1: Pelayanan Mustahik input permohonan -> langsung masuk antrean Kepala Bagian (langkah 2).
     $permohonan = app(BuatPermohonan::class)->jalankan([
         'tanggal' => '2026-11-22',
         'mustahik_id' => $mustahik->id,
         'program_id' => $program->id,
-        'jenis_dana_id' => $zakat->id,
+        'kegiatan_id' => $kegiatan->id,
+        'sumber_dana_id' => $zm->id,
         'asnaf_id' => $miskin->id,
+        'perihal' => 'Bantuan biaya pengobatan',
         'nominal_diajukan' => 3_000_000,
-        'uraian' => 'Bantuan biaya pengobatan',
+        'uraian' => 'Bantuan biaya pengobatan rawat inap',
     ]);
 
-    expect($permohonan->langkah_sekarang)->toBe(1)
+    expect($permohonan->langkah_sekarang)->toBe(2)
         ->and($permohonan->status_kode)->toBe('diajukan')
         ->and($permohonan->kode_tracking)->toStartWith('TRK-');
 
-    // Langkah 1 -> 2: Pelayanan meneruskan ke Ketua.
-    $permohonan = app(ProsesLangkahPermohonan::class)->jalankan(['permohonan_id' => $permohonan->id]);
-    expect($permohonan->status_kode)->toBe('disposisi_ketua')
-        ->and($permohonan->status_publik)->toBe('disposisi');
+    // Peran non-Kabag ditolak pada Tahap 2.
+    expect(fn () => app(ProsesLangkahPermohonan::class)->jalankan([
+        'permohonan_id' => $permohonan->id,
+        'sumber_dana_id' => $zm->id,
+    ]))->toThrow(AuthorizationException::class);
 
-    // Peran non-Ketua ditolak di Langkah 2.
-    expect(fn () => app(ProsesLangkahPermohonan::class)->jalankan(['permohonan_id' => $permohonan->id]))
-        ->toThrow(AuthorizationException::class);
-
-    // Langkah 2 -> 3: Ketua disposisi ke Kabag + menugaskan Staf Lapangan Pendis.
-    $this->actingAs($ketua);
+    // Tahap 2 -> 3: Kepala Bagian menentukan sumber dana dan meneruskan ke proses asesmen.
+    $this->actingAs($kabag);
     $permohonan = app(ProsesLangkahPermohonan::class)->jalankan([
         'permohonan_id' => $permohonan->id,
+        'sumber_dana_id' => $zm->id,
+        'asnaf_id' => $miskin->id,
+        'waka_tujuan_peran' => 'waka_2',
         'petugas_lapangan_id' => $stafPendis->id,
-        'instruksi' => 'Survey lapangan kondisi keluarga mustahik.',
+        'catatan' => 'Lanjutkan ke proses asesmen.',
     ]);
-    expect($permohonan->status_kode)->toBe('asesmen_kabag')
-        ->and($permohonan->status_publik)->toBe('verifikasi');
+    expect($permohonan->status_kode)->toBe('asesmen')
+        ->and($permohonan->status_publik)->toBe('verifikasi')
+        ->and($permohonan->langkah_sekarang)->toBe(3);
 
-    // Langkah 3 -> 4: Staf yang ditugaskan / Kabag mengirim hasil asesmen ke Waka II.
+    // Tahap 3 -> 4: Staff Pendis mengisi hasil asesmen dan mengajukan ke Wakil Ketua II.
     $this->actingAs($stafPendis);
     $permohonan = app(ProsesLangkahPermohonan::class)->jalankan([
         'permohonan_id' => $permohonan->id,
-        'catatan_asesmen' => 'Layak dibantu sesuai verifikasi rumah dan SKTM.',
+        'catatan_asesmen' => 'Layak dibantu sesuai verifikasi berkas dan kondisi keluarga.',
         'nominal_usulan' => 2_500_000,
+        'berkas_asesmen' => [UploadedFile::fake()->create('hasil-asesmen.pdf', 120, 'application/pdf')],
     ]);
-    expect($permohonan->status_kode)->toBe('ajuan_waka_2')
-        ->and($permohonan->status_publik)->toBe('acc_pimpinan');
+    expect($permohonan->status_kode)->toBe('disposisi_waka')
+        ->and($permohonan->status_publik)->toBe('disposisi')
+        ->and($permohonan->langkah_sekarang)->toBe(4)
+        ->and($permohonan->berkasAsesmen)->toHaveCount(1);
 
-    // Langkah 4 -> 5: Waka II mengajukan besaran bantuan ke Ketua.
+    // Tahap 4 -> 5: Wakil Ketua II mengusulkan besaran bantuan ke Ketua.
     $this->actingAs($waka2);
     $permohonan = app(ProsesLangkahPermohonan::class)->jalankan([
         'permohonan_id' => $permohonan->id,
         'nominal_usulan' => 2_500_000,
     ]);
     expect($permohonan->status_kode)->toBe('acc_ketua')
-        ->and($permohonan->status_publik)->toBe('disetujui');
+        ->and($permohonan->status_publik)->toBe('acc_pimpinan')
+        ->and($permohonan->langkah_sekarang)->toBe(5);
 
-    // Langkah 5 -> 6: Ketua ACC besaran -> status masuk minta_keuangan (tampil_publik=false -> publik tetap 'disetujui').
+    // Tahap 5 -> 6: Ketua ACC besaran -> status masuk proses_staf.
     $this->actingAs($ketua);
     $permohonan = app(ProsesLangkahPermohonan::class)->jalankan([
         'permohonan_id' => $permohonan->id,
         'nominal_disetujui' => 2_500_000,
     ]);
-    expect($permohonan->status_kode)->toBe('minta_keuangan')
+    expect($permohonan->status_kode)->toBe('proses_staf')
         ->and($permohonan->status_publik)->toBe('disetujui')
+        ->and($permohonan->langkah_sekarang)->toBe(6)
         ->and($permohonan->kesiapan_keuangan)->toBe('diminta');
 
-    // Langkah 6 -> 7: Pelayanan Mustahik TIDAK boleh menyelesaikan sebelum Keuangan menandai siap.
-    $this->actingAs($pelayanan);
+    // Peran Keuangan TIDAK berwenang menandai Dana Tersedia; hanya Staff Pendis/Pendag.
+    $this->actingAs($keuangan);
     expect(fn () => app(ProsesLangkahPermohonan::class)->jalankan([
         'permohonan_id' => $permohonan->id,
-    ]))->toThrow(ValidationException::class);
+        'aksi' => 'dana_tersedia',
+    ]))->toThrow(AuthorizationException::class);
 
-    // Bagian Keuangan menandai dana siap lewat endpoint khusus Keuangan.
-    $this->actingAs($keuangan)
-        ->post(route('distribusi.permohonan.siap-keuangan', $permohonan), ['catatan' => 'Dana kas siap'])
-        ->assertRedirect();
+    // Tahap 6 -> 7: Staff Pendis menandai Dana Tersedia.
+    $this->actingAs($stafPendis);
+    $permohonan = app(ProsesLangkahPermohonan::class)->jalankan([
+        'permohonan_id' => $permohonan->id,
+        'aksi' => 'dana_tersedia',
+        'catatan' => 'Dana sudah diambil dari Bagian Keuangan.',
+    ]);
+    expect($permohonan->status_kode)->toBe('dana_tersedia')
+        ->and($permohonan->kesiapan_keuangan)->toBe('siap')
+        ->and($permohonan->langkah_sekarang)->toBe(7);
 
-    expect($permohonan->fresh()->kesiapan_keuangan)->toBe('siap');
-
-    // Langkah 7: Pelayanan Mustahik menyelesaikan serah terima -> diterima_mustahik (dicairkan).
+    // Tahap 7: Pelayanan Mustahik menyelesaikan pencairan dengan data realisasi.
     $this->actingAs($pelayanan);
     $selesai = app(ProsesLangkahPermohonan::class)->jalankan([
         'permohonan_id' => $permohonan->id,
-        'catatan' => 'Diserahkan langsung ke mustahik.',
+        'nominal_realisasi' => 2_500_000,
+        'tanggal_realisasi' => '2026-11-22',
+        'penerima_bantuan_tipe' => 'penerima_manfaat',
+        'dokumentasi' => [UploadedFile::fake()->image('serah-terima.jpg')],
+        'catatan' => 'Diserahkan langsung ke penerima manfaat.',
     ]);
 
-    expect($selesai->status_kode)->toBe('diterima_mustahik')
+    expect($selesai->status_kode)->toBe('dicairkan')
         ->and($selesai->status_publik)->toBe('dicairkan')
-        ->and($selesai->langkah_sekarang)->toBe(7);
+        ->and($selesai->nominal_realisasi)->toBe(2_500_000)
+        ->and($selesai->penerima_bantuan_nama)->toBe('Ahmad Sudrajat')
+        ->and($selesai->dokumentasi)->toHaveCount(1);
 
     // Lembar disposisi PDF dapat di-stream.
     $this->actingAs($kabag)
@@ -215,7 +238,7 @@ it('PDP-T03, PDP-T04 & PDP-T05 K8 Q-14: rute permohonan 7 langkah dan gerbang ke
         ->assertHeader('content-type', 'application/pdf');
 });
 
-it('PDP-T04 & PDP-T08 K8: Administrator dapat menuntaskan 7 langkah sendirian dan serah terima menerbitkan penyaluran dicairkan', function () {
+it('PDP-T04 & PDP-T08 K8: Administrator dapat menuntaskan 7 tahap sendirian dan pencairan menerbitkan penyaluran dicairkan', function () {
     $admin = User::factory()->create(['name' => 'Administrator'])->assignRole('admin');
     $this->actingAs($admin);
 
@@ -226,33 +249,38 @@ it('PDP-T04 & PDP-T08 K8: Administrator dapat menuntaskan 7 langkah sendirian da
     ]);
 
     $program = Program::where('sub_bidang', 'pendistribusian')->firstOrFail();
-    $zakat = JenisDana::where('kode', 'ZAKAT')->firstOrFail();
+    $zm = SumberDana::where('kode', 'ZM')->firstOrFail();
     $miskin = Asnaf::where('kode', 'ilike', 'miskin')->firstOrFail();
 
     $permohonan = app(BuatPermohonan::class)->jalankan([
         'tanggal' => now()->toDateString(),
         'mustahik_id' => $mustahik->id,
         'program_id' => $program->id,
-        'jenis_dana_id' => $zakat->id,
+        'sumber_dana_id' => $zm->id,
         'asnaf_id' => $miskin->id,
+        'perihal' => 'Bantuan biaya pendidikan',
         'nominal_diajukan' => 2_000_000,
     ]);
 
     $proses = fn (array $tambahan = []) => app(ProsesLangkahPermohonan::class)
         ->jalankan(['permohonan_id' => $permohonan->id, ...$tambahan]);
 
-    $proses();
-    $proses();
+    $proses(['sumber_dana_id' => $zm->id, 'asnaf_id' => $miskin->id]);
     $proses(['catatan_asesmen' => 'Layak dibantu.', 'nominal_usulan' => 1_800_000]);
     $proses(['nominal_usulan' => 1_800_000]);
 
     $permohonan = $proses(['nominal_disetujui' => 1_800_000]);
-    expect($permohonan->status_kode)->toBe('minta_keuangan');
+    expect($permohonan->status_kode)->toBe('proses_staf');
 
-    $proses(['aksi' => 'siapkan_keuangan']);
-    $selesai = $proses(['catatan' => 'Diserahkan.']);
+    $proses(['aksi' => 'dana_tersedia']);
+    $selesai = $proses([
+        'nominal_realisasi' => 1_800_000,
+        'tanggal_realisasi' => now()->toDateString(),
+        'penerima_bantuan_tipe' => 'penerima_manfaat',
+        'catatan' => 'Diserahkan.',
+    ]);
 
-    expect($selesai->status_kode)->toBe('diterima_mustahik');
+    expect($selesai->status_kode)->toBe('dicairkan');
 
     $penyaluran = Penyaluran::with('items')->where('permohonan_id', $permohonan->id)->firstOrFail();
     expect($penyaluran->status)->toBe('dicairkan')
@@ -269,13 +297,14 @@ it('PDP-T04 K8: non-admin pembuat permohonan tetap ditolak maker-checker saat AC
 
     $mustahik = app(SimpanMustahik::class)->jalankan(['jenis' => 'perorangan', 'nama' => 'Cecep', 'telepon' => '081234567002']);
     $program = Program::where('sub_bidang', 'pendistribusian')->firstOrFail();
-    $infak = JenisDana::where('kode', 'INFAK')->firstOrFail();
+    $iftt = SumberDana::where('kode', 'IFTT')->firstOrFail();
 
     $permohonan = app(BuatPermohonan::class)->jalankan([
         'tanggal' => now()->toDateString(),
         'mustahik_id' => $mustahik->id,
         'program_id' => $program->id,
-        'jenis_dana_id' => $infak->id,
+        'sumber_dana_id' => $iftt->id,
+        'perihal' => 'Bantuan kebutuhan pokok',
         'nominal_diajukan' => 500_000,
     ]);
 
@@ -287,7 +316,7 @@ it('PDP-T04 K8: non-admin pembuat permohonan tetap ditolak maker-checker saat AC
     ]))->toThrow(ValidationException::class);
 });
 
-it('PDP-T03 & PDP-T12: permohonan memisahkan data pemohon vs mustahik dan menerbitkan PDF bukti kode lacak publik', function () {
+it('PDP-T03 & PDP-T12: permohonan memisahkan data pemohon vs penerima manfaat dan menerbitkan PDF bukti kode lacak publik', function () {
     $pelayanan = User::factory()->create()->assignRole(['pelayanan_mustahik', 'amil']);
     $this->actingAs($pelayanan);
 
@@ -297,15 +326,14 @@ it('PDP-T03 & PDP-T12: permohonan memisahkan data pemohon vs mustahik dan menerb
         'telepon' => '081200001111',
     ]);
     $program = Program::where('sub_bidang', 'pendistribusian')->firstOrFail();
-    $infak = JenisDana::where('kode', 'INFAK')->firstOrFail();
+    $iftt = SumberDana::where('kode', 'IFTT')->firstOrFail();
 
-    // Bila pemohon_sama_mustahik = false, nama dan telepon pemohon wajib diisi.
     expect(fn () => app(BuatPermohonan::class)->jalankan([
         'mustahik_id' => $mustahik->id,
         'pemohon_sama_mustahik' => false,
         'program_id' => $program->id,
-        'jenis_dana_id' => $infak->id,
-        'nominal_diajukan' => 750_000,
+        'sumber_dana_id' => $iftt->id,
+        'perihal' => 'Bantuan berobat lansia',
     ]))->toThrow(ValidationException::class);
 
     $permohonan = app(BuatPermohonan::class)->jalankan([
@@ -316,7 +344,8 @@ it('PDP-T03 & PDP-T12: permohonan memisahkan data pemohon vs mustahik dan menerb
         'pemohon_hubungan' => 'Pengurus DKM / RT / RW',
         'pemohon_alamat' => 'Kp. Sadewata RT 02',
         'program_id' => $program->id,
-        'jenis_dana_id' => $infak->id,
+        'sumber_dana_id' => $iftt->id,
+        'perihal' => 'Bantuan biaya berobat lansia',
         'nominal_diajukan' => 750_000,
         'uraian' => 'Bantuan biaya berobat lansia',
     ]);

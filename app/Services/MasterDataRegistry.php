@@ -13,6 +13,7 @@ use App\Models\JenisSurat;
 use App\Models\JenisUpz;
 use App\Models\KategoriDokumen;
 use App\Models\Kecamatan;
+use App\Models\Kegiatan;
 use App\Models\MetodeBayar;
 use App\Models\Program;
 use App\Models\RekeningBank;
@@ -133,6 +134,23 @@ class MasterDataRegistry
                     'bidang_id' => ['nullable', 'integer', 'exists:bidang,id'],
                     'sub_bidang' => ['nullable', 'string', 'max:32'],
                     'asnaf_id' => ['nullable', 'integer', 'exists:asnaf,id'],
+                ],
+            ],
+            'kegiatan' => [
+                'label' => 'Kegiatan',
+                'deskripsi' => 'Daftar kegiatan pendistribusian dan pendayagunaan di bawah setiap program.',
+                'model' => Kegiatan::class,
+                'relasi' => ['program:id,nama'],
+                'urutan_default' => 'kode',
+                'kolom' => [
+                    ['key' => 'program_id', 'label' => 'Program', 'type' => 'select', 'options_key' => 'program', 'required' => true],
+                    ['key' => 'kode', 'label' => 'Kode', 'type' => 'text', 'required' => true, 'max' => 32],
+                    ['key' => 'nama', 'label' => 'Nama Kegiatan', 'type' => 'text', 'required' => true, 'max' => 160],
+                ],
+                'aturan' => fn (?int $id) => [
+                    'program_id' => ['required', 'integer', 'exists:program,id'],
+                    'kode' => ['required', 'string', 'max:32', Rule::unique('kegiatan', 'kode')->ignore($id)],
+                    'nama' => ['required', 'string', 'max:160'],
                 ],
             ],
             'metode_bayar' => [
@@ -331,6 +349,8 @@ class MasterDataRegistry
             'dana_kelompok' => DanaKelompok::query()->orderBy('id')->get(['id', 'nama'])
                 ->map(fn ($x) => ['value' => (string) $x->id, 'label' => $x->nama])->all(),
             'asnaf' => Asnaf::query()->orderBy('urutan')->get(['id', 'nama'])
+                ->map(fn ($x) => ['value' => (string) $x->id, 'label' => $x->nama])->all(),
+            'program' => Program::query()->where('aktif', true)->orderBy('kode')->get(['id', 'nama'])
                 ->map(fn ($x) => ['value' => (string) $x->id, 'label' => $x->nama])->all(),
             'kecamatan' => Kecamatan::query()->orderBy('nama')->get(['id', 'nama'])
                 ->map(fn ($x) => ['value' => (string) $x->id, 'label' => $x->nama])->all(),

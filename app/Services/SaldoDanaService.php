@@ -25,6 +25,94 @@ class SaldoDanaService
             ]);
     }
 
+    public function semuaSaldoSumberDana(): Collection
+    {
+        return DB::table('v_saldo_sumber_dana')
+            ->orderBy('sumber_dana_id')
+            ->get()
+            ->map(fn ($r) => [
+                'sumber_dana_id' => (int) $r->sumber_dana_id,
+                'kode' => $r->kode,
+                'nama' => $r->nama,
+                'jenis_dana_id' => (int) $r->jenis_dana_id,
+                'jenis_dana_kode' => $r->jenis_dana_kode,
+                'jenis_dana_nama' => $r->jenis_dana_nama,
+                'wajib_asnaf' => (bool) $r->wajib_asnaf,
+                'dana_kelompok_id' => (int) $r->dana_kelompok_id,
+                'terikat' => (bool) $r->terikat,
+                'persen_amil_bp' => (int) $r->persen_amil_bp,
+                'saldo_awal' => (int) $r->saldo_awal,
+                'total_penyesuaian' => (int) $r->total_penyesuaian,
+                'dana_siap_salur' => (int) $r->dana_siap_salur,
+                'total_keluar' => (int) $r->total_keluar,
+                'sisa_saldo' => (int) $r->sisa_saldo,
+                'saldo_tersedia' => (int) $r->sisa_saldo,
+            ]);
+    }
+
+    /**
+     * @return array{dana_siap_salur: int, total_keluar: int, sisa_saldo: int, saldo_tersedia: int}
+     */
+    public function ringkasanSaldoSumberDana(): array
+    {
+        $daftar = $this->semuaSaldoSumberDana();
+
+        return [
+            'dana_siap_salur' => (int) $daftar->sum('dana_siap_salur'),
+            'total_keluar' => (int) $daftar->sum('total_keluar'),
+            'sisa_saldo' => (int) $daftar->sum('sisa_saldo'),
+            'saldo_tersedia' => (int) $daftar->sum('sisa_saldo'),
+        ];
+    }
+
+    /**
+     * Memeriksa kecukupan saldo per Sumber Dana. Tidak memblokir transaksi, hanya menghasilkan peringatan lunak.
+     *
+     * @return array{cukup: bool, peringatan: ?string, sumber_dana_id: int, nama: string, saldo_tersedia: int, dibutuhkan: int}
+     */
+    public function periksaKecukupanSumberDana(int $sumberDanaId, int $dibutuhkan, ?int $kecualikanPermohonanId = null): array
+    {
+        $baris = DB::table('v_saldo_sumber_dana')
+            ->where('sumber_dana_id', $sumberDanaId)
+            ->first();
+
+        if (! $baris) {
+            $sumber = SumberDana::find($sumberDanaId);
+
+            return [
+                'cukup' => true,
+                'peringatan' => null,
+                'sumber_dana_id' => $sumberDanaId,
+                'nama' => $sumber?->nama ?? "Sumber Dana #{$sumberDanaId}",
+                'saldo_tersedia' => 0,
+                'dibutuhkan' => $dibutuhkan,
+            ];
+        }
+
+        $sumberNama = $baris->nama;
+        $sisaSaldo = (int) $baris->sisa_saldo;
+        $cukup = $sisaSaldo >= $dibutuhkan;
+        $peringatan = null;
+
+        if (! $cukup) {
+            $peringatan = sprintf(
+                'Sisa saldo %s saat ini Rp %s, kurang dari kebutuhan Rp %s.',
+                $sumberNama,
+                number_format($sisaSaldo, 0, ',', '.'),
+                number_format($dibutuhkan, 0, ',', '.'),
+            );
+        }
+
+        return [
+            'cukup' => $cukup,
+            'peringatan' => $peringatan,
+            'sumber_dana_id' => $sumberDanaId,
+            'nama' => $sumberNama,
+            'saldo_tersedia' => $sisaSaldo,
+            'dibutuhkan' => $dibutuhkan,
+        ];
+    }
+
     /**
      * Menghitung saldo per Kelompok Dana, dengan opsi mengecualikan penyaluran tertentu
      * (misal saat mencairkan penyaluran yang sebelumnya sudah berstatus disetujui).
