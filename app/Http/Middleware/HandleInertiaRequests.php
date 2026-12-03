@@ -3,6 +3,7 @@
 namespace App\Http\Middleware;
 
 use App\Models\Notifikasi;
+use App\Services\Distribusi\AntreanDisposisiService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Schema;
 use Inertia\Inertia;
@@ -62,6 +63,12 @@ class HandleInertiaRequests extends Middleware
                     ])
                     ->all(),
             ] : ['belum_dibaca' => 0, 'daftar' => []],
+            'disposisi_saya_count' => fn () => $user
+                && $user->bolehAksiBidang('distribusi', 'view')
+                && Schema::hasTable('permohonan')
+                && Schema::hasTable('disposisi')
+                ? app(AntreanDisposisiService::class)->hitungUntuk($user)
+                : 0,
             'flash' => [
                 'sukses' => fn () => $request->session()->get('sukses'),
                 'peringatan' => fn () => $request->session()->get('peringatan'),

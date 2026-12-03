@@ -48,6 +48,7 @@ class ProsesLangkahPermohonan extends Action
             'permohonan_id' => ['required', 'integer', 'exists:permohonan,id'],
             'aksi' => ['nullable', Rule::in(['teruskan', 'catat_permintaan', 'dana_tersedia'])],
             'sumber_dana_id' => ['nullable', 'integer', 'exists:sumber_dana,id'],
+            'via_upz' => ['nullable', 'boolean'],
             'program_id' => ['nullable', 'integer', 'exists:program,id'],
             'kegiatan_id' => ['nullable', 'integer', 'exists:kegiatan,id'],
             'asnaf_id' => ['nullable', 'integer', 'exists:asnaf,id'],
@@ -291,6 +292,7 @@ class ProsesLangkahPermohonan extends Action
             'langkah_sekarang' => 3,
             'sumber_dana_id' => $sumberDana->id,
             'jenis_dana_id' => $sumberDana->jenis_dana_id,
+            'via_upz' => array_key_exists('via_upz', $data) ? (bool) $data['via_upz'] : (bool) $permohonan->via_upz,
             'program_id' => $program->id,
             'sub_bidang' => $program->sub_bidang ?: $permohonan->sub_bidang,
             'kegiatan_id' => $kegiatanId,
@@ -375,12 +377,6 @@ class ProsesLangkahPermohonan extends Action
             ? (int) $data['nominal_usulan']
             : ($permohonan->nominal_diajukan ?? null);
 
-        $peringatanSaldo = null;
-        if ($permohonan->sumber_dana_id && $nominalUsulan !== null && $nominalUsulan > 0) {
-            $cekSaldo = $this->saldoService->periksaKecukupanSumberDana($permohonan->sumber_dana_id, $nominalUsulan, $permohonan->id);
-            $peringatanSaldo = $cekSaldo['peringatan'];
-        }
-
         $wakaTujuan = $permohonan->waka_tujuan_peran ?: 'waka_2';
         $labelWaka = config("sisfozis.peran.{$wakaTujuan}.nama", 'Wakil Ketua');
         $lama = $permohonan->only(['status_kode', 'langkah_sekarang', 'catatan_asesmen']);
@@ -429,9 +425,6 @@ class ProsesLangkahPermohonan extends Action
         ]);
 
         $ketInternal = $catatanAsesmen;
-        if ($peringatanSaldo) {
-            $ketInternal .= " [Peringatan Saldo: {$peringatanSaldo}]";
-        }
 
         PermohonanStatusLog::create([
             'permohonan_id' => $permohonan->id,
@@ -755,6 +748,27 @@ class ProsesLangkahPermohonan extends Action
             default => 'Penerima Manfaat Langsung',
         };
 
+        $metode = ! empty($data['metode_bayar_id'])
+            ? MetodeBayar::where('aktif', true)->find($data['metode_bayar_id'])
+            : MetodeBayar::where('aktif', true)->where('kode', 'TUNAI')->first() ?? MetodeBayar::where('aktif', true)->whereIn('kode', MetodeBayar::KODE_PENCAIRAN)->orderBy('id')->first();
+
+        if (! $metode || ! in_array($metode->kode, MetodeBayar::KODE_PENCAIRAN, true)) {
+            throw ValidationException::withMessages([
+                'metode_bayar_id' => 'Metode penyerahan pencairan hanya boleh Tunai atau Transfer Bank.',
+            ]);
+        }
+
+        $berkasDokumentasi = array_values(array_filter(
+            $data['dokumentasi'] ?? [],
+            fn ($file): bool => $file instanceof UploadedFile,
+        ));
+
+        if ($metode->kode === 'TRANSFER' && $berkasDokumentasi === []) {
+            throw ValidationException::withMessages([
+                'dokumentasi' => 'Metode Transfer Bank wajib mengunggah minimal 1 berkas bukti transfer.',
+            ]);
+        }
+
         $lama = $permohonan->only(['status_kode', 'status_publik', 'langkah_sekarang', 'nominal_realisasi', 'tanggal_realisasi']);
         $this->tutupDisposisiAktif($permohonan, $data['catatan'] ?? "Bantuan dicairkan kepada {$namaPenerimaFinal}.", $nominalRealisasi);
 
@@ -769,10 +783,7 @@ class ProsesLangkahPermohonan extends Action
             'penerima_bantuan_hubungan' => $hubunganFinal,
         ])->save();
 
-        foreach ($data['dokumentasi'] ?? [] as $file) {
-            if (! $file instanceof UploadedFile) {
-                continue;
-            }
+        foreach ($berkasDokumentasi as $file) {
             $berkasPrivat = $this->berkasService->unggah($file, 'permohonan', [
                 'entitas_tipe' => Permohonan::class,
                 'entitas_id' => $permohonan->id,
@@ -784,7 +795,7 @@ class ProsesLangkahPermohonan extends Action
                 'kategori' => 'dokumentasi',
                 'jenis_dokumen_id' => null,
                 'berkas_privat_id' => $berkasPrivat->id,
-                'keterangan' => 'Dokumentasi pencairan bantuan',
+                'keterangan' => $metode->kode === 'TRANSFER' ? 'Bukti transfer & dokumentasi pencairan bantuan' : 'Dokumentasi pencairan bantuan',
                 'created_by' => $user->id,
             ]);
         }
@@ -809,7 +820,7 @@ class ProsesLangkahPermohonan extends Action
             $data['catatan'] ?? null,
         );
 
-        $this->terbitkanPenyaluran($permohonan, $user, $data, $nominalRealisasi, $tanggalRealisasi);
+        $this->terbitkanPenyaluran($permohonan, $user, $data, $nominalRealisasi, $tanggalRealisasi, $metode);
 
         if ($permohonan->created_by && $permohonan->created_by !== $user->id) {
             $this->notifikasi->kirimKeUser(
@@ -832,6 +843,7 @@ class ProsesLangkahPermohonan extends Action
         array $data,
         int $nominal,
         string $tanggal,
+        ?MetodeBayar $metode = null,
     ): Penyaluran {
         $sumberId = ! empty($data['sumber_dana_id']) ? (int) $data['sumber_dana_id'] : $permohonan->sumber_dana_id;
         $sumber = $sumberId
@@ -859,19 +871,13 @@ class ProsesLangkahPermohonan extends Action
             ? BentukBantuan::find($data['bentuk_bantuan_id'])
             : BentukBantuan::where('aktif', true)->where('kode', '!=', 'BARANG')->orderBy('id')->first();
 
-        $metode = isset($data['metode_bayar_id'])
-            ? MetodeBayar::find($data['metode_bayar_id'])
-            : MetodeBayar::where('aktif', true)->where('kode', 'TUNAI')->first() ?? MetodeBayar::where('aktif', true)->orderBy('id')->first();
+        $metode ??= ! empty($data['metode_bayar_id'])
+            ? MetodeBayar::where('aktif', true)->find($data['metode_bayar_id'])
+            : MetodeBayar::where('aktif', true)->where('kode', 'TUNAI')->first() ?? MetodeBayar::where('aktif', true)->whereIn('kode', MetodeBayar::KODE_PENCAIRAN)->orderBy('id')->first();
 
-        if (! $bentuk || ! $metode) {
+        if (! $bentuk || ! $metode || ! in_array($metode->kode, MetodeBayar::KODE_PENCAIRAN, true)) {
             throw ValidationException::withMessages([
-                'metode_bayar_id' => 'Master bentuk bantuan atau metode bayar belum tersedia.',
-            ]);
-        }
-
-        if ($metode->butuh_rekening && empty($data['rekening_id'])) {
-            throw ValidationException::withMessages([
-                'rekening_id' => "Metode bayar {$metode->nama} wajib memilih rekening bank.",
+                'metode_bayar_id' => 'Master bentuk bantuan atau metode bayar pencairan tidak valid.',
             ]);
         }
 
@@ -896,6 +902,8 @@ class ProsesLangkahPermohonan extends Action
                 'nomor' => $penyaluran->nomor ?: $this->penomoran->berikutnya('penyaluran', Carbon::parse($tanggal)),
                 'tanggal' => $tanggal,
                 'status' => 'dicairkan',
+                'metode_bayar_id' => $metode->id,
+                'rekening_id' => $data['rekening_id'] ?? null,
                 'disetujui_oleh' => $penyaluran->disetujui_oleh ?? $user->id,
                 'disetujui_at' => $penyaluran->disetujui_at ?? now(),
                 'dicairkan_oleh' => $user->id,
@@ -913,7 +921,7 @@ class ProsesLangkahPermohonan extends Action
                 'program_id' => $permohonan->program_id,
                 'sub_bidang' => $permohonan->sub_bidang ?: 'pendistribusian',
                 'metode_bayar_id' => $metode->id,
-                'rekening_id' => $metode->butuh_rekening ? ($data['rekening_id'] ?? null) : null,
+                'rekening_id' => $data['rekening_id'] ?? null,
                 'petugas_id' => $permohonan->petugas_lapangan_id ?? $user->id,
                 'disetujui_oleh' => $user->id,
                 'disetujui_at' => now(),

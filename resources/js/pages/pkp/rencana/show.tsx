@@ -1,4 +1,5 @@
 import { PanelTargetDanAturanAmil, PanelVerifikasiBidang, TabKonsolidasiKegiatan } from '@/components/rkat/PanelKolaboratifPkp';
+import { DatePicker } from '@/components/ui/calendar';
 import {
     type AturanAmilItem,
     type KelompokKegiatanGabungan,
@@ -638,12 +639,12 @@ function PanelStatus({ versi, siapAjukanKolaboratif = true }: { versi: Versi; si
                                 value={nomor}
                                 onChange={(e) => setNomor(e.target.value)}
                             />
-                            <input
+                            <DatePicker
                                 aria-label="Tanggal surat"
-                                type="date"
-                                className="rounded-md border px-2 py-1.5 text-sm"
                                 value={tanggal}
-                                onChange={(e) => setTanggal(e.target.value)}
+                                onChange={setTanggal}
+                                clearable={false}
+                                className="w-44"
                             />
                             <button
                                 className="bg-primary text-primary-foreground rounded-md px-3 py-1.5 text-sm disabled:opacity-50"

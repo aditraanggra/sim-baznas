@@ -1,5 +1,6 @@
 <?php
 
+use App\Actions\Rkat\RkatBidangAction;
 use App\Http\Controllers\Pengumpulan\BeritaAcaraPenerimaanController;
 use App\Http\Controllers\Pengumpulan\DasborPengumpulanController;
 use App\Http\Controllers\Pengumpulan\LaporanPenerimaanController;
@@ -14,18 +15,27 @@ Route::middleware(['auth', 'bidang:pengumpulan,view'])
     ->group(function () {
         Route::get('/', [DasborPengumpulanController::class, 'index'])->name('index');
 
-        Route::prefix('rkat')->name('rkat.')->group(function () {
-            Route::get('/', [RkatBidangController::class, 'index'])->name('index')->defaults('bidang', 'pengumpulan');
-            Route::middleware('peran:kabag_pengumpulan,admin')->group(function () {
-                Route::post('jenis-kegiatan', [RkatBidangController::class, 'simpanJenisKegiatan'])->name('jenis-kegiatan')->defaults('bidang', 'pengumpulan');
-                Route::post('kegiatan', [RkatBidangController::class, 'simpanKegiatan'])->name('kegiatan')->defaults('bidang', 'pengumpulan');
-                Route::post('pelengkap', [RkatBidangController::class, 'simpanPelengkap'])->name('pelengkap')->defaults('bidang', 'pengumpulan');
-                Route::post('{versi}/ajukan', [RkatBidangController::class, 'ajukan'])->name('ajukan')->defaults('bidang', 'pengumpulan');
+        Route::prefix('rkat')
+            ->name('rkat.')
+            ->middleware('peran:'.implode(',', RkatBidangAction::PERAN_LIHAT))
+            ->group(function () {
+                Route::get('/', [RkatBidangController::class, 'index'])->name('index')->defaults('bidang', 'pengumpulan');
+                Route::middleware('peran:kabag_pengumpulan,admin')->group(function () {
+                    Route::post('jenis-kegiatan', [RkatBidangController::class, 'simpanJenisKegiatan'])->name('jenis-kegiatan')->defaults('bidang', 'pengumpulan');
+                    Route::post('kegiatan', [RkatBidangController::class, 'simpanKegiatan'])->name('kegiatan')->defaults('bidang', 'pengumpulan');
+                    Route::post('pelengkap', [RkatBidangController::class, 'simpanPelengkap'])->name('pelengkap')->defaults('bidang', 'pengumpulan');
+                    Route::post('{versi}/ajukan', [RkatBidangController::class, 'ajukan'])->name('ajukan')->defaults('bidang', 'pengumpulan');
+                });
             });
-        });
 
         Route::get('muzakki', [MuzakkiController::class, 'index'])->name('muzakki.index');
         Route::get('muzakki/cek-duplikat', [MuzakkiController::class, 'cekDuplikat'])->name('muzakki.cek-duplikat');
+        Route::middleware('bidang:pengumpulan,create')->group(function () {
+            Route::get('muzakki/impor', [MuzakkiController::class, 'imporIndex'])->name('muzakki.impor.index');
+            Route::get('muzakki/impor/template', [MuzakkiController::class, 'unduhTemplate'])->name('muzakki.impor.template');
+            Route::post('muzakki/impor/pratinjau', [MuzakkiController::class, 'pratinjauImpor'])->name('muzakki.impor.pratinjau');
+            Route::post('muzakki/impor/terapkan', [MuzakkiController::class, 'terapkanImpor'])->name('muzakki.impor.terapkan');
+        });
         Route::post('muzakki', [MuzakkiController::class, 'store'])
             ->middleware('bidang:pengumpulan,create')
             ->name('muzakki.store');

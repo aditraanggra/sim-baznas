@@ -1,15 +1,17 @@
-import { PageHeader, StatusBadge, UnggahBerkas } from '@/components/app';
+import { InputCari, PageHeader, StatusBadge, UnggahBerkas } from '@/components/app';
 import { Button } from '@/components/ui/button';
+import { DatePicker } from '@/components/ui/calendar';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { DataTable, type DataTableColumn } from '@/components/ui/table';
+import { useDebouncedSearch } from '@/hooks/use-debounce';
 import AppLayout from '@/layouts/app-layout';
 import { type BreadcrumbItem } from '@/types';
 import { Head, Link, router, useForm } from '@inertiajs/react';
-import { Eye, Plus, Search } from 'lucide-react';
+import { Eye, Plus } from 'lucide-react';
 import * as React from 'react';
 
 interface SuratMasukRow {
@@ -76,17 +78,26 @@ export default function SuratMasukIndex({ surat_list, filter, bisa_catat }: Prop
         berkas: null,
     });
 
-    const terapkanFilter = (tambahan: Partial<typeof filter> = {}) => {
-        const gabung = {
-            cari,
-            status: filter.status,
-            sifat: filter.sifat,
-            disposisi_saya: filter.disposisi_saya ? '1' : '',
-            ...tambahan,
-        };
-        const bersih = Object.fromEntries(Object.entries(gabung).filter(([, v]) => v !== '' && v !== false));
-        router.get(route('umum.surat.masuk.index'), bersih, { preserveState: true, replace: true });
-    };
+    const terapkanFilter = React.useCallback(
+        (tambahan: Partial<typeof filter> = {}) => {
+            const gabung = {
+                cari,
+                status: filter.status,
+                sifat: filter.sifat,
+                disposisi_saya: filter.disposisi_saya ? '1' : '',
+                ...tambahan,
+            };
+            const bersih = Object.fromEntries(Object.entries(gabung).filter(([, v]) => v !== '' && v !== false));
+            router.get(route('umum.surat.masuk.index'), bersih, { preserveState: true, preserveScroll: true, replace: true });
+        },
+        [cari, filter.status, filter.sifat, filter.disposisi_saya],
+    );
+
+    const { triggerImmediate, markSynced } = useDebouncedSearch({
+        value: cari,
+        serverValue: filter.cari,
+        onSearch: (nilai) => terapkanFilter({ cari: nilai }),
+    });
 
     const kirimCatat = (e: React.FormEvent) => {
         e.preventDefault();
@@ -199,18 +210,16 @@ export default function SuratMasukIndex({ surat_list, filter, bisa_catat }: Prop
                             className="flex min-w-[240px] flex-1 gap-2"
                             onSubmit={(e) => {
                                 e.preventDefault();
-                                terapkanFilter();
+                                triggerImmediate(cari);
                             }}
                         >
-                            <div className="relative flex-1">
-                                <Search className="text-muted-foreground pointer-events-none absolute top-2.5 left-3 h-4 w-4" aria-hidden="true" />
-                                <Input
-                                    value={cari}
-                                    onChange={(e) => setCari(e.target.value)}
-                                    placeholder="Cari nomor agenda, nomor surat, pengirim, atau perihal..."
-                                    className="h-9 pl-9"
-                                />
-                            </div>
+                            <InputCari
+                                containerClassName="flex-1"
+                                value={cari}
+                                onChange={setCari}
+                                onClear={() => triggerImmediate('')}
+                                placeholder="Cari nomor agenda, nomor surat, pengirim, atau perihal..."
+                            />
                             <Button type="submit" variant="outline" className="h-9">
                                 Cari
                             </Button>
@@ -219,7 +228,10 @@ export default function SuratMasukIndex({ surat_list, filter, bisa_catat }: Prop
                         <div className="w-44">
                             <Select
                                 value={filter.status || 'semua'}
-                                onValueChange={(v) => terapkanFilter({ status: v === 'semua' ? '' : v })}
+                                onValueChange={(v) => {
+                                    markSynced(cari);
+                                    terapkanFilter({ status: v === 'semua' ? '' : v });
+                                }}
                             >
                                 <SelectTrigger className="h-9">
                                     <SelectValue placeholder="Semua Status" />
@@ -236,7 +248,13 @@ export default function SuratMasukIndex({ surat_list, filter, bisa_catat }: Prop
                         </div>
 
                         <div className="w-36">
-                            <Select value={filter.sifat || 'semua'} onValueChange={(v) => terapkanFilter({ sifat: v === 'semua' ? '' : v })}>
+                            <Select
+                                value={filter.sifat || 'semua'}
+                                onValueChange={(v) => {
+                                    markSynced(cari);
+                                    terapkanFilter({ sifat: v === 'semua' ? '' : v });
+                                }}
+                            >
                                 <SelectTrigger className="h-9">
                                     <SelectValue placeholder="Semua Sifat" />
                                 </SelectTrigger>
@@ -254,7 +272,10 @@ export default function SuratMasukIndex({ surat_list, filter, bisa_catat }: Prop
                             type="button"
                             variant={filter.disposisi_saya ? 'default' : 'outline'}
                             className="h-9"
-                            onClick={() => terapkanFilter({ disposisi_saya: !filter.disposisi_saya })}
+                            onClick={() => {
+                                markSynced(cari);
+                                terapkanFilter({ disposisi_saya: !filter.disposisi_saya });
+                            }}
                         >
                             Disposisi Saya
                         </Button>
@@ -301,22 +322,20 @@ export default function SuratMasukIndex({ surat_list, filter, bisa_catat }: Prop
                         <div className="grid gap-3 sm:grid-cols-2">
                             <div className="space-y-1.5">
                                 <Label htmlFor="sm-tgl-surat">Tanggal Surat (wajib)</Label>
-                                <Input
+                                <DatePicker
                                     id="sm-tgl-surat"
-                                    type="date"
                                     value={form.data.tanggal_surat}
-                                    onChange={(e) => form.setData('tanggal_surat', e.target.value)}
-                                    className="h-9"
+                                    onChange={(v) => form.setData('tanggal_surat', v)}
+                                    clearable={false}
                                 />
                             </div>
                             <div className="space-y-1.5">
                                 <Label htmlFor="sm-tgl-terima">Tanggal Terima (wajib)</Label>
-                                <Input
+                                <DatePicker
                                     id="sm-tgl-terima"
-                                    type="date"
                                     value={form.data.tanggal_terima}
-                                    onChange={(e) => form.setData('tanggal_terima', e.target.value)}
-                                    className="h-9"
+                                    onChange={(v) => form.setData('tanggal_terima', v)}
+                                    clearable={false}
                                 />
                             </div>
                         </div>

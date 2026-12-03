@@ -1,3 +1,6 @@
+import { InputCari } from '@/components/app';
+import { Button } from '@/components/ui/button';
+import { useDebouncedSearch } from '@/hooks/use-debounce';
 import AppLayout from '@/layouts/app-layout';
 import { type BreadcrumbItem } from '@/types';
 import { Head, router } from '@inertiajs/react';
@@ -25,21 +28,38 @@ export default function Audit({
 }) {
     const [entitas, setEntitas] = useState(filter.entitas);
 
+    const { triggerImmediate } = useDebouncedSearch({
+        value: entitas,
+        serverValue: filter.entitas,
+        onSearch: (nilai) =>
+            router.get(route('pengaturan.audit'), nilai ? { entitas: nilai } : {}, {
+                preserveState: true,
+                preserveScroll: true,
+                replace: true,
+            }),
+    });
+
     return (
         <AppLayout breadcrumbs={breadcrumbs}>
             <Head title="Audit" />
             <div className="flex flex-1 flex-col gap-4 p-4">
                 <form
-                    className="flex gap-2"
+                    className="flex flex-wrap items-center gap-2"
                     onSubmit={(e) => {
                         e.preventDefault();
-                        router.get(route('pengaturan.audit'), entitas ? { entitas } : {}, { preserveState: true });
+                        triggerImmediate(entitas);
                     }}
                 >
-                    <input className="rounded-md border px-3 py-2 text-sm" placeholder="Filter entitas (mis. PosAnggaran)" value={entitas} onChange={(e) => setEntitas(e.target.value)} />
-                    <button className="rounded-md border px-3 py-2 text-sm" type="submit">
+                    <InputCari
+                        containerClassName="w-full sm:w-80"
+                        placeholder="Filter entitas (mis. PosAnggaran)"
+                        value={entitas}
+                        onChange={setEntitas}
+                        onClear={() => triggerImmediate('')}
+                    />
+                    <Button variant="outline" className="h-9" type="submit">
                         Terapkan
-                    </button>
+                    </Button>
                 </form>
 
                 <div className="overflow-x-auto rounded-xl border">

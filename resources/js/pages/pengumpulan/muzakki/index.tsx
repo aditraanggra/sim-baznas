@@ -1,14 +1,15 @@
-import { InputNIK, PageHeader, StatusBadge } from '@/components/app';
+import { InputCari, InputNIK, PageHeader, StatusBadge } from '@/components/app';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { DataTable, type DataTableColumn } from '@/components/ui/table';
+import { useDebouncedSearch } from '@/hooks/use-debounce';
 import AppLayout from '@/layouts/app-layout';
 import { type BreadcrumbItem } from '@/types';
 import { Head, Link, router, useForm } from '@inertiajs/react';
-import { AlertTriangle, Eye, Pencil, Plus, Search } from 'lucide-react';
+import { AlertTriangle, Eye, Pencil, Plus, Upload } from 'lucide-react';
 import * as React from 'react';
 
 const breadcrumbs: BreadcrumbItem[] = [
@@ -60,6 +61,27 @@ export default function MuzakkiIndex({ muzakki, kecamatan_list, desa_list, filte
     const [cari, setCari] = React.useState(filter.cari);
     const [drawerTerbuka, setDrawerTerbuka] = React.useState(false);
     const [duplikat, setDuplikat] = React.useState<DuplikatInfo[]>([]);
+
+    const jalankanFilter = (tambahan: { cari?: string; jenis?: string; kecamatan_id?: string | number | null } = {}) => {
+        const nilaiCari = tambahan.cari ?? cari;
+        const nilaiJenis = tambahan.jenis ?? filter.jenis;
+        const nilaiKecamatan = tambahan.kecamatan_id !== undefined ? tambahan.kecamatan_id : filter.kecamatan_id;
+        router.get(
+            route('pengumpulan.muzakki.index'),
+            {
+                cari: nilaiCari || undefined,
+                jenis: nilaiJenis || undefined,
+                kecamatan_id: nilaiKecamatan || undefined,
+            },
+            { preserveState: true, preserveScroll: true, replace: true },
+        );
+    };
+
+    const { triggerImmediate, markSynced } = useDebouncedSearch({
+        value: cari,
+        serverValue: filter.cari,
+        onSearch: (nilai) => jalankanFilter({ cari: nilai }),
+    });
 
     const form = useForm({
         id: '',
@@ -223,10 +245,18 @@ export default function MuzakkiIndex({ muzakki, kecamatan_list, desa_list, filte
                     breadcrumbs={breadcrumbs}
                     actions={
                         bisa_kelola ? (
-                            <Button type="button" onClick={bukaTambah} className="h-9 gap-1.5">
-                                <Plus className="h-4 w-4" aria-hidden="true" />
-                                <span>Tambah Muzakki</span>
-                            </Button>
+                            <div className="flex flex-wrap gap-2">
+                                <Button asChild variant="outline" className="h-9 gap-1.5">
+                                    <Link href={route('pengumpulan.muzakki.impor.index')}>
+                                        <Upload className="h-4 w-4" aria-hidden="true" />
+                                        <span>Impor Excel</span>
+                                    </Link>
+                                </Button>
+                                <Button type="button" onClick={bukaTambah} className="h-9 gap-1.5">
+                                    <Plus className="h-4 w-4" aria-hidden="true" />
+                                    <span>Tambah Muzakki</span>
+                                </Button>
+                            </div>
                         ) : null
                     }
                 />
@@ -235,28 +265,28 @@ export default function MuzakkiIndex({ muzakki, kecamatan_list, desa_list, filte
                     className="bg-card border-border flex flex-wrap items-end gap-3 rounded-xl border p-4"
                     onSubmit={(e) => {
                         e.preventDefault();
-                        router.get(
-                            route('pengumpulan.muzakki.index'),
-                            { cari, jenis: filter.jenis, kecamatan_id: filter.kecamatan_id ?? '' },
-                            { preserveState: true },
-                        );
+                        triggerImmediate(cari);
                     }}
                 >
                     <div className="min-w-[220px] flex-1 space-y-1.5">
                         <Label htmlFor="cari-muzakki">Cari Nama, Kode, Telepon, atau 16 Digit NIK</Label>
-                        <div className="relative">
-                            <Search className="text-muted-foreground absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2" aria-hidden="true" />
-                            <Input id="cari-muzakki" value={cari} onChange={(e) => setCari(e.target.value)} placeholder="Ketik kata kunci..." className="h-9 pl-8" />
-                        </div>
+                        <InputCari
+                            id="cari-muzakki"
+                            value={cari}
+                            onChange={setCari}
+                            onClear={() => triggerImmediate('')}
+                            placeholder="Ketik kata kunci..."
+                        />
                     </div>
 
                     <div className="w-full space-y-1.5 sm:w-44">
                         <Label htmlFor="filter-jenis-muzakki">Jenis</Label>
                         <Select
                             value={filter.jenis || 'semua'}
-                            onValueChange={(v) =>
-                                router.get(route('pengumpulan.muzakki.index'), { cari, jenis: v === 'semua' ? '' : v, kecamatan_id: filter.kecamatan_id ?? '' })
-                            }
+                            onValueChange={(v) => {
+                                markSynced(cari);
+                                jalankanFilter({ jenis: v === 'semua' ? '' : v });
+                            }}
                         >
                             <SelectTrigger id="filter-jenis-muzakki" className="h-9">
                                 <SelectValue />
@@ -273,9 +303,10 @@ export default function MuzakkiIndex({ muzakki, kecamatan_list, desa_list, filte
                         <Label htmlFor="filter-kecamatan">Kecamatan</Label>
                         <Select
                             value={filter.kecamatan_id ? String(filter.kecamatan_id) : 'semua'}
-                            onValueChange={(v) =>
-                                router.get(route('pengumpulan.muzakki.index'), { cari, jenis: filter.jenis, kecamatan_id: v === 'semua' ? '' : v })
-                            }
+                            onValueChange={(v) => {
+                                markSynced(cari);
+                                jalankanFilter({ kecamatan_id: v === 'semua' ? '' : v });
+                            }}
                         >
                             <SelectTrigger id="filter-kecamatan" className="h-9">
                                 <SelectValue />

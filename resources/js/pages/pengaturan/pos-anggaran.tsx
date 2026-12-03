@@ -1,3 +1,5 @@
+import { InputCari } from '@/components/app';
+import { useDebouncedValue } from '@/hooks/use-debounce';
 import AppLayout from '@/layouts/app-layout';
 import { type BreadcrumbItem } from '@/types';
 import { Head, router } from '@inertiajs/react';
@@ -21,15 +23,18 @@ interface BarisPos {
 export default function PosAnggaran({ pos }: { pos: BarisPos[] }) {
     const [lampiran, setLampiran] = useState('');
     const [cari, setCari] = useState('');
+    const cariDebounced = useDebouncedValue(cari, 200);
 
     const hasil = useMemo(
         () =>
             pos.filter(
                 (p) =>
                     (!lampiran || p.lampiran === lampiran) &&
-                    (!cari || p.kode.toLowerCase().includes(cari.toLowerCase()) || p.nama.toLowerCase().includes(cari.toLowerCase())),
+                    (!cariDebounced ||
+                        p.kode.toLowerCase().includes(cariDebounced.toLowerCase()) ||
+                        p.nama.toLowerCase().includes(cariDebounced.toLowerCase())),
             ),
-        [pos, lampiran, cari],
+        [pos, lampiran, cariDebounced],
     );
 
     const lampiranList = [...new Set(pos.map((p) => p.lampiran))];
@@ -47,7 +52,7 @@ export default function PosAnggaran({ pos }: { pos: BarisPos[] }) {
                             </option>
                         ))}
                     </select>
-                    <input className="rounded-md border px-3 py-2 text-sm" placeholder="Cari kode atau nama" value={cari} onChange={(e) => setCari(e.target.value)} />
+                    <InputCari containerClassName="w-full sm:w-64" placeholder="Cari kode atau nama" value={cari} onChange={setCari} />
                     <span className="text-muted-foreground text-sm">
                         {hasil.length} dari {pos.length} pos
                     </span>

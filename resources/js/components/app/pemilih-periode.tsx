@@ -1,5 +1,5 @@
 import { Button } from '@/components/ui/button';
-import { DatePickerId } from '@/components/ui/calendar';
+import { DatePickerId, formatIsoDate, parseIsoDate } from '@/components/ui/calendar';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { cn } from '@/lib/utils';
 
@@ -34,7 +34,7 @@ export interface PemilihPeriodeProps {
 export function PemilihPeriode({ value, onChange, tahunTersedia, className }: PemilihPeriodeProps) {
     const tahunSekarang = new Date().getFullYear();
     const daftarTahun = tahunTersedia ?? Array.from({ length: 6 }, (_, i) => tahunSekarang - 4 + i);
-    const tanggalObjek = value.tanggal ? new Date(value.tanggal) : new Date();
+    const tanggalObjek = parseIsoDate(value.tanggal) ?? new Date();
 
     const pilihJenis = (jenis: JenisPeriode) => {
         const sekarang = new Date();
@@ -44,7 +44,7 @@ export function PemilihPeriode({ value, onChange, tahunTersedia, className }: Pe
             bulan: value.bulan ?? sekarang.getMonth() + 1,
             triwulan: value.triwulan ?? Math.floor(sekarang.getMonth() / 3) + 1,
             semester: value.semester ?? (sekarang.getMonth() < 6 ? 1 : 2),
-            tanggal: value.tanggal ?? sekarang.toISOString().slice(0, 10),
+            tanggal: value.tanggal ?? formatIsoDate(sekarang),
         });
     };
 
@@ -71,13 +71,11 @@ export function PemilihPeriode({ value, onChange, tahunTersedia, className }: Pe
             {value.jenis === 'harian' && (
                 <div className="w-40">
                     <DatePickerId
-                        value={Number.isNaN(tanggalObjek.getTime()) ? new Date() : tanggalObjek}
+                        value={tanggalObjek}
+                        clearable={false}
                         onChange={(tgl) => {
                             if (tgl) {
-                                const yyyy = tgl.getFullYear();
-                                const mm = String(tgl.getMonth() + 1).padStart(2, '0');
-                                const dd = String(tgl.getDate()).padStart(2, '0');
-                                onChange({ ...value, tahun: yyyy, tanggal: `${yyyy}-${mm}-${dd}` });
+                                onChange({ ...value, tahun: tgl.getFullYear(), tanggal: formatIsoDate(tgl) });
                             }
                         }}
                     />

@@ -10,8 +10,8 @@ import {
     AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
 import { Button } from '@/components/ui/button';
+import { DatePicker } from '@/components/ui/calendar';
 import { Checkbox } from '@/components/ui/checkbox';
-import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import AppLayout from '@/layouts/app-layout';
@@ -533,12 +533,10 @@ export default function SuratMasukShow({
 
                                         <div className="space-y-1.5">
                                             <Label htmlFor="ketua-tenggat">Batas Waktu (opsional)</Label>
-                                            <Input
+                                            <DatePicker
                                                 id="ketua-tenggat"
-                                                type="date"
                                                 value={formKetua.data.tenggat}
-                                                onChange={(e) => formKetua.setData('tenggat', e.target.value)}
-                                                className="h-9"
+                                                onChange={(v) => formKetua.setData('tenggat', v)}
                                             />
                                         </div>
 

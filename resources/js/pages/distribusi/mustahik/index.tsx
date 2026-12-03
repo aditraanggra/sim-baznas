@@ -1,4 +1,4 @@
-import { EmptyState, InputNIK, PageHeader, StatusBadge } from '@/components/app';
+import { EmptyState, InputCari, InputNIK, PageHeader, StatusBadge } from '@/components/app';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Combobox } from '@/components/ui/combobox';
@@ -7,10 +7,11 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { DataTable, type DataTableColumn } from '@/components/ui/table';
+import { useDebouncedSearch } from '@/hooks/use-debounce';
 import AppLayout from '@/layouts/app-layout';
 import { type BreadcrumbItem } from '@/types';
 import { Head, Link, router, useForm } from '@inertiajs/react';
-import { Plus, Search } from 'lucide-react';
+import { Plus, Upload } from 'lucide-react';
 import * as React from 'react';
 
 const breadcrumbs: BreadcrumbItem[] = [
@@ -39,18 +40,39 @@ type MustahikFormData = {
     desa_id: string;
     alamat: string;
     penanggung_jawab: string;
+    mata_pencaharian: string;
+    mata_pencaharian_lainnya: string;
     asnaf_ids: number[];
 };
+
+const DEFAULT_MATA_PENCAHARIAN = [
+    'Karyawan',
+    'Petani',
+    'Nelayan',
+    'Penyedia Jasa',
+    'Pedagang',
+    'Peternak',
+    'Buruh Harian Lepas',
+    'Lainnya',
+];
 
 interface Props {
     mustahik: { data: MustahikRow[]; current_page: number; last_page: number; total: number };
     filter: { cari: string; verifikasi: string };
     asnaf_list: { id: number; kode: string; nama: string }[];
     desa_list: { id: number; nama: string; kecamatan: string | null }[];
+    opsi_mata_pencaharian?: string[];
     bisa_kelola: boolean;
 }
 
-export default function MustahikIndex({ mustahik, filter, asnaf_list, desa_list, bisa_kelola }: Props) {
+export default function MustahikIndex({
+    mustahik,
+    filter,
+    asnaf_list,
+    desa_list,
+    opsi_mata_pencaharian = DEFAULT_MATA_PENCAHARIAN,
+    bisa_kelola,
+}: Props) {
     const [cari, setCari] = React.useState(filter.cari);
     const [verifikasi, setVerifikasi] = React.useState(filter.verifikasi || 'semua');
     const [dialogBuka, setDialogBuka] = React.useState(false);
@@ -64,16 +86,33 @@ export default function MustahikIndex({ mustahik, filter, asnaf_list, desa_list,
         desa_id: '',
         alamat: '',
         penanggung_jawab: '',
+        mata_pencaharian: '',
+        mata_pencaharian_lainnya: '',
         asnaf_ids: [],
+    });
+
+    const jalankanFilter = (tambahan: { cari?: string; verifikasi?: string } = {}) => {
+        const nilaiCari = tambahan.cari ?? cari;
+        const nilaiVerifikasi = tambahan.verifikasi ?? verifikasi;
+        router.get(
+            route('distribusi.mustahik.index'),
+            {
+                cari: nilaiCari || undefined,
+                verifikasi: nilaiVerifikasi === 'semua' ? undefined : nilaiVerifikasi,
+            },
+            { preserveState: true, preserveScroll: true, replace: true },
+        );
+    };
+
+    const { triggerImmediate, markSynced } = useDebouncedSearch({
+        value: cari,
+        serverValue: filter.cari,
+        onSearch: (nilai) => jalankanFilter({ cari: nilai }),
     });
 
     const terapkanFilter = (e: React.FormEvent) => {
         e.preventDefault();
-        router.get(
-            route('distribusi.mustahik.index'),
-            { cari, verifikasi: verifikasi === 'semua' ? '' : verifikasi },
-            { preserveState: true },
-        );
+        triggerImmediate(cari);
     };
 
     const cekDuplikat = async (nikOverride?: string) => {
@@ -155,10 +194,18 @@ export default function MustahikIndex({ mustahik, filter, asnaf_list, desa_list,
                     breadcrumbs={breadcrumbs}
                     actions={
                         bisa_kelola && (
-                            <Button type="button" className="h-9 gap-1.5" onClick={() => setDialogBuka(true)}>
-                                <Plus className="h-4 w-4" aria-hidden="true" />
-                                <span>Tambah Penerima Manfaat</span>
-                            </Button>
+                            <div className="flex flex-wrap gap-2">
+                                <Button asChild variant="outline" className="h-9 gap-1.5">
+                                    <Link href={route('distribusi.mustahik.impor.index')}>
+                                        <Upload className="h-4 w-4" aria-hidden="true" />
+                                        <span>Impor Excel</span>
+                                    </Link>
+                                </Button>
+                                <Button type="button" className="h-9 gap-1.5" onClick={() => setDialogBuka(true)}>
+                                    <Plus className="h-4 w-4" aria-hidden="true" />
+                                    <span>Tambah Penerima Manfaat</span>
+                                </Button>
+                            </div>
                         )
                     }
                 />
@@ -166,20 +213,24 @@ export default function MustahikIndex({ mustahik, filter, asnaf_list, desa_list,
                 <form onSubmit={terapkanFilter} className="bg-card border-border grid gap-3 rounded-2xl border p-4 sm:grid-cols-4 sm:items-end">
                     <div className="space-y-1.5 sm:col-span-2">
                         <Label htmlFor="cari-mustahik">Cari Nama, Kode, atau Telepon</Label>
-                        <div className="relative">
-                            <Search className="text-muted-foreground absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2" aria-hidden="true" />
-                            <Input
-                                id="cari-mustahik"
-                                value={cari}
-                                onChange={(e) => setCari(e.target.value)}
-                                placeholder="Nama penerima manfaat atau kode..."
-                                className="h-9 pl-9"
-                            />
-                        </div>
+                        <InputCari
+                            id="cari-mustahik"
+                            value={cari}
+                            onChange={setCari}
+                            onClear={() => triggerImmediate('')}
+                            placeholder="Nama penerima manfaat atau kode..."
+                        />
                     </div>
                     <div className="space-y-1.5">
                         <Label htmlFor="filter-verifikasi">Status Verifikasi</Label>
-                        <Select value={verifikasi} onValueChange={setVerifikasi}>
+                        <Select
+                            value={verifikasi}
+                            onValueChange={(v) => {
+                                setVerifikasi(v);
+                                markSynced(cari);
+                                jalankanFilter({ verifikasi: v });
+                            }}
+                        >
                             <SelectTrigger id="filter-verifikasi" className="h-9">
                                 <SelectValue />
                             </SelectTrigger>
@@ -300,6 +351,46 @@ export default function MustahikIndex({ mustahik, filter, asnaf_list, desa_list,
                             <div className="space-y-1.5">
                                 <Label htmlFor="m-alamat">Alamat Lengkap</Label>
                                 <Input id="m-alamat" value={form.data.alamat} onChange={(e) => form.setData('alamat', e.target.value)} />
+                            </div>
+
+                            <div className="grid gap-3 sm:grid-cols-2">
+                                <div className="space-y-1.5">
+                                    <Label htmlFor="m-pekerjaan">Mata Pencaharian (Opsional)</Label>
+                                    <Select
+                                        value={form.data.mata_pencaharian || 'kosong'}
+                                        onValueChange={(v) =>
+                                            form.setData((prev) => ({
+                                                ...prev,
+                                                mata_pencaharian: v === 'kosong' ? '' : v,
+                                                mata_pencaharian_lainnya: v === 'Lainnya' ? prev.mata_pencaharian_lainnya : '',
+                                            }))
+                                        }
+                                    >
+                                        <SelectTrigger id="m-pekerjaan" className="h-9">
+                                            <SelectValue placeholder="Pilih mata pencaharian..." />
+                                        </SelectTrigger>
+                                        <SelectContent>
+                                            <SelectItem value="kosong">Belum diisi</SelectItem>
+                                            {opsi_mata_pencaharian.map((opsi) => (
+                                                <SelectItem key={opsi} value={opsi}>
+                                                    {opsi}
+                                                </SelectItem>
+                                            ))}
+                                        </SelectContent>
+                                    </Select>
+                                </div>
+                                {form.data.mata_pencaharian === 'Lainnya' && (
+                                    <div className="space-y-1.5">
+                                        <Label htmlFor="m-pekerjaan-lain">Sebutkan Mata Pencaharian</Label>
+                                        <Input
+                                            id="m-pekerjaan-lain"
+                                            value={form.data.mata_pencaharian_lainnya}
+                                            onChange={(e) => form.setData('mata_pencaharian_lainnya', e.target.value)}
+                                            placeholder="Contoh: Guru Honorer, Tukang Jahit..."
+                                            className="h-9"
+                                        />
+                                    </div>
+                                )}
                             </div>
 
                             <div className="space-y-2">

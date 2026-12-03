@@ -1,5 +1,6 @@
 import { InputNIK, InputRupiah, PageHeader } from '@/components/app';
 import { Button } from '@/components/ui/button';
+import { DatePicker } from '@/components/ui/calendar';
 import { Combobox } from '@/components/ui/combobox';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
@@ -322,13 +323,11 @@ export default function PenerimaanForm({
                             <div className="grid gap-4 sm:grid-cols-3">
                                 <div className="space-y-1.5">
                                     <Label htmlFor="pnr-tanggal">Tanggal Transaksi (wajib)</Label>
-                                    <Input
+                                    <DatePicker
                                         id="pnr-tanggal"
-                                        type="date"
                                         required
                                         value={form.data.tanggal}
-                                        onChange={(e) => form.setData('tanggal', e.target.value)}
-                                        className="h-9"
+                                        onChange={(v) => form.setData('tanggal', v)}
                                     />
                                     {errorsMap.tanggal && <p className="text-destructive text-xs">{errorsMap.tanggal}</p>}
                                 </div>

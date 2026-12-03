@@ -13,6 +13,7 @@ use App\Models\Desa;
 use App\Models\ImportJob;
 use App\Models\ImportRow;
 use App\Models\JenisUpz;
+use App\Models\Kecamatan;
 use App\Models\Mustahik;
 use App\Models\Muzakki;
 use App\Models\PosAnggaran;
@@ -53,13 +54,20 @@ class MulaiImpor extends Action
 
         $sukses = 0;
         foreach ($data['baris'] as $baris) {
-            $galat = $this->validasiBaris($data['jenis'], $baris['data']);
+            if (! empty($baris['data']['_galat_pra']) && is_array($baris['data']['_galat_pra'])) {
+                $galat = $baris['data']['_galat_pra'];
+            } else {
+                $galat = $this->validasiBaris($data['jenis'], $baris['data']);
 
-            if ($galat === [] && in_array($data['jenis'], ['realisasi', 'muzakki', 'mustahik', 'upz'], true)) {
-                $galat = $this->upsertEntitas($data['jenis'], $baris['data']);
+                if ($galat === [] && in_array($data['jenis'], ['realisasi', 'muzakki', 'mustahik', 'upz'], true)) {
+                    $galat = $this->upsertEntitas($data['jenis'], $baris['data']);
+                }
             }
 
             $status = $galat === [] ? 'valid' : 'galat';
+            $dataSimpan = collect($baris['data'])
+                ->reject(fn ($_, $k) => str_starts_with((string) $k, '_'))
+                ->all();
 
             ImportRow::updateOrCreate(
                 ['jenis' => $data['jenis'], 'kunci' => $baris['kunci']],
@@ -69,7 +77,7 @@ class MulaiImpor extends Action
                     'nomor_baris' => $baris['nomor'],
                     'status' => $status,
                     'galat' => $galat ?: null,
-                    'data' => $baris['data'],
+                    'data' => $dataSimpan,
                 ],
             );
 
@@ -115,6 +123,7 @@ class MulaiImpor extends Action
                 'npwp' => ['nullable', 'string', 'max:32'],
                 'email' => ['nullable', 'email', 'max:160'],
                 'alamat' => ['nullable', 'string', 'max:500'],
+                'kecamatan' => ['nullable', 'string', 'max:120'],
                 'desa' => ['nullable', 'string', 'max:120'],
             ],
             'mustahik' => [
@@ -124,7 +133,11 @@ class MulaiImpor extends Action
                 'nik' => ['nullable', 'digits:16'],
                 'telepon' => ['nullable', 'string', 'max:32'],
                 'alamat' => ['nullable', 'string', 'max:500'],
+                'kecamatan' => ['nullable', 'string', 'max:120'],
                 'desa' => ['nullable', 'string', 'max:120'],
+                'penanggung_jawab' => ['nullable', 'string', 'max:160'],
+                'mata_pencaharian' => ['nullable', 'string', 'max:64'],
+                'mata_pencaharian_lainnya' => ['nullable', 'string', 'max:120'],
                 'asnaf' => ['nullable', 'string', 'max:255'],
             ],
             'upz' => [
@@ -181,29 +194,30 @@ class MulaiImpor extends Action
                 $nikHash = $identitas->hashPencarian($row['nik'] ?? null);
                 $telpNorm = $identitas->normalisasiTelepon($row['telepon'] ?? null);
                 $kode = ! empty($row['kode']) ? strtoupper(trim((string) $row['kode'])) : null;
-                $desa = ! empty($row['desa'])
-                    ? Desa::where('nama', 'ilike', trim((string) $row['desa']))->first()
-                    : null;
+                $npwz = ! empty($row['npwz']) ? trim((string) $row['npwz']) : null;
+                [$kecamatanId, $desaId] = $this->selesaikanWilayah($row);
 
                 $eksisting = Muzakki::query()
                     ->when($kode, fn ($q) => $q->orWhere('kode', $kode))
+                    ->when($npwz, fn ($q) => $q->orWhere('npwz', $npwz))
                     ->when($nikHash, fn ($q) => $q->orWhere('nik_hash', $nikHash))
-                    ->when($telpNorm && empty($kode) && empty($nikHash), fn ($q) => $q->where('telepon_norm', $telpNorm)->where('nama', 'ilike', trim((string) $row['nama'])))
+                    ->when($telpNorm && empty($kode) && empty($npwz) && empty($nikHash), fn ($q) => $q->where('telepon_norm', $telpNorm)->where('nama', 'ilike', trim((string) $row['nama'])))
                     ->first();
 
                 app(SimpanMuzakki::class)->jalankan([
                     'id' => $eksisting?->id,
                     'kode' => $kode ?? $eksisting?->kode,
-                    'npwz' => $row['npwz'] ?? $eksisting?->npwz,
-                    'jenis' => ($row['jenis'] ?? '') !== '' ? $row['jenis'] : 'perorangan',
+                    'npwz' => $npwz ?? $eksisting?->npwz,
+                    'jenis' => ($row['jenis'] ?? '') !== '' ? $row['jenis'] : ($eksisting?->jenis ?? 'perorangan'),
                     'nama' => $row['nama'],
-                    'jenis_kelamin' => $row['jenis_kelamin'] ?? $eksisting?->jenis_kelamin,
+                    'jenis_kelamin' => ($row['jenis_kelamin'] ?? '') !== '' ? $row['jenis_kelamin'] : $eksisting?->jenis_kelamin,
                     'nik' => $row['nik'] ?? null,
-                    'npwp' => $row['npwp'] ?? null,
-                    'telepon' => $row['telepon'] ?? null,
-                    'email' => $row['email'] ?? null,
-                    'alamat' => $row['alamat'] ?? null,
-                    'desa_id' => $desa?->id,
+                    'npwp' => ($row['npwp'] ?? '') !== '' ? $row['npwp'] : $eksisting?->npwp,
+                    'telepon' => ($row['telepon'] ?? '') !== '' ? $row['telepon'] : $eksisting?->telepon,
+                    'email' => ($row['email'] ?? '') !== '' ? $row['email'] : $eksisting?->email,
+                    'alamat' => ($row['alamat'] ?? '') !== '' ? $row['alamat'] : $eksisting?->alamat,
+                    'kecamatan_id' => $kecamatanId ?? $eksisting?->kecamatan_id,
+                    'desa_id' => $desaId ?? $eksisting?->desa_id,
                 ]);
 
                 return [];
@@ -213,12 +227,12 @@ class MulaiImpor extends Action
                 $nikHash = $identitas->hashPencarian($row['nik'] ?? null);
                 $telpNorm = $identitas->normalisasiTelepon($row['telepon'] ?? null);
                 $kode = ! empty($row['kode']) ? strtoupper(trim((string) $row['kode'])) : null;
-                $desa = ! empty($row['desa'])
-                    ? Desa::where('nama', 'ilike', trim((string) $row['desa']))->first()
-                    : null;
+                [$kecamatanId, $desaId] = $this->selesaikanWilayah($row);
 
                 $asnafIds = [];
-                if (! empty($row['asnaf'])) {
+                if (isset($row['_asnaf_ids']) && is_array($row['_asnaf_ids'])) {
+                    $asnafIds = $row['_asnaf_ids'];
+                } elseif (! empty($row['asnaf'])) {
                     $token = array_values(array_filter(array_map('trim', explode(',', (string) $row['asnaf']))));
                     if ($token !== []) {
                         $asnafIds = Asnaf::query()
@@ -238,17 +252,28 @@ class MulaiImpor extends Action
                     ->when($telpNorm && empty($kode) && empty($nikHash), fn ($q) => $q->where('telepon_norm', $telpNorm)->where('nama', 'ilike', trim((string) $row['nama'])))
                     ->first();
 
-                app(SimpanMustahik::class)->jalankan([
+                $payloadMustahik = [
                     'id' => $eksisting?->id,
                     'kode' => $kode ?? $eksisting?->kode,
-                    'jenis' => ($row['jenis'] ?? '') !== '' ? $row['jenis'] : 'perorangan',
+                    'jenis' => ($row['jenis'] ?? '') !== '' ? $row['jenis'] : ($eksisting?->jenis ?? 'perorangan'),
                     'nama' => $row['nama'],
                     'nik' => $row['nik'] ?? null,
-                    'telepon' => $row['telepon'] ?? null,
-                    'alamat' => $row['alamat'] ?? null,
-                    'desa_id' => $desa?->id,
-                    'asnaf_ids' => $asnafIds,
-                ]);
+                    'telepon' => ($row['telepon'] ?? '') !== '' ? $row['telepon'] : $eksisting?->telepon,
+                    'alamat' => ($row['alamat'] ?? '') !== '' ? $row['alamat'] : $eksisting?->alamat,
+                    'kecamatan_id' => $kecamatanId ?? $eksisting?->kecamatan_id,
+                    'desa_id' => $desaId ?? $eksisting?->desa_id,
+                    'penanggung_jawab' => ($row['penanggung_jawab'] ?? '') !== '' ? $row['penanggung_jawab'] : $eksisting?->penanggung_jawab,
+                    'mata_pencaharian' => ($row['mata_pencaharian'] ?? '') !== '' ? $row['mata_pencaharian'] : $eksisting?->mata_pencaharian,
+                    'mata_pencaharian_lainnya' => ($row['mata_pencaharian'] ?? '') !== ''
+                        ? ($row['mata_pencaharian_lainnya'] ?? null)
+                        : $eksisting?->mata_pencaharian_lainnya,
+                ];
+
+                if (! $eksisting || $asnafIds !== []) {
+                    $payloadMustahik['asnaf_ids'] = $asnafIds;
+                }
+
+                app(SimpanMustahik::class)->jalankan($payloadMustahik);
 
                 return [];
             }
@@ -294,5 +319,30 @@ class MulaiImpor extends Action
         } catch (ValidationException $e) {
             return $e->errors();
         }
+    }
+
+    /**
+     * @param  array<string, mixed>  $row
+     * @return array{0: ?int, 1: ?int}
+     */
+    private function selesaikanWilayah(array $row): array
+    {
+        $kecamatanId = ! empty($row['_kecamatan_id']) ? (int) $row['_kecamatan_id'] : null;
+        $desaId = ! empty($row['_desa_id']) ? (int) $row['_desa_id'] : null;
+
+        if (! $kecamatanId && ! empty($row['kecamatan'])) {
+            $kecamatanId = Kecamatan::where('nama', 'ilike', trim((string) $row['kecamatan']))->value('id');
+        }
+
+        if (! $desaId && ! empty($row['desa'])) {
+            $desa = Desa::query()
+                ->where('nama', 'ilike', trim((string) $row['desa']))
+                ->when($kecamatanId, fn ($q) => $q->where('kecamatan_id', $kecamatanId))
+                ->first();
+            $desaId = $desa?->id;
+            $kecamatanId ??= $desa?->kecamatan_id;
+        }
+
+        return [$kecamatanId, $desaId];
     }
 }

@@ -51,19 +51,29 @@ export default function Impor({ jobs }: { jobs: Job[] }) {
                     <form onSubmit={kirim} className="grid gap-3 md:max-w-xl">
                         <div className="space-y-1.5">
                             <Label htmlFor="impor-jenis">Jenis Data Impor</Label>
-                            <select
-                                id="impor-jenis"
-                                className="border-input bg-background w-full rounded-md border px-3 py-2 text-sm"
-                                value={data.jenis}
-                                onChange={(e) => setData('jenis', e.target.value)}
-                            >
-                                <option value="rkat">RKAT</option>
-                                <option value="realisasi">Realisasi</option>
-                                <option value="pos">Pos Anggaran</option>
-                                <option value="muzakki">Data Muzakki</option>
-                                <option value="mustahik">Data Mustahik</option>
-                                <option value="upz">Data UPZ</option>
-                            </select>
+                            <div className="flex flex-wrap items-center gap-2">
+                                <select
+                                    id="impor-jenis"
+                                    className="border-input bg-background flex-1 rounded-md border px-3 py-2 text-sm"
+                                    value={data.jenis}
+                                    onChange={(e) => setData('jenis', e.target.value)}
+                                >
+                                    <option value="rkat">RKAT</option>
+                                    <option value="realisasi">Realisasi</option>
+                                    <option value="pos">Pos Anggaran</option>
+                                    <option value="muzakki">Data Muzakki</option>
+                                    <option value="mustahik">Data Mustahik</option>
+                                    <option value="upz">Data UPZ</option>
+                                </select>
+                                {(data.jenis === 'muzakki' || data.jenis === 'mustahik') && (
+                                    <a
+                                        href={route('pengaturan.impor.template', data.jenis)}
+                                        className="border-input bg-background hover:bg-muted inline-flex h-9 items-center rounded-md border px-3 text-sm font-medium"
+                                    >
+                                        Unduh Template Excel
+                                    </a>
+                                )}
+                            </div>
                         </div>
                         <div className="space-y-1.5">
                             <Label htmlFor="impor-berkas">Berkas Excel (.xlsx / .xls)</Label>

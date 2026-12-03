@@ -1,14 +1,14 @@
-import { EmptyState, PageHeader, StatusBadge } from '@/components/app';
+import { EmptyState, InputCari, PageHeader, StatusBadge } from '@/components/app';
 import { Button } from '@/components/ui/button';
 import { BarComparisonChart, type ChartDatum } from '@/components/ui/chart';
-import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { DataTable, type DataTableColumn } from '@/components/ui/table';
+import { useDebouncedValue } from '@/hooks/use-debounce';
 import AppLayout from '@/layouts/app-layout';
 import { formatAngka, formatRupiah } from '@/lib/format';
-import { type BreadcrumbItem } from '@/types';
-import { Head, Link, router } from '@inertiajs/react';
-import { CheckSquare, HandHeart, Inbox, MapPin, Plus, Search, Users, Wallet } from 'lucide-react';
+import { type BreadcrumbItem, type SharedData } from '@/types';
+import { Head, Link, router, usePage } from '@inertiajs/react';
+import { CheckSquare, HandHeart, Inbox, MapPin, Plus, Users, Wallet } from 'lucide-react';
 import * as React from 'react';
 
 const breadcrumbs: BreadcrumbItem[] = [{ title: 'Pendistribusian', href: '/distribusi' }];
@@ -66,8 +66,9 @@ interface Props {
         permohonan_aktif: number;
         penerima_terverifikasi: number;
     };
+    bisa_lihat_saldo_dana?: boolean;
     saldo_sumber_dana?: SaldoSumberRingkas[];
-    ringkasan_saldo?: { sisa_saldo: number; saldo_tersedia: number };
+    ringkasan_saldo?: { sisa_saldo: number; saldo_tersedia: number } | null;
     rekap_kecamatan?: RekapKecamatanRow[];
     rekap_desa?: RekapDesaRow[];
     grafik_program: ChartDatum[];
@@ -85,17 +86,24 @@ export default function DasborPendistribusian({
         permohonan_aktif: 0,
         penerima_terverifikasi: 0,
     },
+    bisa_lihat_saldo_dana = false,
     saldo_sumber_dana = [],
-    ringkasan_saldo = { sisa_saldo: 0, saldo_tersedia: 0 },
+    ringkasan_saldo = null,
     rekap_kecamatan = [],
     rekap_desa = [],
     grafik_program = [],
     grafik_asnaf = [],
     permohonan_terbaru = [],
 }: Props) {
+    const { props: sharedProps } = usePage<SharedData>();
+    const peranUser = sharedProps.auth.user?.peran ?? [];
+    const bisaKelolaSaldo = peranUser.some((p) => p === 'kabag_pendis_pendag' || p === 'admin');
+    const disposisiSayaCount = sharedProps.disposisi_saya_count ?? 0;
+
     const [tabWilayah, setTabWilayah] = React.useState<'kecamatan' | 'desa'>('kecamatan');
     const [filterKecamatanId, setFilterKecamatanId] = React.useState<string>('semua');
     const [cariDesa, setCariDesa] = React.useState('');
+    const cariDesaDebounced = useDebouncedValue(cariDesa, 200);
 
     const gantiTahun = (tahunStr: string) => {
         router.get(route('distribusi.index'), { tahun: tahunStr }, { preserveState: true });
@@ -107,7 +115,7 @@ export default function DasborPendistribusian({
     };
 
     const desaTersaring = React.useMemo(() => {
-        const q = cariDesa.trim().toLowerCase();
+        const q = cariDesaDebounced.trim().toLowerCase();
         return rekap_desa.filter((d) => {
             if (filterKecamatanId !== 'semua' && String(d.kecamatan_id ?? '') !== filterKecamatanId) {
                 return false;
@@ -117,7 +125,7 @@ export default function DasborPendistribusian({
             }
             return true;
         });
-    }, [rekap_desa, filterKecamatanId, cariDesa]);
+    }, [rekap_desa, filterKecamatanId, cariDesaDebounced]);
 
     const kolomKecamatan: DataTableColumn<RekapKecamatanRow>[] = [
         {
@@ -207,16 +215,23 @@ export default function DasborPendistribusian({
                                     ))}
                                 </SelectContent>
                             </Select>
-                            <Button asChild variant="outline" className="h-9 gap-1.5">
-                                <Link href={route('distribusi.saldo-dana.index')}>
-                                    <Wallet className="h-4 w-4" aria-hidden="true" />
-                                    <span>Saldo Dana</span>
-                                </Link>
-                            </Button>
+                            {bisa_lihat_saldo_dana && (
+                                <Button asChild variant="outline" className="h-9 gap-1.5">
+                                    <Link href={route('distribusi.saldo-dana.index')}>
+                                        <Wallet className="h-4 w-4" aria-hidden="true" />
+                                        <span>Saldo Dana</span>
+                                    </Link>
+                                </Button>
+                            )}
                             <Button asChild variant="outline" className="h-9 gap-1.5">
                                 <Link href={route('distribusi.disposisi-saya')}>
                                     <Inbox className="h-4 w-4" aria-hidden="true" />
                                     <span>Disposisi Saya</span>
+                                    {disposisiSayaCount > 0 && (
+                                        <span className="bg-destructive text-destructive-foreground rounded-full px-1.5 py-0.5 text-[11px] leading-none font-semibold tabular-nums">
+                                            {disposisiSayaCount > 99 ? '99+' : disposisiSayaCount}
+                                        </span>
+                                    )}
                                 </Link>
                             </Button>
                             <Button asChild className="h-9 gap-1.5">
@@ -229,7 +244,7 @@ export default function DasborPendistribusian({
                     }
                 />
 
-                <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                <div className={bisa_lihat_saldo_dana ? 'grid gap-4 sm:grid-cols-2 lg:grid-cols-4' : 'grid gap-4 sm:grid-cols-3'}>
                     <div className="bg-card border-border rounded-2xl border p-4">
                         <div className="flex items-center justify-between">
                             <span className="text-muted-foreground text-xs font-medium">Realisasi Tahun {tahun_aktif}</span>
@@ -265,21 +280,23 @@ export default function DasborPendistribusian({
                         <p className="text-muted-foreground mt-1 text-xs">Sedang berjalan dalam alur disposisi</p>
                     </div>
 
-                    <div className="bg-card border-border rounded-2xl border p-4">
-                        <div className="flex items-center justify-between">
-                            <span className="text-muted-foreground text-xs font-medium">Sisa Saldo Dana</span>
-                            <Wallet className="text-muted-foreground h-4 w-4" aria-hidden="true" />
+                    {bisa_lihat_saldo_dana && ringkasan_saldo && (
+                        <div className="bg-card border-border rounded-2xl border p-4">
+                            <div className="flex items-center justify-between">
+                                <span className="text-muted-foreground text-xs font-medium">Sisa Saldo Dana</span>
+                                <Wallet className="text-muted-foreground h-4 w-4" aria-hidden="true" />
+                            </div>
+                            <p className="text-foreground mt-2 text-2xl font-semibold tabular-nums">
+                                {formatRupiah(ringkasan_saldo.sisa_saldo ?? ringkasan_saldo.saldo_tersedia, true)}
+                            </p>
+                            <p className="text-muted-foreground mt-1 text-xs">
+                                {formatAngka(ringkasan.penerima_terverifikasi)} penerima manfaat terverifikasi
+                            </p>
                         </div>
-                        <p className="text-foreground mt-2 text-2xl font-semibold tabular-nums">
-                            {formatRupiah(ringkasan_saldo.sisa_saldo ?? ringkasan_saldo.saldo_tersedia, true)}
-                        </p>
-                        <p className="text-muted-foreground mt-1 text-xs">
-                            {formatAngka(ringkasan.penerima_terverifikasi)} penerima manfaat terverifikasi
-                        </p>
-                    </div>
+                    )}
                 </div>
 
-                {saldo_sumber_dana.length > 0 && (
+                {bisa_lihat_saldo_dana && saldo_sumber_dana.length > 0 && (
                     <section className="bg-card border-border rounded-2xl border p-5">
                         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
                             <div>
@@ -289,7 +306,7 @@ export default function DasborPendistribusian({
                                 </p>
                             </div>
                             <Link href={route('distribusi.saldo-dana.index')} className="text-primary text-xs font-medium hover:underline">
-                                Kelola &amp; Lihat Rincian
+                                {bisaKelolaSaldo ? 'Kelola & Lihat Rincian' : 'Lihat Rincian'}
                             </Link>
                         </div>
                         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
@@ -352,15 +369,12 @@ export default function DasborPendistribusian({
                     ) : (
                         <div className="space-y-3">
                             <div className="grid gap-3 sm:grid-cols-3">
-                                <div className="relative sm:col-span-2">
-                                    <Search className="text-muted-foreground absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2" aria-hidden="true" />
-                                    <Input
-                                        value={cariDesa}
-                                        onChange={(e) => setCariDesa(e.target.value)}
-                                        placeholder="Cari nama desa atau kecamatan..."
-                                        className="h-9 pl-9"
-                                    />
-                                </div>
+                                <InputCari
+                                    containerClassName="sm:col-span-2"
+                                    value={cariDesa}
+                                    onChange={setCariDesa}
+                                    placeholder="Cari nama desa atau kecamatan..."
+                                />
                                 <Select value={filterKecamatanId} onValueChange={setFilterKecamatanId}>
                                     <SelectTrigger className="h-9">
                                         <SelectValue placeholder="Semua Kecamatan" />

@@ -20,9 +20,27 @@ import {
     ScrollText,
     Send,
     ShieldCheck,
+    Upload,
     Users,
     Wallet,
 } from 'lucide-react';
+
+export const PERAN_LIHAT_RKAT_DAN_SALDO = new Set([
+    'admin',
+    'ketua',
+    'waka_1',
+    'waka_2',
+    'waka_3',
+    'waka_4',
+    'kabag_pengumpulan',
+    'kabag_pendis_pendag',
+    'kabag_pkp',
+    'kabag_sau',
+]);
+
+export function bolehLihatRkatDanSaldo(peran: string[]): boolean {
+    return peran.some((p) => PERAN_LIHAT_RKAT_DAN_SALDO.has(p));
+}
 
 export const BIDANG_META: Record<string, { kode: string; nama: string; warna: string; url: string }> = {
     pengumpulan: { kode: 'pengumpulan', nama: 'Pengumpulan', warna: '#259148', url: '/pengumpulan' },
@@ -35,13 +53,23 @@ export const BIDANG_META: Record<string, { kode: string; nama: string; warna: st
 export const navPerBidang: Record<string, NavGroup[]> = {
     pengumpulan: [
         {
-            title: 'Pengumpulan ZIS',
+            title: 'Ringkasan & Perencanaan',
             items: [
                 { title: 'Dasbor Pengumpulan', url: '/pengumpulan', icon: LayoutGrid },
                 { title: 'Perencanaan RKAT', url: '/pengumpulan/rkat', icon: BookOpen },
+            ],
+        },
+        {
+            title: 'Layanan & Penerimaan',
+            items: [
                 { title: 'Input Penerimaan', url: '/pengumpulan/penerimaan/buat', icon: PlusCircle },
                 { title: 'Daftar Penerimaan', url: '/pengumpulan/penerimaan', icon: Receipt },
                 { title: 'Data Muzakki', url: '/pengumpulan/muzakki', icon: Users },
+            ],
+        },
+        {
+            title: 'Pelaporan',
+            items: [
                 { title: 'Berita Acara Harian', url: '/pengumpulan/berita-acara', icon: FileCheck },
                 { title: 'Laporan Penerimaan', url: '/pengumpulan/laporan', icon: FileSpreadsheet },
             ],
@@ -49,14 +77,24 @@ export const navPerBidang: Record<string, NavGroup[]> = {
     ],
     distribusi: [
         {
-            title: 'Pendistribusian & Pendayagunaan',
+            title: 'Ringkasan & Perencanaan',
             items: [
                 { title: 'Dasbor Pendistribusian', url: '/distribusi', icon: LayoutGrid },
                 { title: 'Perencanaan RKAT', url: '/distribusi/rkat', icon: BookOpen },
-                { title: 'Disposisi Saya', url: '/distribusi/disposisi-saya', icon: Inbox },
                 { title: 'Saldo Dana', url: '/distribusi/saldo-dana', icon: Wallet },
+            ],
+        },
+        {
+            title: 'Layanan & Penyaluran',
+            items: [
                 { title: 'Data Penerima Manfaat', url: '/distribusi/mustahik', icon: Users },
                 { title: 'Permohonan Bantuan', url: '/distribusi/permohonan', icon: CheckSquare },
+                { title: 'Disposisi Saya', url: '/distribusi/disposisi-saya', icon: Inbox },
+            ],
+        },
+        {
+            title: 'Pelaporan',
+            items: [
                 { title: 'Berita Acara Harian', url: '/distribusi/berita-acara', icon: FileCheck },
                 { title: 'Laporan Pendistribusian', url: '/distribusi/laporan', icon: FileSpreadsheet },
             ],
@@ -64,12 +102,15 @@ export const navPerBidang: Record<string, NavGroup[]> = {
     ],
     umum: [
         {
-            title: 'Umum & UPZ',
+            title: 'Ringkasan & Perencanaan',
             items: [
                 { title: 'Dasbor Bidang Umum', url: '/umum', icon: Building2 },
                 { title: 'Perencanaan RKAT', url: '/umum/rkat', icon: BookOpen },
-                { title: 'Data UPZ & SK UPZ', url: '/umum/upz', icon: ShieldCheck },
             ],
+        },
+        {
+            title: 'Layanan UPZ',
+            items: [{ title: 'Data UPZ & SK UPZ', url: '/umum/upz', icon: ShieldCheck }],
         },
         {
             title: 'Administrasi & Persuratan',
@@ -83,11 +124,16 @@ export const navPerBidang: Record<string, NavGroup[]> = {
     ],
     pkp: [
         {
-            title: 'Perencanaan & Pelaporan',
+            title: 'Ringkasan & Perencanaan',
             items: [
                 { title: 'Dasbor PKP', url: '/pkp', icon: LayoutGrid },
                 { title: 'Tahun Anggaran & Kegiatan', url: '/pkp/kegiatan', icon: FolderTree },
                 { title: 'RKAT', url: '/pkp/rencana', icon: BookOpen },
+            ],
+        },
+        {
+            title: 'Evaluasi & Pelaporan',
+            items: [
                 { title: 'RKAT vs Realisasi', url: '/pkp/realisasi', icon: FileSpreadsheet },
                 { title: 'Kinerja', url: '/pkp/kinerja', icon: Gauge },
                 { title: 'Arsip Dokumen PKP', url: '/pkp/arsip', icon: Archive },
@@ -103,13 +149,35 @@ export const navPerBidang: Record<string, NavGroup[]> = {
 
 export const navGroups: NavGroup[] = navPerBidang.pkp;
 
+export const navPengaturanGroups: NavGroup[] = [
+    {
+        title: 'Pengguna & Akses',
+        items: [
+            { title: 'Pengguna', url: '/pengaturan/pengguna', icon: Users },
+            { title: 'Tautan Akses', url: '/pengaturan/tautan-akses', icon: KeyRound },
+        ],
+    },
+    {
+        title: 'Data & Konfigurasi',
+        items: [
+            { title: 'Master Data', url: '/pengaturan/master-data', icon: Database },
+            { title: 'Pos Anggaran', url: '/pengaturan/pos-anggaran', icon: FolderTree },
+            { title: 'Impor Data', url: '/pengaturan/impor', icon: Upload },
+        ],
+    },
+    {
+        title: 'Pengawasan',
+        items: [{ title: 'Audit Log', url: '/pengaturan/audit', icon: ScrollText }],
+    },
+];
+
 export const navPengaturan: NavGroup = {
     title: 'Administrasi Sistem',
     items: [
         { title: 'Pengguna', url: '/pengaturan/pengguna', icon: Users },
         { title: 'Master Data', url: '/pengaturan/master-data', icon: Database },
         { title: 'Pos Anggaran', url: '/pengaturan/pos-anggaran', icon: FolderTree },
-        { title: 'Impor Data', url: '/pengaturan/impor', icon: ScrollText },
+        { title: 'Impor Data', url: '/pengaturan/impor', icon: Upload },
         { title: 'Tautan Akses', url: '/pengaturan/tautan-akses', icon: KeyRound },
         { title: 'Audit Log', url: '/pengaturan/audit', icon: ScrollText },
     ],

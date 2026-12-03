@@ -1,13 +1,14 @@
-import { PageHeader, StatusBadge } from '@/components/app';
+import { InputCari, PageHeader, StatusBadge } from '@/components/app';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
+import { DatePicker } from '@/components/ui/calendar';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { DataTable, type DataTableColumn } from '@/components/ui/table';
+import { useDebouncedSearch } from '@/hooks/use-debounce';
 import AppLayout from '@/layouts/app-layout';
 import { formatAngka } from '@/lib/format';
 import { type BreadcrumbItem } from '@/types';
 import { Head, Link, router } from '@inertiajs/react';
-import { Eye, FileDown, FileSpreadsheet, Search } from 'lucide-react';
+import { Eye, FileDown, FileSpreadsheet } from 'lucide-react';
 import * as React from 'react';
 
 interface ArsipItem {
@@ -51,11 +52,20 @@ const breadcrumbs: BreadcrumbItem[] = [
 export default function ArsipSurat({ items, ringkasan, filter, jenis_list }: Props) {
     const [q, setQ] = React.useState(filter.q);
 
-    const terapkan = (tambahan: Partial<typeof filter> = {}) => {
-        const gabung = { ...filter, q, ...tambahan };
-        const bersih = Object.fromEntries(Object.entries(gabung).filter(([, v]) => v !== '' && v !== 'semua'));
-        router.get(route('umum.surat.arsip.index'), bersih, { preserveState: true, replace: true });
-    };
+    const terapkan = React.useCallback(
+        (tambahan: Partial<typeof filter> = {}) => {
+            const gabung = { ...filter, q, ...tambahan };
+            const bersih = Object.fromEntries(Object.entries(gabung).filter(([, v]) => v !== '' && v !== 'semua'));
+            router.get(route('umum.surat.arsip.index'), bersih, { preserveState: true, preserveScroll: true, replace: true });
+        },
+        [filter, q],
+    );
+
+    const { triggerImmediate, markSynced } = useDebouncedSearch({
+        value: q,
+        serverValue: filter.q,
+        onSearch: (nilai) => terapkan({ q: nilai }),
+    });
 
     const queryEkspor = React.useMemo(
         () => Object.fromEntries(Object.entries({ ...filter, q }).filter(([, v]) => v !== '')),
@@ -184,25 +194,29 @@ export default function ArsipSurat({ items, ringkasan, filter, jenis_list }: Pro
                             className="flex min-w-[260px] flex-1 gap-2"
                             onSubmit={(e) => {
                                 e.preventDefault();
-                                terapkan();
+                                triggerImmediate(q);
                             }}
                         >
-                            <div className="relative flex-1">
-                                <Search className="text-muted-foreground pointer-events-none absolute top-2.5 left-3 h-4 w-4" aria-hidden="true" />
-                                <Input
-                                    value={q}
-                                    onChange={(e) => setQ(e.target.value)}
-                                    placeholder="Cari kata kunci isi surat, perihal, nomor agenda/surat, pengirim, atau tujuan..."
-                                    className="h-9 pl-9"
-                                />
-                            </div>
+                            <InputCari
+                                containerClassName="flex-1"
+                                value={q}
+                                onChange={setQ}
+                                onClear={() => triggerImmediate('')}
+                                placeholder="Cari kata kunci isi surat, perihal, nomor agenda/surat, pengirim, atau tujuan..."
+                            />
                             <Button type="submit" variant="outline" className="h-9">
                                 Cari
                             </Button>
                         </form>
 
                         <div className="w-40">
-                            <Select value={filter.tipe || 'semua'} onValueChange={(v) => terapkan({ tipe: v })}>
+                            <Select
+                                value={filter.tipe || 'semua'}
+                                onValueChange={(v) => {
+                                    markSynced(q);
+                                    terapkan({ tipe: v });
+                                }}
+                            >
                                 <SelectTrigger className="h-9">
                                     <SelectValue />
                                 </SelectTrigger>
@@ -217,7 +231,10 @@ export default function ArsipSurat({ items, ringkasan, filter, jenis_list }: Pro
                         <div className="w-44">
                             <Select
                                 value={filter.jenis_surat_id || 'semua'}
-                                onValueChange={(v) => terapkan({ jenis_surat_id: v === 'semua' ? '' : v })}
+                                onValueChange={(v) => {
+                                    markSynced(q);
+                                    terapkan({ jenis_surat_id: v === 'semua' ? '' : v });
+                                }}
                             >
                                 <SelectTrigger className="h-9">
                                     <SelectValue placeholder="Jenis Surat Keluar" />
@@ -234,20 +251,20 @@ export default function ArsipSurat({ items, ringkasan, filter, jenis_list }: Pro
                         </div>
 
                         <div className="flex items-center gap-2">
-                            <Input
-                                type="date"
+                            <DatePicker
                                 aria-label="Tanggal mulai"
                                 value={filter.dari}
-                                onChange={(e) => terapkan({ dari: e.target.value })}
-                                className="h-9 w-36"
+                                max={filter.sampai || undefined}
+                                onChange={(v) => terapkan({ dari: v })}
+                                className="w-44"
                             />
                             <span className="text-muted-foreground text-xs">s.d.</span>
-                            <Input
-                                type="date"
+                            <DatePicker
                                 aria-label="Tanggal akhir"
                                 value={filter.sampai}
-                                onChange={(e) => terapkan({ sampai: e.target.value })}
-                                className="h-9 w-36"
+                                min={filter.dari || undefined}
+                                onChange={(v) => terapkan({ sampai: v })}
+                                className="w-44"
                             />
                         </div>
                     </div>

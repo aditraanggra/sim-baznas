@@ -51,11 +51,144 @@ class PenomoranService
             ->where('tahun', $tahun)
             ->value('nilai_terakhir') ?? 0);
 
-        $template = $templateOverride
-            ?? config("penomoran.format.{$jenisNomor}")
-            ?? config('penomoran.format.default', '{jenis}/{lembaga}/{tahun}/{romawi_bulan}/{urut:4}');
+        $template = $this->resolveTemplate($jenisNomor, $templateOverride);
 
         return $this->formatTemplate($template, $nilaiTerakhir + 1, $tanggal, $jenisNomor, $konteks);
+    }
+
+    /**
+     * Pratinjau nomor berikutnya yang belum dipakai di database tanpa menaikkan sequence.
+     *
+     * @param  callable(string): bool  $sudahDipakai
+     */
+    public function pratinjauBerikutnyaTersedia(
+        string $jenisNomor,
+        callable $sudahDipakai,
+        ?CarbonInterface $tanggal = null,
+        array $konteks = [],
+        ?string $templateOverride = null,
+    ): string {
+        $tanggal = $tanggal ? Carbon::instance($tanggal) : now();
+        $tahun = (int) ($konteks['tahun'] ?? $tanggal->year);
+
+        $nilaiTerakhir = (int) (DB::table('nomor_sequence')
+            ->where('jenis_nomor', $jenisNomor)
+            ->where('tahun', $tahun)
+            ->value('nilai_terakhir') ?? 0);
+
+        $template = $this->resolveTemplate($jenisNomor, $templateOverride);
+        $urut = $nilaiTerakhir + 1;
+
+        for ($i = 0; $i < 1000; $i++) {
+            $kandidat = $this->formatTemplate($template, $urut, $tanggal, $jenisNomor, $konteks);
+            if (! $sudahDipakai($kandidat)) {
+                return $kandidat;
+            }
+            $urut++;
+        }
+
+        return $this->formatTemplate($template, $urut, $tanggal, $jenisNomor, $konteks);
+    }
+
+    /**
+     * Menghasilkan nomor urut berikutnya yang dijamin belum dipakai.
+     *
+     * @param  callable(string): bool  $sudahDipakai
+     */
+    public function berikutnyaTersedia(
+        string $jenisNomor,
+        callable $sudahDipakai,
+        ?CarbonInterface $tanggal = null,
+        array $konteks = [],
+        ?string $templateOverride = null,
+    ): string {
+        for ($i = 0; $i < 1000; $i++) {
+            $kandidat = $this->berikutnya($jenisNomor, $tanggal, $konteks, $templateOverride);
+            if (! $sudahDipakai($kandidat)) {
+                return $kandidat;
+            }
+        }
+
+        throw new \RuntimeException("Gagal menemukan nomor {$jenisNomor} yang tersedia setelah 1000 percobaan.");
+    }
+
+    /**
+     * Menyelaraskan sequence minimal agar nomor manual/terisi tidak tertinggal dari urutan yang dipakai.
+     */
+    public function sinkronkanMinimalUrut(string $jenisNomor, int $tahun, int $urutTerpakai): void
+    {
+        if ($urutTerpakai <= 0) {
+            return;
+        }
+
+        DB::statement(
+            'INSERT INTO nomor_sequence (jenis_nomor, tahun, nilai_terakhir, created_at, updated_at)
+             VALUES (?, ?, ?, NOW(), NOW())
+             ON CONFLICT (jenis_nomor, tahun)
+             DO UPDATE SET nilai_terakhir = GREATEST(nomor_sequence.nilai_terakhir, EXCLUDED.nilai_terakhir), updated_at = NOW()',
+            [$jenisNomor, $tahun, $urutTerpakai]
+        );
+    }
+
+    /**
+     * Mengekstrak angka urut dari nomor dokumen yang mengikuti template konfigurasi.
+     */
+    public function ekstrakUrutDariNomor(
+        string $jenisNomor,
+        string $nomor,
+        ?CarbonInterface $tanggal = null,
+        array $konteks = [],
+        ?string $templateOverride = null,
+    ): ?int {
+        $nomorBersih = trim($nomor);
+        if ($nomorBersih === '') {
+            return null;
+        }
+
+        $template = $this->resolveTemplate($jenisNomor, $templateOverride);
+        $bagian = preg_split('/(\{[a-zA-Z0-9_:]+\})/', $template, -1, PREG_SPLIT_DELIM_CAPTURE);
+        if ($bagian === false) {
+            return null;
+        }
+
+        $pola = '';
+        foreach ($bagian as $segmen) {
+            if ($segmen === '') {
+                continue;
+            }
+
+            if (preg_match('/^\{urut(?::\d+)?\}$/', $segmen) === 1) {
+                $pola .= '(?P<urut>\d+)';
+
+                continue;
+            }
+
+            $pola .= match ($segmen) {
+                '{tahun}', '{tahun_hijriyah}' => '\d{4}',
+                '{tahun_pendek}', '{bulan}', '{tanggal}' => '\d{2}',
+                '{romawi_bulan}' => '[IVX]+',
+                '{jenis}' => preg_quote((string) ($konteks['jenis'] ?? config("penomoran.kode_jenis.{$jenisNomor}", strtoupper($jenisNomor))), '#'),
+                '{lembaga}' => preg_quote((string) ($konteks['lembaga'] ?? config('penomoran.lembaga', 'BAZNAS-CJR')), '#'),
+                '{bidang}' => preg_quote((string) ($konteks['bidang'] ?? ''), '#'),
+                '{kode}' => preg_quote((string) ($konteks['kode'] ?? ''), '#'),
+                default => preg_quote($segmen, '#'),
+            };
+        }
+
+        if ($pola === '' || preg_match('#^'.$pola.'$#i', $nomorBersih, $cocok) !== 1) {
+            return null;
+        }
+
+        $urut = isset($cocok['urut']) ? (int) $cocok['urut'] : 0;
+
+        return $urut > 0 ? $urut : null;
+    }
+
+    private function resolveTemplate(string $jenisNomor, ?string $templateOverride = null): string
+    {
+        return $templateOverride
+            ?? config("penomoran.format.{$jenisNomor}")
+            ?? config('penomoran.format.default', '{jenis}/{lembaga}/{tahun}/{romawi_bulan}/{urut:4}');
     }
 
     public function formatTemplate(

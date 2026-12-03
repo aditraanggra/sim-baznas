@@ -24,6 +24,19 @@ abstract class RkatBidangAction extends Action
         'umum' => ['kabag_sau', 'admin'],
     ];
 
+    public const PERAN_LIHAT = [
+        'admin',
+        'ketua',
+        'waka_1',
+        'waka_2',
+        'waka_3',
+        'waka_4',
+        'kabag_pengumpulan',
+        'kabag_pendis_pendag',
+        'kabag_pkp',
+        'kabag_sau',
+    ];
+
     public const LABEL_BIDANG = [
         'pengumpulan' => 'Pengumpulan',
         'distribusi' => 'Pendistribusian dan Pendayagunaan',

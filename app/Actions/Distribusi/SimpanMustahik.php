@@ -83,6 +83,8 @@ class SimpanMustahik extends Action
             'kecamatan_id' => ['nullable', 'integer', 'exists:kecamatan,id'],
             'desa_id' => ['nullable', 'integer', 'exists:desa,id'],
             'penanggung_jawab' => ['nullable', 'string', 'max:160'],
+            'mata_pencaharian' => ['nullable', 'string', 'max:64'],
+            'mata_pencaharian_lainnya' => ['nullable', 'string', 'max:120'],
             'asnaf_ids' => ['nullable', 'array'],
             'asnaf_ids.*' => ['integer', 'exists:asnaf,id'],
             'asnaf_utama_id' => ['nullable', 'integer', 'exists:asnaf,id'],
@@ -107,7 +109,7 @@ class SimpanMustahik extends Action
 
         return DB::transaction(function () use ($id, $tervalidasi, $nikBaru, $nikHash): Mustahik {
             $mustahik = $id ? Mustahik::lockForUpdate()->findOrFail($id) : new Mustahik;
-            $lama = $id ? $mustahik->only(['kode', 'jenis', 'nama', 'nik_masked', 'telepon', 'kecamatan_id', 'desa_id', 'aktif']) : null;
+            $lama = $id ? $mustahik->only(['kode', 'jenis', 'nama', 'nik_masked', 'telepon', 'kecamatan_id', 'desa_id', 'mata_pencaharian', 'mata_pencaharian_lainnya', 'aktif']) : null;
 
             $desaId = $tervalidasi['desa_id'] ?? null;
             $kecamatanId = $tervalidasi['kecamatan_id'] ?? null;
@@ -119,6 +121,13 @@ class SimpanMustahik extends Action
                 ? strtoupper(trim((string) $tervalidasi['kode']))
                 : ($mustahik->kode ?: $this->penomoran->berikutnya('mustahik'));
 
+            $mataPencaharian = isset($tervalidasi['mata_pencaharian']) && trim((string) $tervalidasi['mata_pencaharian']) !== ''
+                ? trim((string) $tervalidasi['mata_pencaharian'])
+                : null;
+            $mataPencaharianLainnya = $mataPencaharian === 'Lainnya' && isset($tervalidasi['mata_pencaharian_lainnya']) && trim((string) $tervalidasi['mata_pencaharian_lainnya']) !== ''
+                ? trim((string) $tervalidasi['mata_pencaharian_lainnya'])
+                : null;
+
             $payload = [
                 'kode' => $kode,
                 'jenis' => $tervalidasi['jenis'],
@@ -129,6 +138,8 @@ class SimpanMustahik extends Action
                 'kecamatan_id' => $kecamatanId,
                 'desa_id' => $desaId,
                 'penanggung_jawab' => $tervalidasi['penanggung_jawab'] ?? null,
+                'mata_pencaharian' => $mataPencaharian,
+                'mata_pencaharian_lainnya' => $mataPencaharianLainnya,
                 'aktif' => $tervalidasi['aktif'] ?? ($mustahik->exists ? $mustahik->aktif : true),
             ];
 
@@ -161,7 +172,7 @@ class SimpanMustahik extends Action
                 Mustahik::class,
                 $mustahik->id,
                 $lama,
-                $mustahik->only(['kode', 'jenis', 'nama', 'nik_masked', 'telepon', 'kecamatan_id', 'desa_id', 'aktif']),
+                $mustahik->only(['kode', 'jenis', 'nama', 'nik_masked', 'telepon', 'kecamatan_id', 'desa_id', 'mata_pencaharian', 'mata_pencaharian_lainnya', 'aktif']),
             );
 
             return $mustahik->fresh(['asnaf', 'kecamatan', 'desa']);

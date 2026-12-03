@@ -1,4 +1,4 @@
-import { PageHeader, StatusBadge } from '@/components/app';
+import { InputCari, PageHeader, StatusBadge } from '@/components/app';
 import {
     AlertDialog,
     AlertDialogAction,
@@ -16,10 +16,11 @@ import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { DataTable, type DataTableColumn } from '@/components/ui/table';
+import { useDebouncedSearch } from '@/hooks/use-debounce';
 import AppLayout from '@/layouts/app-layout';
 import { type BreadcrumbItem } from '@/types';
 import { Head, router, useForm } from '@inertiajs/react';
-import { Pencil, Plus, Power, Search } from 'lucide-react';
+import { Pencil, Plus, Power } from 'lucide-react';
 import * as React from 'react';
 
 interface JenisMeta {
@@ -89,8 +90,24 @@ export default function MasterData({ jenis_aktif, cari, daftar_jenis, skema, ops
 
     const form = useForm<Record<string, string | number | boolean>>(buatNilaiAwal());
 
+    const jalankanCari = (nilai: string) => {
+        router.get(
+            route('pengaturan.master-data'),
+            { jenis: jenis_aktif, cari: nilai || undefined },
+            { preserveState: true, preserveScroll: true, replace: true },
+        );
+    };
+
+    const { triggerImmediate, markSynced } = useDebouncedSearch({
+        value: kataCari,
+        serverValue: cari,
+        onSearch: jalankanCari,
+    });
+
     React.useEffect(() => {
         form.setData(buatNilaiAwal());
+        setKataCari(cari);
+        markSynced(cari);
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [jenis_aktif]);
 
@@ -228,21 +245,18 @@ export default function MasterData({ jenis_aktif, cari, daftar_jenis, skema, ops
                             className="flex flex-1 items-end gap-2 sm:max-w-sm"
                             onSubmit={(e) => {
                                 e.preventDefault();
-                                router.get(route('pengaturan.master-data'), { jenis: jenis_aktif, cari: kataCari }, { preserveState: true });
+                                triggerImmediate(kataCari);
                             }}
                         >
                             <div className="flex-1 space-y-1.5">
                                 <Label htmlFor="cari-master">Cari Kode atau Nama</Label>
-                                <div className="relative">
-                                    <Search className="text-muted-foreground absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2" aria-hidden="true" />
-                                    <Input
-                                        id="cari-master"
-                                        value={kataCari}
-                                        onChange={(e) => setKataCari(e.target.value)}
-                                        placeholder="Ketik kata kunci..."
-                                        className="h-9 pl-8"
-                                    />
-                                </div>
+                                <InputCari
+                                    id="cari-master"
+                                    value={kataCari}
+                                    onChange={setKataCari}
+                                    onClear={() => triggerImmediate('')}
+                                    placeholder="Ketik kata kunci..."
+                                />
                             </div>
                             <Button type="submit" variant="outline" className="h-9">
                                 Cari

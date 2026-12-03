@@ -1,4 +1,4 @@
-import { PageHeader, StatusBadge } from '@/components/app';
+import { InputCari, PageHeader, StatusBadge } from '@/components/app';
 import { Button } from '@/components/ui/button';
 import { Combobox } from '@/components/ui/combobox';
 import { Input } from '@/components/ui/input';
@@ -6,10 +6,11 @@ import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { DataTable, type DataTableColumn } from '@/components/ui/table';
+import { useDebouncedSearch } from '@/hooks/use-debounce';
 import AppLayout from '@/layouts/app-layout';
 import { type BreadcrumbItem } from '@/types';
 import { Head, Link, router, useForm } from '@inertiajs/react';
-import { Eye, Pencil, Plus, Power, Search } from 'lucide-react';
+import { Eye, Pencil, Plus, Power } from 'lucide-react';
 import * as React from 'react';
 
 const breadcrumbs: BreadcrumbItem[] = [
@@ -51,6 +52,25 @@ interface Props {
 export default function UpzIndex({ upz_list, jenis_upz, desa_list, filter, bisa_kelola }: Props) {
     const [cari, setCari] = React.useState(filter.cari);
     const [drawerTerbuka, setDrawerTerbuka] = React.useState(false);
+
+    const jalankanFilter = (tambahan: { cari?: string; jenis_upz_id?: string | number | null } = {}) => {
+        const nilaiCari = tambahan.cari ?? cari;
+        const nilaiJenis = tambahan.jenis_upz_id !== undefined ? tambahan.jenis_upz_id : filter.jenis_upz_id;
+        router.get(
+            route('umum.upz.index'),
+            {
+                cari: nilaiCari || undefined,
+                jenis_upz_id: nilaiJenis || undefined,
+            },
+            { preserveState: true, preserveScroll: true, replace: true },
+        );
+    };
+
+    const { triggerImmediate, markSynced } = useDebouncedSearch({
+        value: cari,
+        serverValue: filter.cari,
+        onSearch: (nilai) => jalankanFilter({ cari: nilai }),
+    });
 
     const form = useForm({
         id: '',
@@ -247,32 +267,22 @@ export default function UpzIndex({ upz_list, jenis_upz, desa_list, filter, bisa_
                     className="bg-card border-border flex flex-wrap items-end gap-3 rounded-xl border p-4"
                     onSubmit={(e) => {
                         e.preventDefault();
-                        router.get(
-                            route('umum.upz.index'),
-                            { cari, jenis_upz_id: filter.jenis_upz_id ?? '' },
-                            { preserveState: true },
-                        );
+                        triggerImmediate(cari);
                     }}
                 >
                     <div className="min-w-[220px] flex-1 space-y-1.5">
                         <Label htmlFor="cari-upz">Cari Nama, Kode, atau Ketua UPZ</Label>
-                        <div className="relative">
-                            <Search className="text-muted-foreground absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2" aria-hidden="true" />
-                            <Input id="cari-upz" value={cari} onChange={(e) => setCari(e.target.value)} placeholder="Ketik nama UPZ..." className="h-9 pl-8" />
-                        </div>
+                        <InputCari id="cari-upz" value={cari} onChange={setCari} onClear={() => triggerImmediate('')} placeholder="Ketik nama UPZ..." />
                     </div>
 
                     <div className="w-full space-y-1.5 sm:w-56">
                         <Label htmlFor="filter-jenis-upz">Jenis UPZ</Label>
                         <Select
                             value={filter.jenis_upz_id ? String(filter.jenis_upz_id) : 'semua'}
-                            onValueChange={(v) =>
-                                router.get(
-                                    route('umum.upz.index'),
-                                    { cari, jenis_upz_id: v === 'semua' ? '' : v },
-                                    { preserveState: true },
-                                )
-                            }
+                            onValueChange={(v) => {
+                                markSynced(cari);
+                                jalankanFilter({ jenis_upz_id: v === 'semua' ? '' : v });
+                            }}
                         >
                             <SelectTrigger id="filter-jenis-upz" className="h-9">
                                 <SelectValue />

@@ -167,6 +167,9 @@ class RkatBidangController extends Controller
         if ($bidang === 'umum' && $request->user()?->adalahUpzEksternal()) {
             abort(403, 'Akun UPZ tidak memiliki akses ke perencanaan RKAT SAU.');
         }
+        if (! $request->user()?->hasAnyRole(RkatBidangAction::PERAN_LIHAT)) {
+            abort(403, 'Hanya Kepala Bagian, Wakil Ketua, Ketua, atau Admin yang dapat mengakses Perencanaan RKAT.');
+        }
     }
 
     /** @return list<array<string, mixed>> */

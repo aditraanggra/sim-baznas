@@ -1,5 +1,6 @@
 import { PageHeader, StatusBadge, UnggahBerkas } from '@/components/app';
 import { Button } from '@/components/ui/button';
+import { DatePicker } from '@/components/ui/calendar';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from '@/components/ui/sheet';
@@ -211,17 +212,34 @@ export default function UpzShow({ upz, daftar_sk, setoran, bisa_kelola }: Props)
 
                         <div className="space-y-1.5">
                             <Label htmlFor="sk-tanggal">Tanggal Penetapan SK (wajib)</Label>
-                            <Input id="sk-tanggal" type="date" required value={formSk.data.tanggal_sk} onChange={(e) => formSk.setData('tanggal_sk', e.target.value)} className="h-9" />
+                            <DatePicker
+                                id="sk-tanggal"
+                                required
+                                value={formSk.data.tanggal_sk}
+                                onChange={(v) => formSk.setData('tanggal_sk', v)}
+                            />
                         </div>
 
                         <div className="grid gap-3 sm:grid-cols-2">
                             <div className="space-y-1.5">
                                 <Label htmlFor="sk-mulai">Berlaku Mulai (wajib)</Label>
-                                <Input id="sk-mulai" type="date" required value={formSk.data.berlaku_mulai} onChange={(e) => formSk.setData('berlaku_mulai', e.target.value)} className="h-9" />
+                                <DatePicker
+                                    id="sk-mulai"
+                                    required
+                                    value={formSk.data.berlaku_mulai}
+                                    max={formSk.data.berlaku_sampai || undefined}
+                                    onChange={(v) => formSk.setData('berlaku_mulai', v)}
+                                />
                             </div>
                             <div className="space-y-1.5">
                                 <Label htmlFor="sk-sampai">Berlaku Sampai (wajib)</Label>
-                                <Input id="sk-sampai" type="date" required value={formSk.data.berlaku_sampai} onChange={(e) => formSk.setData('berlaku_sampai', e.target.value)} className="h-9" />
+                                <DatePicker
+                                    id="sk-sampai"
+                                    required
+                                    value={formSk.data.berlaku_sampai}
+                                    min={formSk.data.berlaku_mulai || undefined}
+                                    onChange={(v) => formSk.setData('berlaku_sampai', v)}
+                                />
                             </div>
                         </div>
 

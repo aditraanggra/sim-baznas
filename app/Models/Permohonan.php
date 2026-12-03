@@ -17,6 +17,7 @@ class Permohonan extends Model
         'nomor',
         'kode_tracking',
         'tanggal',
+        'tanggal_permohonan',
         'mustahik_id',
         'jenis_pemohon',
         'pemohon_sama_mustahik',
@@ -24,11 +25,13 @@ class Permohonan extends Model
         'pemohon_telepon',
         'pemohon_hubungan',
         'pemohon_alamat',
+        'rekomendasi',
         'program_id',
         'kegiatan_id',
         'sub_bidang',
         'jenis_dana_id',
         'sumber_dana_id',
+        'via_upz',
         'asnaf_id',
         'perihal',
         'jumlah_pm',
@@ -49,6 +52,8 @@ class Permohonan extends Model
         'keuangan_siap_at',
         'catatan_asesmen',
         'uraian',
+        'mata_pencaharian',
+        'mata_pencaharian_lainnya',
         'alasan_tolak',
         'created_by',
     ];
@@ -57,8 +62,10 @@ class Permohonan extends Model
     {
         return [
             'tanggal' => 'date',
+            'tanggal_permohonan' => 'date',
             'tanggal_realisasi' => 'date',
             'pemohon_sama_mustahik' => 'boolean',
+            'via_upz' => 'boolean',
             'jumlah_pm' => 'integer',
             'nominal_diajukan' => 'integer',
             'nominal_disetujui' => 'integer',
@@ -80,6 +87,33 @@ class Permohonan extends Model
         return $this->pemohon_sama_mustahik
             ? $this->mustahik?->telepon
             : ($this->pemohon_telepon ?: $this->mustahik?->telepon);
+    }
+
+    public static function cariDuplikatNomor(string $nomor, ?int $kecualikanId = null, bool $kunci = false): ?self
+    {
+        $nomorBersih = trim($nomor);
+        if ($nomorBersih === '') {
+            return null;
+        }
+
+        $query = self::query()
+            ->with('mustahik:id,nama')
+            ->whereRaw('LOWER(TRIM(nomor)) = ?', [mb_strtolower($nomorBersih)])
+            ->when($kecualikanId !== null, fn ($q) => $q->where('id', '!=', $kecualikanId));
+
+        if ($kunci) {
+            $query->lockForUpdate();
+        }
+
+        return $query->first();
+    }
+
+    public function pesanDuplikatNomor(): string
+    {
+        $pemohon = $this->namaPemohonEfektif() ?: 'pemohon lain';
+        $tanggal = $this->tanggal?->format('d/m/Y') ?? '-';
+
+        return "Nomor agenda sudah digunakan oleh permohonan {$pemohon} ({$tanggal}).";
     }
 
     /**

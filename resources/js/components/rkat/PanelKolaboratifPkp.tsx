@@ -15,7 +15,9 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { formatAngka, formatRupiah } from '@/lib/format';
-import { Link, router } from '@inertiajs/react';
+import { bolehLihatRkatDanSaldo } from '@/lib/nav';
+import { type SharedData } from '@/types';
+import { Link, router, usePage } from '@inertiajs/react';
 import { CheckCircle2, ChevronDown, ChevronRight, RotateCcw } from 'lucide-react';
 import * as React from 'react';
 import {
@@ -54,6 +56,8 @@ export function PanelVerifikasiBidang({
 }) {
     const [bidangKembali, setBidangKembali] = React.useState<TahapBidangDetail | null>(null);
     const [alasan, setAlasan] = React.useState('');
+    const peran = usePage<SharedData>().props.auth.user?.peran ?? [];
+    const bolehLihatLembarBidang = bolehLihatRkatDanSaldo(peran);
 
     const verifikasi = (kode: KodeBidangRkat) => {
         router.post(
@@ -121,9 +125,11 @@ export function PanelVerifikasiBidang({
                             </div>
 
                             <div className="flex flex-wrap items-center gap-2 pt-1">
-                                <Link className="text-primary text-xs font-medium hover:underline" href={route(RUTE_BIDANG[t.bidang_kode], { versi: versiId })}>
-                                    Buka Lembar Bidang
-                                </Link>
+                                {bolehLihatLembarBidang && (
+                                    <Link className="text-primary text-xs font-medium hover:underline" href={route(RUTE_BIDANG[t.bidang_kode], { versi: versiId })}>
+                                        Buka Lembar Bidang
+                                    </Link>
+                                )}
 
                                 <div className="ml-auto flex flex-wrap gap-1.5">
                                     {bolehVerifikasi && (

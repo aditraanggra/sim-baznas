@@ -1,14 +1,14 @@
-import { PageHeader, StatusBadge } from '@/components/app';
+import { InputCari, PageHeader, StatusBadge } from '@/components/app';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { DataTable, type DataTableColumn } from '@/components/ui/table';
+import { useDebouncedSearch } from '@/hooks/use-debounce';
 import AppLayout from '@/layouts/app-layout';
 import { formatRupiah } from '@/lib/format';
 import { type BreadcrumbItem } from '@/types';
 import { Head, Link, router } from '@inertiajs/react';
-import { Eye, Plus, Search } from 'lucide-react';
+import { Eye, Plus } from 'lucide-react';
 import * as React from 'react';
 
 const breadcrumbs: BreadcrumbItem[] = [
@@ -41,6 +41,25 @@ interface Props {
 
 export default function PenerimaanIndex({ penerimaan, filter, bisa_kelola }: Props) {
     const [cari, setCari] = React.useState(filter.cari);
+
+    const jalankanFilter = (tambahan: { cari?: string; status?: string } = {}) => {
+        const nilaiCari = tambahan.cari ?? cari;
+        const nilaiStatus = tambahan.status ?? filter.status;
+        router.get(
+            route('pengumpulan.penerimaan.index'),
+            {
+                cari: nilaiCari || undefined,
+                status: nilaiStatus || undefined,
+            },
+            { preserveState: true, preserveScroll: true, replace: true },
+        );
+    };
+
+    const { triggerImmediate, markSynced } = useDebouncedSearch({
+        value: cari,
+        serverValue: filter.cari,
+        onSearch: (nilai) => jalankanFilter({ cari: nilai }),
+    });
 
     const kolom: DataTableColumn<PenerimaanRow>[] = [
         {
@@ -103,22 +122,28 @@ export default function PenerimaanIndex({ penerimaan, filter, bisa_kelola }: Pro
                     className="bg-card border-border flex flex-wrap items-end gap-3 rounded-xl border p-4"
                     onSubmit={(e) => {
                         e.preventDefault();
-                        router.get(route('pengumpulan.penerimaan.index'), { cari, status: filter.status }, { preserveState: true });
+                        triggerImmediate(cari);
                     }}
                 >
                     <div className="min-w-[220px] flex-1 space-y-1.5">
                         <Label htmlFor="cari-penerimaan">Cari Nomor Kwitansi atau Nama Muzakki</Label>
-                        <div className="relative">
-                            <Search className="text-muted-foreground absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2" aria-hidden="true" />
-                            <Input id="cari-penerimaan" value={cari} onChange={(e) => setCari(e.target.value)} placeholder="Ketik nomor atau nama..." className="h-9 pl-8" />
-                        </div>
+                        <InputCari
+                            id="cari-penerimaan"
+                            value={cari}
+                            onChange={setCari}
+                            onClear={() => triggerImmediate('')}
+                            placeholder="Ketik nomor atau nama..."
+                        />
                     </div>
 
                     <div className="w-full space-y-1.5 sm:w-44">
                         <Label htmlFor="filter-status-penerimaan">Status</Label>
                         <Select
                             value={filter.status || 'semua'}
-                            onValueChange={(v) => router.get(route('pengumpulan.penerimaan.index'), { cari, status: v === 'semua' ? '' : v })}
+                            onValueChange={(v) => {
+                                markSynced(cari);
+                                jalankanFilter({ status: v === 'semua' ? '' : v });
+                            }}
                         >
                             <SelectTrigger id="filter-status-penerimaan" className="h-9">
                                 <SelectValue />

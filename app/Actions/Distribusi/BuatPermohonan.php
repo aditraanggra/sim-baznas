@@ -38,9 +38,14 @@ class BuatPermohonan extends Action
 
     public function jalankan(array $data): Permohonan
     {
+        if (isset($data['no_agenda']) && is_string($data['no_agenda'])) {
+            $data['no_agenda'] = trim($data['no_agenda']);
+        }
+
         $tervalidasi = validator($data, [
-            'no_agenda' => ['nullable', 'string', 'max:64', Rule::unique('permohonan', 'nomor')],
+            'no_agenda' => ['nullable', 'string', 'max:64'],
             'tanggal' => ['nullable', 'date'],
+            'tanggal_permohonan' => ['nullable', 'date'],
             'jenis_pemohon' => ['nullable', Rule::in(['perorangan', 'lembaga'])],
             'mustahik_id' => ['nullable', 'integer', 'exists:mustahik,id'],
             'penerima_manfaat' => ['nullable', 'array', 'min:1'],
@@ -57,14 +62,18 @@ class BuatPermohonan extends Action
             'pemohon_telepon' => ['nullable', 'string', 'max:32'],
             'pemohon_hubungan' => ['nullable', 'string', 'max:64'],
             'pemohon_alamat' => ['nullable', 'string', 'max:500'],
+            'rekomendasi' => ['nullable', 'string', 'max:255'],
             'program_id' => ['required', 'integer', 'exists:program,id'],
             'kegiatan_id' => ['nullable', 'integer', 'exists:kegiatan,id'],
             'sumber_dana_id' => ['nullable', 'integer', 'exists:sumber_dana,id'],
+            'via_upz' => ['nullable', 'boolean'],
             'jenis_dana_id' => ['nullable', 'integer', 'exists:jenis_dana,id'],
             'asnaf_id' => ['nullable', 'integer', 'exists:asnaf,id'],
             'perihal' => ['nullable', 'string', 'max:255'],
             'nominal_diajukan' => ['nullable', 'integer', 'min:0'],
             'uraian' => ['nullable', 'string', 'max:2000'],
+            'mata_pencaharian' => ['nullable', 'string', 'max:64'],
+            'mata_pencaharian_lainnya' => ['nullable', 'string', 'max:120'],
             'berkas' => ['nullable', 'array'],
             'berkas.*' => ['file', 'mimes:pdf,jpg,jpeg,png', 'max:5120'],
             'dokumen' => ['nullable', 'array'],
@@ -142,6 +151,12 @@ class BuatPermohonan extends Action
         $tanggalObj = ! empty($tervalidasi['tanggal']) ? Carbon::parse($tervalidasi['tanggal']) : Carbon::today();
         $noAgenda = trim((string) ($tervalidasi['no_agenda'] ?? ''));
 
+        if ($noAgenda !== '' && ($duplikat = Permohonan::cariDuplikatNomor($noAgenda))) {
+            throw ValidationException::withMessages([
+                'no_agenda' => $duplikat->pesanDuplikatNomor(),
+            ]);
+        }
+
         return DB::transaction(function () use (
             $tervalidasi,
             $daftarInputPm,
@@ -170,7 +185,25 @@ class BuatPermohonan extends Action
                 ]);
             }
 
-            $nomor = $noAgenda !== '' ? $noAgenda : $this->penomoran->berikutnya('permohonan', $tanggalObj);
+            if ($noAgenda !== '') {
+                if ($duplikat = Permohonan::cariDuplikatNomor($noAgenda, kunci: true)) {
+                    throw ValidationException::withMessages([
+                        'no_agenda' => $duplikat->pesanDuplikatNomor(),
+                    ]);
+                }
+
+                $nomor = $noAgenda;
+                $urut = $this->penomoran->ekstrakUrutDariNomor('permohonan', $nomor, $tanggalObj);
+                if ($urut !== null) {
+                    $this->penomoran->sinkronkanMinimalUrut('permohonan', $tanggalObj->year, $urut);
+                }
+            } else {
+                $nomor = $this->penomoran->berikutnyaTersedia(
+                    'permohonan',
+                    fn (string $kandidat): bool => Permohonan::cariDuplikatNomor($kandidat) !== null,
+                    $tanggalObj,
+                );
+            }
 
             do {
                 $kodeTracking = 'TRK-'.$tanggalObj->format('ymd').'-'.strtoupper(Str::random(5));
@@ -193,10 +226,34 @@ class BuatPermohonan extends Action
                 && count($daftarInputPm) === 1
                 && strcasecmp($namaPemohonFinal, $mustahikUtama->nama) === 0;
 
+            $mataPencaharian = isset($tervalidasi['mata_pencaharian']) && trim((string) $tervalidasi['mata_pencaharian']) !== ''
+                ? trim((string) $tervalidasi['mata_pencaharian'])
+                : ($mustahikUtama->mata_pencaharian ?: null);
+            $mataPencaharianLainnya = $mataPencaharian === 'Lainnya'
+                ? (isset($tervalidasi['mata_pencaharian_lainnya']) && trim((string) $tervalidasi['mata_pencaharian_lainnya']) !== ''
+                    ? trim((string) $tervalidasi['mata_pencaharian_lainnya'])
+                    : ($mustahikUtama->mata_pencaharian_lainnya ?: null))
+                : null;
+
+            if ($mataPencaharian !== null && empty($mustahikUtama->mata_pencaharian)) {
+                $mustahikUtama->forceFill([
+                    'mata_pencaharian' => $mataPencaharian,
+                    'mata_pencaharian_lainnya' => $mataPencaharianLainnya,
+                ])->save();
+            }
+
+            $rekomendasi = isset($tervalidasi['rekomendasi']) && trim((string) $tervalidasi['rekomendasi']) !== ''
+                ? trim((string) $tervalidasi['rekomendasi'])
+                : null;
+            $tanggalPermohonan = ! empty($tervalidasi['tanggal_permohonan'])
+                ? Carbon::parse($tervalidasi['tanggal_permohonan'])->toDateString()
+                : null;
+
             $permohonan = Permohonan::create([
                 'nomor' => $nomor,
                 'kode_tracking' => $kodeTracking,
                 'tanggal' => $tanggalObj->toDateString(),
+                'tanggal_permohonan' => $tanggalPermohonan,
                 'mustahik_id' => $mustahikUtama->id,
                 'jenis_pemohon' => $jenisPemohon,
                 'pemohon_sama_mustahik' => $samaFinal,
@@ -204,11 +261,13 @@ class BuatPermohonan extends Action
                 'pemohon_telepon' => $teleponPemohonFinal,
                 'pemohon_hubungan' => $samaFinal ? 'Diri Sendiri' : ($pemohonHubungan !== '' ? $pemohonHubungan : ($jenisPemohon === 'lembaga' ? 'Pengurus Lembaga' : 'Perwakilan')),
                 'pemohon_alamat' => $alamatPemohonFinal,
+                'rekomendasi' => $rekomendasi,
                 'program_id' => $program->id,
                 'kegiatan_id' => $kegiatanId,
                 'sub_bidang' => $program->sub_bidang ?: 'pendistribusian',
                 'jenis_dana_id' => $jenisDanaId,
                 'sumber_dana_id' => $sumberDana?->id,
+                'via_upz' => (bool) ($tervalidasi['via_upz'] ?? false),
                 'asnaf_id' => $tervalidasi['asnaf_id'] ?? null,
                 'perihal' => trim((string) ($tervalidasi['perihal'] ?? '')) ?: null,
                 'jumlah_pm' => $jumlahPm,
@@ -219,6 +278,8 @@ class BuatPermohonan extends Action
                 'langkah_sekarang' => 2,
                 'kesiapan_keuangan' => 'belum',
                 'uraian' => $tervalidasi['uraian'] ?? null,
+                'mata_pencaharian' => $mataPencaharian,
+                'mata_pencaharian_lainnya' => $mataPencaharianLainnya,
                 'created_by' => Auth::id(),
             ]);
 

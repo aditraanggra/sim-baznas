@@ -165,8 +165,20 @@ return [
         'alamat' => 'Jl. Raya Bandung Sadewata No. 108B Cianjur',
         'telepon' => '(0263) 264866',
         'whatsapp' => '087771345995',
+        'whatsapp_kwitansi' => '6287771345995',
         'email' => 'baznaskab.cianjur@baznas.go.id',
         'website' => 'https://baznaskabcianjur.com',
+        'footer_disposisi_alamat' => 'Jl. Raya Bandung No.108B, Karangtengah, Cianjur, 43281',
+        'footer_disposisi_telepon' => '(0263) 264 847',
+        'footer_disposisi_website' => 'www.kabcianjur.baznas.go.id',
         'kota' => 'Cianjur',
+    ],
+
+    'pejabat_disposisi' => [
+        'waka_2_nama' => env('SISFOZIS_WAKA_2_NAMA', 'H. Muhammad Toha, S. Ag., M. Pd. I'),
+        'waka_2_jabatan' => 'Wakil Ketua II',
+        'waka_2_bidang' => 'Bidang Pendistribusian dan Pendayagunaan',
+        'ketua_nama' => env('SISFOZIS_KETUA_NAMA', 'KH. Deny Saeful Rohman'),
+        'ketua_jabatan' => 'Ketua',
     ],
 ];

@@ -1,7 +1,13 @@
 import { NavMain } from '@/components/nav-main';
 import { NavUser } from '@/components/nav-user';
 import { Sidebar, SidebarContent, SidebarFooter, SidebarHeader, SidebarMenu, SidebarMenuButton, SidebarMenuItem } from '@/components/ui/sidebar';
-import { deteksiBidangAktif, navPengaturan, navPerBidang } from '@/lib/nav';
+import {
+    bolehLihatRkatDanSaldo,
+    deteksiBidangAktif,
+    navPengaturan,
+    navPengaturanGroups,
+    navPerBidang,
+} from '@/lib/nav';
 import { type SharedData } from '@/types';
 import { Link, usePage } from '@inertiajs/react';
 import AppLogo from './app-logo';
@@ -10,15 +16,40 @@ const PERAN_PENUH_SURAT = new Set(['admin', 'admin_arsip', 'kabag_sau', 'ketua',
 
 export function AppSidebar() {
     const page = usePage<SharedData>();
-    const { auth } = page.props;
+    const { auth, disposisi_saya_count = 0 } = page.props;
     const peran = auth.user?.peran ?? [];
     const isAdmin = peran.includes('admin');
     const adalahUpzEksternal = peran.includes('upz') && peran.every((p) => p === 'upz');
     const bolehLihatTemplate = peran.some((p) => PERAN_PENUH_SURAT.has(p));
+    const bolehLihatRkatSaldo = bolehLihatRkatDanSaldo(peran);
     const bidangAktif = deteksiBidangAktif(page.url);
 
-    let groups = bidangAktif.kode === 'pengaturan' ? [] : (navPerBidang[bidangAktif.kode] ?? []);
-    if (bidangAktif.kode === 'umum') {
+    let groups = bidangAktif.kode === 'pengaturan' ? navPengaturanGroups : (navPerBidang[bidangAktif.kode] ?? []);
+    if (bidangAktif.kode === 'pengumpulan') {
+        groups = groups
+            .map((g) => ({
+                ...g,
+                items: g.items.filter((item) => !(item.url === '/pengumpulan/rkat' && !bolehLihatRkatSaldo)),
+            }))
+            .filter((g) => g.items.length > 0);
+    } else if (bidangAktif.kode === 'distribusi') {
+        groups = groups
+            .map((g) => ({
+                ...g,
+                items: g.items
+                    .filter((item) => !((item.url === '/distribusi/rkat' || item.url === '/distribusi/saldo-dana') && !bolehLihatRkatSaldo))
+                    .map((item) =>
+                        item.url === '/distribusi/disposisi-saya'
+                            ? {
+                                  ...item,
+                                  badge: disposisi_saya_count > 0 ? (disposisi_saya_count > 99 ? '99+' : disposisi_saya_count) : undefined,
+                                  badgeVariant: 'attention' as const,
+                              }
+                            : item,
+                    ),
+            }))
+            .filter((g) => g.items.length > 0);
+    } else if (bidangAktif.kode === 'umum') {
         groups = groups
             .filter((g) => !(adalahUpzEksternal && g.title === 'Administrasi & Persuratan'))
             .map((g) => ({
@@ -26,12 +57,13 @@ export function AppSidebar() {
                 items: g.items.filter(
                     (item) =>
                         !(item.url === '/umum/surat/template' && !bolehLihatTemplate) &&
-                        !(item.url === '/umum/rkat' && adalahUpzEksternal),
+                        !(item.url === '/umum/rkat' && (adalahUpzEksternal || !bolehLihatRkatSaldo)),
                 ),
-            }));
+            }))
+            .filter((g) => g.items.length > 0);
     }
 
-    const tampilkanPengaturan = bidangAktif.kode === 'pengaturan' || isAdmin;
+    const tampilkanPengaturan = bidangAktif.kode !== 'pengaturan' && isAdmin;
 
     return (
         <Sidebar collapsible="icon" variant="inset" className="border-r">
@@ -48,7 +80,13 @@ export function AppSidebar() {
             </SidebarHeader>
 
             <SidebarContent>
-                <NavMain groups={groups} showPengaturan={tampilkanPengaturan} pengaturan={navPengaturan} accentColor={bidangAktif.warna} />
+                <NavMain
+                    groups={groups}
+                    showPengaturan={tampilkanPengaturan}
+                    pengaturan={navPengaturan}
+                    accentColor={bidangAktif.warna}
+                    bidangKode={bidangAktif.kode}
+                />
             </SidebarContent>
 
             <SidebarFooter>

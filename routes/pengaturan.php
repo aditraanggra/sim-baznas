@@ -22,6 +22,7 @@ Route::middleware(['auth', 'peran:admin'])->prefix('pengaturan')->name('pengatur
     Route::post('pos-anggaran/nonaktifkan', [PosAnggaranController::class, 'nonaktifkan'])->name('pos-anggaran.nonaktifkan');
 
     Route::get('impor', [ImporController::class, 'index'])->name('impor');
+    Route::get('impor/template/{jenis}', [ImporController::class, 'unduhTemplate'])->name('impor.template');
     Route::post('impor', [ImporController::class, 'simpan'])->name('impor.simpan');
     Route::get('impor/{job}', [ImporController::class, 'hasil'])->name('impor.hasil');
 

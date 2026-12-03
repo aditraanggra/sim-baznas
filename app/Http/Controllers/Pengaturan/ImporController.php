@@ -3,6 +3,8 @@
 namespace App\Http\Controllers\Pengaturan;
 
 use App\Actions\Impor\MulaiImpor;
+use App\Exports\TemplateImporMustahikExport;
+use App\Exports\TemplateImporMuzakkiExport;
 use App\Http\Controllers\Controller;
 use App\Models\AuditLog;
 use App\Models\ImportJob;
@@ -11,7 +13,9 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 use Inertia\Inertia;
 use Inertia\Response;
+use Maatwebsite\Excel\Facades\Excel;
 use PhpOffice\PhpSpreadsheet\IOFactory;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 class ImporController extends Controller
 {
@@ -68,7 +72,7 @@ class ImporController extends Controller
                     continue;
                 }
                 $nilaiMentah = $potongRow[$idx];
-                if (in_array($kolomNama, ['nik', 'telepon', 'kode', 'kode_pos', 'npwp', 'asnaf', 'desa', 'jenis_upz', 'nama'], true)) {
+                if (in_array($kolomNama, ['nik', 'telepon', 'kode', 'kode_pos', 'npwp', 'npwz', 'asnaf', 'desa', 'kecamatan', 'jenis_upz', 'nama', 'mata_pencaharian', 'penanggung_jawab'], true)) {
                     $data[$kolomNama] = $nilaiMentah !== null ? trim((string) $nilaiMentah) : null;
                 } else {
                     $data[$kolomNama] = is_numeric($nilaiMentah) ? (int) $nilaiMentah : trim((string) $nilaiMentah);
@@ -119,6 +123,15 @@ class ImporController extends Controller
                 'galat' => $r->galat,
             ]),
         ]);
+    }
+
+    public function unduhTemplate(string $jenis): BinaryFileResponse
+    {
+        return match ($jenis) {
+            'muzakki' => Excel::download(new TemplateImporMuzakkiExport, 'template-impor-muzakki.xlsx'),
+            'mustahik' => Excel::download(new TemplateImporMustahikExport, 'template-impor-penerima-manfaat.xlsx'),
+            default => abort(404),
+        };
     }
 
     public function audit(Request $request): Response

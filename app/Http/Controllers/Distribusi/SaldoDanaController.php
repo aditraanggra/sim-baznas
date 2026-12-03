@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Distribusi;
 
 use App\Actions\Distribusi\AturPengaturanSaldoDana;
 use App\Actions\Distribusi\CatatPenyesuaianSaldoDana;
+use App\Actions\Rkat\RkatBidangAction;
 use App\Http\Controllers\Controller;
 use App\Models\SaldoDanaPenyesuaian;
 use App\Services\SaldoDanaService;
@@ -16,6 +17,12 @@ class SaldoDanaController extends Controller
 {
     public function index(Request $request, SaldoDanaService $saldoService): Response
     {
+        abort_unless(
+            $request->user()?->hasAnyRole(RkatBidangAction::PERAN_LIHAT),
+            403,
+            'Hanya Kepala Bagian, Wakil Ketua, Ketua, atau Admin yang dapat mengakses Saldo Dana.',
+        );
+
         $daftarSaldo = $saldoService->semuaSaldoSumberDana()->values()->all();
         $ringkasan = $saldoService->ringkasanSaldoSumberDana();
 

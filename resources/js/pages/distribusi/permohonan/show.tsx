@@ -1,10 +1,13 @@
 import { EmptyState, InputRupiah, PageHeader, StatusBadge, Timeline } from '@/components/app';
 import { Button } from '@/components/ui/button';
+import { DatePicker } from '@/components/ui/calendar';
+import { Checkbox } from '@/components/ui/checkbox';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { toast } from '@/components/ui/sonner';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import AppLayout from '@/layouts/app-layout';
 import { formatRupiah } from '@/lib/format';
 import { type BreadcrumbItem } from '@/types';
@@ -41,6 +44,7 @@ interface Props {
         nomor: string;
         kode_tracking: string;
         tanggal: string | null;
+        tanggal_permohonan?: string | null;
         jenis_pemohon: string;
         mustahik_id: number;
         mustahik: string | null;
@@ -52,6 +56,7 @@ interface Props {
         pemohon_telepon: string | null;
         pemohon_hubungan: string | null;
         pemohon_alamat: string | null;
+        rekomendasi?: string | null;
         program_id: number;
         program: string | null;
         kegiatan_id: number | null;
@@ -59,10 +64,13 @@ interface Props {
         sub_bidang: string;
         sumber_dana_id: number | null;
         sumber_dana: string | null;
+        via_upz?: boolean;
         jenis_dana: string | null;
         asnaf_id: number | null;
         asnaf: string | null;
         perihal: string | null;
+        mata_pencaharian?: string | null;
+        mata_pencaharian_lainnya?: string | null;
         jumlah_pm: number;
         nominal_diajukan: number | null;
         nominal_disetujui: number | null;
@@ -124,12 +132,12 @@ interface Props {
         jenis_dana_id: number;
         jenis_dana: string | null;
         wajib_asnaf: boolean;
-        sisa_saldo?: number;
-        saldo_tersedia: number;
+        sisa_saldo?: number | null;
+        saldo_tersedia: number | null;
     }[];
     metode_bayar_list: { id: number; kode: string; nama: string; butuh_rekening: boolean }[];
-    rekening_list: { id: number; bank: string; no_rekening: string; atas_nama: string }[];
     jenis_dokumen_list?: { id: number; nama: string }[];
+    bisa_lihat_saldo_dana?: boolean;
     peran_user: string[];
     bisa_rollback?: boolean;
     opsi_rollback?: { status_kode: string; langkah: number; label: string }[];
@@ -169,7 +177,7 @@ export default function PermohonanShow({
     asnaf_list,
     sumber_dana_list,
     metode_bayar_list,
-    rekening_list,
+    bisa_lihat_saldo_dana = false,
     peran_user,
     bisa_rollback = false,
     opsi_rollback = [],
@@ -201,6 +209,7 @@ export default function PermohonanShow({
     const formLangkah = useForm<{
         aksi: string;
         sumber_dana_id: string;
+        via_upz: boolean;
         program_id: string;
         kegiatan_id: string;
         asnaf_id: string;
@@ -217,12 +226,12 @@ export default function PermohonanShow({
         instruksi: string;
         catatan: string;
         metode_bayar_id: string;
-        rekening_id: string;
         berkas_asesmen: File[];
         dokumentasi: File[];
     }>({
         aksi: 'teruskan',
         sumber_dana_id: permohonan.sumber_dana_id ? String(permohonan.sumber_dana_id) : (sumber_dana_list[0] ? String(sumber_dana_list[0].id) : ''),
+        via_upz: Boolean(permohonan.via_upz),
         program_id: String(permohonan.program_id),
         kegiatan_id: permohonan.kegiatan_id ? String(permohonan.kegiatan_id) : '',
         asnaf_id: permohonan.asnaf_id ? String(permohonan.asnaf_id) : '',
@@ -239,7 +248,6 @@ export default function PermohonanShow({
         instruksi: '',
         catatan: '',
         metode_bayar_id: String((metode_bayar_list.find((m) => m.kode === 'TUNAI') ?? metode_bayar_list[0])?.id ?? ''),
-        rekening_id: '',
         berkas_asesmen: [],
         dokumentasi: [],
     });
@@ -255,6 +263,7 @@ export default function PermohonanShow({
         setDataLangkah((prev) => ({
             ...prev,
             sumber_dana_id: permohonan.sumber_dana_id ? String(permohonan.sumber_dana_id) : prev.sumber_dana_id,
+            via_upz: Boolean(permohonan.via_upz),
             program_id: String(permohonan.program_id),
             kegiatan_id: permohonan.kegiatan_id ? String(permohonan.kegiatan_id) : '',
             asnaf_id: permohonan.asnaf_id ? String(permohonan.asnaf_id) : '',
@@ -273,6 +282,7 @@ export default function PermohonanShow({
         permohonan.id,
         permohonan.status_kode,
         permohonan.sumber_dana_id,
+        permohonan.via_upz,
         permohonan.program_id,
         permohonan.kegiatan_id,
         permohonan.asnaf_id,
@@ -294,7 +304,14 @@ export default function PermohonanShow({
         [kegiatan_list, formLangkah.data.program_id],
     );
     const metodeTerpilih = metode_bayar_list.find((m) => String(m.id) === formLangkah.data.metode_bayar_id);
+    const adalahTransfer = metodeTerpilih?.kode === 'TRANSFER';
     const daftarGalat = Object.values(formLangkah.errors as Record<string, string>).filter(Boolean);
+    const totalLampiran = berkas.length + berkas_asesmen.length + dokumentasi.length;
+    const labelMataPencaharian = permohonan.mata_pencaharian
+        ? permohonan.mata_pencaharian === 'Lainnya' && permohonan.mata_pencaharian_lainnya
+            ? `Lainnya (${permohonan.mata_pencaharian_lainnya})`
+            : permohonan.mata_pencaharian
+        : '-';
 
     const punyaPeran = (daftar: string[]) => daftar.some((p) => peran_user.includes(p));
     const selesai = permohonan.status_kode === 'dicairkan' || permohonan.status_kode === 'diterima_mustahik' || permohonan.status_kode === 'ditolak';
@@ -361,12 +378,6 @@ export default function PermohonanShow({
         });
     };
 
-    const saldoKurangPadaAsesmen =
-        permohonan.status_kode === 'asesmen' &&
-        sumberTerpilih &&
-        formLangkah.data.nominal_usulan > 0 &&
-        (sumberTerpilih.sisa_saldo ?? sumberTerpilih.saldo_tersedia) < formLangkah.data.nominal_usulan;
-
     const salinKodeLacak = async () => {
         const urlPublik = `${window.location.origin}/publik/lacak-permohonan?kode_tracking=${encodeURIComponent(permohonan.kode_tracking)}`;
         try {
@@ -418,7 +429,7 @@ export default function PermohonanShow({
 
                 {/* Stepper 7 Tahap Disposisi */}
                 <section className="bg-card border-border rounded-2xl border p-4">
-                    <ol className="grid gap-2 sm:grid-cols-7">
+                    <ol className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-7">
                         {DAFTAR_LANGKAH_7.map((judul, idx) => {
                             const nomor = idx + 1;
                             const aktif = !selesai && permohonan.langkah_sekarang === nomor;
@@ -441,82 +452,141 @@ export default function PermohonanShow({
                     </ol>
                 </section>
 
-                <div className="grid gap-5 lg:grid-cols-3">
-                    <section className="bg-card border-border space-y-4 rounded-2xl border p-5 lg:col-span-2">
+                <div className="grid gap-6 lg:grid-cols-12 lg:items-start">
+                    <section className="bg-card border-border space-y-5 rounded-2xl border p-5 sm:p-6 lg:col-span-7">
                         <div className="flex flex-wrap items-center justify-between gap-2">
                             <h2 className="text-foreground text-base font-semibold">Rincian Permohonan &amp; Penerima Manfaat</h2>
                             <StatusBadge status={permohonan.status_kode} label={permohonan.status_label} />
                         </div>
 
-                        <dl className="grid gap-3 text-sm sm:grid-cols-2">
-                            <div>
-                                <dt className="text-muted-foreground text-xs">Pemohon ({permohonan.jenis_pemohon === 'lembaga' ? 'Lembaga' : 'Perorangan'})</dt>
-                                <dd className="text-foreground mt-0.5 font-medium">
-                                    {permohonan.pemohon_nama ?? permohonan.mustahik ?? '-'}
-                                    {permohonan.pemohon_hubungan ? ` (${permohonan.pemohon_hubungan})` : ''}
-                                </dd>
-                                <dd className="text-muted-foreground text-xs">{permohonan.pemohon_telepon ?? permohonan.mustahik_telepon ?? '-'}</dd>
+                        {/* Strip Ringkasan Nominal */}
+                        <div className="grid gap-3 sm:grid-cols-3">
+                            <div className="border-border bg-surface-subtle/60 rounded-xl border p-3.5">
+                                <p className="text-muted-foreground text-xs">Nominal Pengajuan</p>
+                                <p className="text-foreground mt-1 text-sm font-semibold tabular-nums">
+                                    {permohonan.nominal_diajukan ? formatRupiah(permohonan.nominal_diajukan) : 'Tidak dicantumkan'}
+                                </p>
                             </div>
-                            <div>
-                                <dt className="text-muted-foreground text-xs">Penerima Manfaat ({permohonan.jumlah_pm} PM)</dt>
-                                <dd className="text-foreground mt-0.5 font-medium">
-                                    <Link href={route('distribusi.mustahik.show', permohonan.mustahik_id)} className="text-primary hover:underline">
-                                        {permohonan.mustahik ?? '-'}
-                                    </Link>
-                                    {permohonan.jumlah_pm > 1 && ` + ${permohonan.jumlah_pm - 1} lainnya`}
-                                </dd>
-                                <dd className="text-muted-foreground text-xs">{permohonan.mustahik_wilayah || '-'}</dd>
+                            <div className="border-border bg-surface-subtle/60 rounded-xl border p-3.5">
+                                <p className="text-muted-foreground text-xs">ACC Ketua</p>
+                                <p className="text-foreground mt-1 text-sm font-semibold tabular-nums">
+                                    {permohonan.nominal_disetujui ? formatRupiah(permohonan.nominal_disetujui) : 'Menunggu ACC'}
+                                </p>
                             </div>
-                            <div>
-                                <dt className="text-muted-foreground text-xs">Program &amp; Kegiatan</dt>
-                                <dd className="text-foreground mt-0.5 font-medium">{permohonan.program ?? '-'}</dd>
-                                <dd className="text-muted-foreground text-xs">{permohonan.kegiatan ?? 'Belum ada kegiatan spesifik'}</dd>
-                            </div>
-                            <div>
-                                <dt className="text-muted-foreground text-xs">Sumber Dana &amp; Asnaf</dt>
-                                <dd className="text-foreground mt-0.5 font-medium">
-                                    {permohonan.sumber_dana ?? permohonan.jenis_dana ?? 'Belum ditentukan Kepala Bagian'}
-                                </dd>
-                                <dd className="text-muted-foreground text-xs">{permohonan.asnaf ?? 'Non-Zakat / Tanpa Asnaf'}</dd>
-                            </div>
-                            <div>
-                                <dt className="text-muted-foreground text-xs">Nominal Pengajuan / ACC Ketua</dt>
-                                <dd className="text-foreground mt-0.5 font-medium tabular-nums">
-                                    Ajuan: {permohonan.nominal_diajukan ? formatRupiah(permohonan.nominal_diajukan) : 'Tidak dicantumkan'}
-                                </dd>
-                                <dd className="text-foreground text-xs font-semibold tabular-nums">
-                                    ACC Ketua: {permohonan.nominal_disetujui ? formatRupiah(permohonan.nominal_disetujui) : 'Menunggu ACC'}
-                                </dd>
-                            </div>
-                            <div>
-                                <dt className="text-muted-foreground text-xs">Realisasi &amp; Pencairan</dt>
-                                <dd className="text-success mt-0.5 font-semibold tabular-nums">
+                            <div className="border-border bg-surface-subtle/60 rounded-xl border p-3.5">
+                                <p className="text-muted-foreground text-xs">Realisasi Cair</p>
+                                <p
+                                    className={`mt-1 text-sm font-semibold tabular-nums ${
+                                        permohonan.nominal_realisasi ? 'text-success' : 'text-muted-foreground'
+                                    }`}
+                                >
                                     {permohonan.nominal_realisasi ? formatRupiah(permohonan.nominal_realisasi) : 'Belum dicairkan'}
-                                </dd>
+                                </p>
                                 {permohonan.tanggal_realisasi && (
-                                    <dd className="text-muted-foreground text-xs">
-                                        Cair {permohonan.tanggal_realisasi} · Diterima oleh {permohonan.penerima_bantuan_nama} ({permohonan.penerima_bantuan_hubungan})
-                                    </dd>
+                                    <p className="text-muted-foreground mt-0.5 text-[11px]">
+                                        Cair {permohonan.tanggal_realisasi} · {permohonan.penerima_bantuan_nama} ({permohonan.penerima_bantuan_hubungan})
+                                    </p>
                                 )}
                             </div>
-                            <div className="sm:col-span-2">
-                                <dt className="text-muted-foreground text-xs">Perihal &amp; Keterangan</dt>
-                                <dd className="text-foreground mt-0.5 font-medium">{permohonan.perihal ?? '-'}</dd>
-                                {permohonan.uraian && <dd className="text-muted-foreground mt-0.5">{permohonan.uraian}</dd>}
-                            </div>
+                        </div>
+
+                        {/* Sub-blok 1: Identitas & Registrasi */}
+                        <div className="space-y-3">
+                            <h3 className="text-muted-foreground text-xs font-semibold tracking-wide uppercase">
+                                Identitas &amp; Registrasi
+                            </h3>
+                            <dl className="grid gap-x-6 gap-y-3.5 text-sm sm:grid-cols-2">
+                                <div>
+                                    <dt className="text-muted-foreground text-xs">Tanggal Register</dt>
+                                    <dd className="text-foreground mt-0.5 font-medium tabular-nums">{permohonan.tanggal ?? '-'}</dd>
+                                </div>
+                                <div>
+                                    <dt className="text-muted-foreground text-xs">Tanggal Permohonan</dt>
+                                    <dd className="text-foreground mt-0.5 font-medium tabular-nums">{permohonan.tanggal_permohonan ?? '-'}</dd>
+                                </div>
+                                <div>
+                                    <dt className="text-muted-foreground text-xs">
+                                        Pemohon ({permohonan.jenis_pemohon === 'lembaga' ? 'Lembaga' : 'Perorangan'})
+                                    </dt>
+                                    <dd className="text-foreground mt-0.5 font-medium">
+                                        {permohonan.pemohon_nama ?? permohonan.mustahik ?? '-'}
+                                        {permohonan.pemohon_hubungan ? ` (${permohonan.pemohon_hubungan})` : ''}
+                                    </dd>
+                                    <dd className="text-muted-foreground text-xs">{permohonan.pemohon_telepon ?? permohonan.mustahik_telepon ?? '-'}</dd>
+                                    {permohonan.pemohon_alamat && (
+                                        <dd className="text-muted-foreground mt-0.5 text-xs">{permohonan.pemohon_alamat}</dd>
+                                    )}
+                                </div>
+                                <div>
+                                    <dt className="text-muted-foreground text-xs">Penerima Manfaat ({permohonan.jumlah_pm} PM)</dt>
+                                    <dd className="text-foreground mt-0.5 font-medium">
+                                        <Link href={route('distribusi.mustahik.show', permohonan.mustahik_id)} className="text-primary hover:underline">
+                                            {permohonan.mustahik ?? '-'}
+                                        </Link>
+                                        {permohonan.jumlah_pm > 1 && ` + ${permohonan.jumlah_pm - 1} lainnya`}
+                                    </dd>
+                                    <dd className="text-muted-foreground text-xs">{permohonan.mustahik_wilayah || '-'}</dd>
+                                </div>
+                                <div>
+                                    <dt className="text-muted-foreground text-xs">Mata Pencaharian</dt>
+                                    <dd className="text-foreground mt-0.5 font-medium">{labelMataPencaharian}</dd>
+                                </div>
+                                <div>
+                                    <dt className="text-muted-foreground text-xs">Rekomendasi</dt>
+                                    <dd className="text-foreground mt-0.5 font-medium">{permohonan.rekomendasi || '-'}</dd>
+                                </div>
+                            </dl>
+                        </div>
+
+                        {/* Sub-blok 2: Program, Pendanaan & Perihal */}
+                        <div className="border-border space-y-3 border-t pt-4">
+                            <h3 className="text-muted-foreground text-xs font-semibold tracking-wide uppercase">
+                                Program, Pendanaan &amp; Perihal
+                            </h3>
+                            <dl className="grid gap-x-6 gap-y-3.5 text-sm sm:grid-cols-2">
+                                <div>
+                                    <dt className="text-muted-foreground text-xs">Program &amp; Kegiatan</dt>
+                                    <dd className="text-foreground mt-0.5 font-medium">{permohonan.program ?? '-'}</dd>
+                                    <dd className="text-muted-foreground text-xs">{permohonan.kegiatan ?? 'Belum ada kegiatan spesifik'}</dd>
+                                </div>
+                                <div>
+                                    <dt className="text-muted-foreground text-xs">Sumber Dana &amp; Asnaf</dt>
+                                    <dd className="text-foreground mt-0.5 font-medium">
+                                        {permohonan.sumber_dana ?? permohonan.jenis_dana ?? 'Belum ditentukan Kepala Bagian'}
+                                        {permohonan.via_upz && (
+                                            <span className="bg-primary-soft text-primary ml-1.5 inline-block rounded px-1.5 py-0.5 text-[11px] font-medium">
+                                                Via UPZ
+                                            </span>
+                                        )}
+                                    </dd>
+                                    <dd className="text-muted-foreground text-xs">{permohonan.asnaf ?? 'Non-Zakat / Tanpa Asnaf'}</dd>
+                                </div>
+                                <div className="sm:col-span-2">
+                                    <dt className="text-muted-foreground text-xs">Perihal</dt>
+                                    <dd className="text-foreground mt-0.5 font-medium">{permohonan.perihal ?? '-'}</dd>
+                                </div>
+                                {permohonan.uraian && (
+                                    <div className="sm:col-span-2">
+                                        <dt className="text-muted-foreground text-xs">Keterangan Tambahan</dt>
+                                        <dd className="text-muted-foreground mt-0.5 whitespace-pre-line">{permohonan.uraian}</dd>
+                                    </div>
+                                )}
+                            </dl>
+
                             {permohonan.catatan_asesmen && (
-                                <div className="sm:col-span-2">
-                                    <dt className="text-muted-foreground text-xs">Hasil Asesmen Lapangan</dt>
-                                    <dd className="text-foreground mt-0.5">{permohonan.catatan_asesmen}</dd>
+                                <div className="border-border bg-surface-subtle/60 rounded-xl border p-3.5 text-sm">
+                                    <p className="text-muted-foreground text-xs font-medium">Hasil Asesmen Lapangan</p>
+                                    <p className="text-foreground mt-1 whitespace-pre-line">{permohonan.catatan_asesmen}</p>
                                 </div>
                             )}
+
                             {permohonan.alasan_tolak && (
-                                <div className="sm:col-span-2">
-                                    <dt className="text-destructive text-xs">Alasan Penolakan</dt>
-                                    <dd className="text-destructive mt-0.5 font-medium">{permohonan.alasan_tolak}</dd>
+                                <div className="border-destructive/30 bg-destructive-soft text-destructive rounded-xl border p-3.5 text-sm">
+                                    <p className="text-xs font-semibold">Alasan Penolakan</p>
+                                    <p className="mt-1 font-medium">{permohonan.alasan_tolak}</p>
                                 </div>
                             )}
-                        </dl>
+                        </div>
 
                         {/* Daftar Multi Penerima Manfaat */}
                         {penerima_manfaat_list.length > 0 && (
@@ -604,7 +674,7 @@ export default function PermohonanShow({
                     </section>
 
                     {/* Panel Aksi Kontekstual per Tahap */}
-                    <section className="bg-card border-border space-y-4 rounded-2xl border p-5">
+                    <section className="bg-card border-border space-y-4 rounded-2xl border p-5 sm:p-6 lg:col-span-5 lg:sticky lg:top-20">
                         <h2 className="text-foreground text-base font-semibold">Tindak Lanjut Tahap {permohonan.langkah_sekarang}</h2>
 
                         {selesai ? (
@@ -633,7 +703,7 @@ export default function PermohonanShow({
                                 </p>
                             </div>
                         ) : (
-                            <form onSubmit={(e) => kirimLangkah(e, 'teruskan')} className="space-y-3">
+                            <form onSubmit={(e) => kirimLangkah(e, 'teruskan')} className="space-y-4">
                                 {/* Tahap 1 (Revisi): Pelayanan Mustahik */}
                                 {permohonan.status_kode === 'revisi_pelayanan' && (
                                     <div className="space-y-3">
@@ -653,7 +723,7 @@ export default function PermohonanShow({
                                             </p>
                                         </div>
 
-                                        <Button asChild className="w-full gap-1.5">
+                                        <Button asChild className="h-9 w-full gap-1.5">
                                             <Link href={route('distribusi.permohonan.edit', permohonan.id)}>
                                                 <Pencil className="h-4 w-4" aria-hidden="true" />
                                                 <span>Perbaiki Data Permohonan</span>
@@ -675,40 +745,88 @@ export default function PermohonanShow({
                                 {/* Tahap 2: Kepala Bagian */}
                                 {permohonan.status_kode === 'diajukan' && (
                                     <>
-                                        <div className="space-y-1.5">
-                                            <Label htmlFor="k-sumber">Tentukan Sumber Dana (Acuan Saldo Dana)</Label>
-                                            <Select
-                                                value={formLangkah.data.sumber_dana_id}
-                                                onValueChange={(v) =>
-                                                    formLangkah.setData((prev) => ({
-                                                        ...prev,
-                                                        sumber_dana_id: v,
-                                                        asnaf_id: '',
-                                                    }))
-                                                }
-                                            >
-                                                <SelectTrigger id="k-sumber">
-                                                    <SelectValue placeholder="Pilih sumber dana..." />
-                                                </SelectTrigger>
-                                                <SelectContent>
-                                                    {sumber_dana_list.map((s) => (
-                                                        <SelectItem key={s.id} value={String(s.id)}>
-                                                            {s.nama} (Sisa Saldo: {formatRupiah(s.sisa_saldo ?? s.saldo_tersedia)})
-                                                        </SelectItem>
-                                                    ))}
-                                                </SelectContent>
-                                            </Select>
-                                            {sumberTerpilih && (
-                                                <p className="text-muted-foreground text-xs">
-                                                    Sisa saldo {sumberTerpilih.nama}:{' '}
-                                                    <strong className={(sumberTerpilih.sisa_saldo ?? sumberTerpilih.saldo_tersedia) < 0 ? 'text-destructive' : 'text-success'}>
-                                                        {formatRupiah(sumberTerpilih.sisa_saldo ?? sumberTerpilih.saldo_tersedia)}
-                                                    </strong>
-                                                </p>
+                                        <div className="border-border bg-surface-subtle/60 space-y-3 rounded-xl border p-3.5">
+                                            <div className="space-y-1.5">
+                                                <Label htmlFor="k-sumber">Tentukan Sumber Dana (Acuan Saldo Dana)</Label>
+                                                <Select
+                                                    value={formLangkah.data.sumber_dana_id}
+                                                    onValueChange={(v) =>
+                                                        formLangkah.setData((prev) => ({
+                                                            ...prev,
+                                                            sumber_dana_id: v,
+                                                            asnaf_id: '',
+                                                        }))
+                                                    }
+                                                >
+                                                    <SelectTrigger id="k-sumber">
+                                                        <SelectValue placeholder="Pilih sumber dana..." />
+                                                    </SelectTrigger>
+                                                    <SelectContent>
+                                                        {sumber_dana_list.map((s) => {
+                                                            const nilaiSaldo = s.sisa_saldo ?? s.saldo_tersedia;
+                                                            return (
+                                                                <SelectItem key={s.id} value={String(s.id)}>
+                                                                    {s.nama}
+                                                                    {bisa_lihat_saldo_dana && nilaiSaldo !== null && nilaiSaldo !== undefined
+                                                                        ? ` (Sisa Saldo: ${formatRupiah(nilaiSaldo)})`
+                                                                        : ''}
+                                                                </SelectItem>
+                                                            );
+                                                        })}
+                                                    </SelectContent>
+                                                </Select>
+                                                {bisa_lihat_saldo_dana &&
+                                                    sumberTerpilih &&
+                                                    (sumberTerpilih.sisa_saldo ?? sumberTerpilih.saldo_tersedia) !== null &&
+                                                    (sumberTerpilih.sisa_saldo ?? sumberTerpilih.saldo_tersedia) !== undefined && (
+                                                        <p className="text-muted-foreground text-xs">
+                                                            Sisa saldo {sumberTerpilih.nama}:{' '}
+                                                            <strong
+                                                                className={
+                                                                    Number(sumberTerpilih.sisa_saldo ?? sumberTerpilih.saldo_tersedia) < 0
+                                                                        ? 'text-destructive'
+                                                                        : 'text-success'
+                                                                }
+                                                            >
+                                                                {formatRupiah(Number(sumberTerpilih.sisa_saldo ?? sumberTerpilih.saldo_tersedia))}
+                                                            </strong>
+                                                        </p>
+                                                    )}
+                                            </div>
+
+                                            {wajibAsnaf && (
+                                                <div className="space-y-1.5">
+                                                    <Label htmlFor="k-asnaf">Asnaf Penerima (Wajib untuk Zakat)</Label>
+                                                    <Select
+                                                        value={formLangkah.data.asnaf_id || 'kosong'}
+                                                        onValueChange={(v) => formLangkah.setData('asnaf_id', v === 'kosong' ? '' : v)}
+                                                    >
+                                                        <SelectTrigger id="k-asnaf">
+                                                            <SelectValue placeholder="Pilih asnaf..." />
+                                                        </SelectTrigger>
+                                                        <SelectContent>
+                                                            <SelectItem value="kosong">Pilih Asnaf</SelectItem>
+                                                            {asnaf_list.map((a) => (
+                                                                <SelectItem key={a.id} value={String(a.id)}>
+                                                                    {a.nama}
+                                                                </SelectItem>
+                                                            ))}
+                                                        </SelectContent>
+                                                    </Select>
+                                                </div>
                                             )}
+
+                                            <label htmlFor="k-via-upz" className="flex cursor-pointer items-center gap-2 pt-0.5 text-xs font-medium">
+                                                <Checkbox
+                                                    id="k-via-upz"
+                                                    checked={formLangkah.data.via_upz}
+                                                    onCheckedChange={(checked) => formLangkah.setData('via_upz', Boolean(checked))}
+                                                />
+                                                <span>Penyaluran Melalui UPZ (Via UPZ)</span>
+                                            </label>
                                         </div>
 
-                                        <div className="grid gap-2 sm:grid-cols-2">
+                                        <div className="grid gap-3 sm:grid-cols-2">
                                             <div className="space-y-1.5">
                                                 <Label htmlFor="k-program">Program</Label>
                                                 <Select
@@ -754,64 +872,44 @@ export default function PermohonanShow({
                                             </div>
                                         </div>
 
-                                        {wajibAsnaf && (
+                                        <div className="grid gap-3 sm:grid-cols-2">
                                             <div className="space-y-1.5">
-                                                <Label htmlFor="k-asnaf">Asnaf Penerima (Wajib untuk Zakat)</Label>
+                                                <Label htmlFor="k-staf-asesmen">Petugas Asesmen (Opsional)</Label>
                                                 <Select
-                                                    value={formLangkah.data.asnaf_id || 'kosong'}
-                                                    onValueChange={(v) => formLangkah.setData('asnaf_id', v === 'kosong' ? '' : v)}
+                                                    value={formLangkah.data.petugas_lapangan_id || 'semua'}
+                                                    onValueChange={(v) => formLangkah.setData('petugas_lapangan_id', v === 'semua' ? '' : v)}
                                                 >
-                                                    <SelectTrigger id="k-asnaf">
-                                                        <SelectValue placeholder="Pilih asnaf..." />
+                                                    <SelectTrigger id="k-staf-asesmen">
+                                                        <SelectValue placeholder="Pilih staff asesmen" />
                                                     </SelectTrigger>
                                                     <SelectContent>
-                                                        <SelectItem value="kosong">Pilih Asnaf</SelectItem>
-                                                        {asnaf_list.map((a) => (
-                                                            <SelectItem key={a.id} value={String(a.id)}>
-                                                                {a.nama}
+                                                        <SelectItem value="semua">Semua Staff Pendis/Pendag</SelectItem>
+                                                        {staf_list.map((s) => (
+                                                            <SelectItem key={s.id} value={String(s.id)}>
+                                                                {s.name}
                                                             </SelectItem>
                                                         ))}
                                                     </SelectContent>
                                                 </Select>
                                             </div>
-                                        )}
 
-                                        <div className="space-y-1.5">
-                                            <Label htmlFor="k-staf-asesmen">Tugaskan Petugas Asesmen (Opsional)</Label>
-                                            <Select
-                                                value={formLangkah.data.petugas_lapangan_id || 'semua'}
-                                                onValueChange={(v) => formLangkah.setData('petugas_lapangan_id', v === 'semua' ? '' : v)}
-                                            >
-                                                <SelectTrigger id="k-staf-asesmen">
-                                                    <SelectValue placeholder="Pilih staff asesmen" />
-                                                </SelectTrigger>
-                                                <SelectContent>
-                                                    <SelectItem value="semua">Semua Staff Pendis/Pendag</SelectItem>
-                                                    {staf_list.map((s) => (
-                                                        <SelectItem key={s.id} value={String(s.id)}>
-                                                            {s.name}
-                                                        </SelectItem>
-                                                    ))}
-                                                </SelectContent>
-                                            </Select>
-                                        </div>
-
-                                        <div className="space-y-1.5">
-                                            <Label htmlFor="k-waka">Tujuan Disposisi Wakil Ketua (Setelah Asesmen)</Label>
-                                            <Select
-                                                value={formLangkah.data.waka_tujuan_peran}
-                                                onValueChange={(v) => formLangkah.setData('waka_tujuan_peran', v)}
-                                            >
-                                                <SelectTrigger id="k-waka">
-                                                    <SelectValue />
-                                                </SelectTrigger>
-                                                <SelectContent>
-                                                    <SelectItem value="waka_2">Wakil Ketua II (Default Pendistribusian)</SelectItem>
-                                                    <SelectItem value="waka_1">Wakil Ketua I (Pengganti)</SelectItem>
-                                                    <SelectItem value="waka_3">Wakil Ketua III (Pengganti)</SelectItem>
-                                                    <SelectItem value="waka_4">Wakil Ketua IV (Pengganti)</SelectItem>
-                                                </SelectContent>
-                                            </Select>
+                                            <div className="space-y-1.5">
+                                                <Label htmlFor="k-waka">Tujuan Wakil Ketua</Label>
+                                                <Select
+                                                    value={formLangkah.data.waka_tujuan_peran}
+                                                    onValueChange={(v) => formLangkah.setData('waka_tujuan_peran', v)}
+                                                >
+                                                    <SelectTrigger id="k-waka">
+                                                        <SelectValue />
+                                                    </SelectTrigger>
+                                                    <SelectContent>
+                                                        <SelectItem value="waka_2">Wakil Ketua II (Default Pendistribusian)</SelectItem>
+                                                        <SelectItem value="waka_1">Wakil Ketua I (Pengganti)</SelectItem>
+                                                        <SelectItem value="waka_3">Wakil Ketua III (Pengganti)</SelectItem>
+                                                        <SelectItem value="waka_4">Wakil Ketua IV (Pengganti)</SelectItem>
+                                                    </SelectContent>
+                                                </Select>
+                                            </div>
                                         </div>
 
                                         <div className="space-y-1.5">
@@ -832,7 +930,6 @@ export default function PermohonanShow({
                                         <div className="border-border bg-surface-subtle rounded-xl border p-3 text-xs">
                                             <p className="text-foreground font-semibold">
                                                 Sumber Dana: {permohonan.sumber_dana ?? '-'}
-                                                {sumberTerpilih ? ` (Sisa Saldo: ${formatRupiah(sumberTerpilih.sisa_saldo ?? sumberTerpilih.saldo_tersedia)})` : ''}
                                             </p>
                                             <p className="text-muted-foreground mt-1">
                                                 Catat hasil asesmen lapangan lalu teruskan ke {LABEL_WAKA[permohonan.waka_tujuan_peran] ?? 'Wakil Ketua'}.
@@ -861,15 +958,8 @@ export default function PermohonanShow({
                                             />
                                         </div>
 
-                                        {saldoKurangPadaAsesmen && (
-                                            <div className="border-warning/40 bg-warning-soft text-warning flex items-start gap-2 rounded-xl border p-2.5 text-xs">
-                                                <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-                                                <span>Nominal rekomendasi melebihi sisa saldo sumber dana. Anda tetap bisa melanjutkan dengan catatan.</span>
-                                            </div>
-                                        )}
-
                                         <div className="space-y-1.5">
-                                            <div className="flex items-center justify-between">
+                                            <div className="flex items-center justify-between gap-2">
                                                 <Label htmlFor="a-berkas">Upload Foto / Berkas Asesmen (Opsional)</Label>
                                                 <label
                                                     htmlFor="a-berkas"
@@ -938,35 +1028,37 @@ export default function PermohonanShow({
                                     </>
                                 )}
 
-                                {/* Tahap 4: ACC Ketua */}
+                                {/* Tahap 5: ACC Ketua */}
                                 {permohonan.status_kode === 'acc_ketua' && (
                                     <>
-                                        <div className="space-y-1.5">
-                                            <Label htmlFor="c-nominal">Nominal ACC Ketua</Label>
-                                            <InputRupiah
-                                                id="c-nominal"
-                                                value={formLangkah.data.nominal_disetujui}
-                                                onChange={(v) => formLangkah.setData('nominal_disetujui', v)}
-                                            />
-                                        </div>
-                                        <div className="space-y-1.5">
-                                            <Label htmlFor="c-staf">Tugaskan Staff Pendis / Pendag (Opsional)</Label>
-                                            <Select
-                                                value={formLangkah.data.petugas_lapangan_id || 'semua'}
-                                                onValueChange={(v) => formLangkah.setData('petugas_lapangan_id', v === 'semua' ? '' : v)}
-                                            >
-                                                <SelectTrigger id="c-staf">
-                                                    <SelectValue placeholder="Sesuai sub-bidang program" />
-                                                </SelectTrigger>
-                                                <SelectContent>
-                                                    <SelectItem value="semua">Semua Staff Pendis/Pendag</SelectItem>
-                                                    {staf_list.map((s) => (
-                                                        <SelectItem key={s.id} value={String(s.id)}>
-                                                            {s.name}
-                                                        </SelectItem>
-                                                    ))}
-                                                </SelectContent>
-                                            </Select>
+                                        <div className="grid gap-3 sm:grid-cols-2">
+                                            <div className="space-y-1.5">
+                                                <Label htmlFor="c-nominal">Nominal ACC Ketua</Label>
+                                                <InputRupiah
+                                                    id="c-nominal"
+                                                    value={formLangkah.data.nominal_disetujui}
+                                                    onChange={(v) => formLangkah.setData('nominal_disetujui', v)}
+                                                />
+                                            </div>
+                                            <div className="space-y-1.5">
+                                                <Label htmlFor="c-staf">Tugaskan Staff (Opsional)</Label>
+                                                <Select
+                                                    value={formLangkah.data.petugas_lapangan_id || 'semua'}
+                                                    onValueChange={(v) => formLangkah.setData('petugas_lapangan_id', v === 'semua' ? '' : v)}
+                                                >
+                                                    <SelectTrigger id="c-staf">
+                                                        <SelectValue placeholder="Sesuai sub-bidang program" />
+                                                    </SelectTrigger>
+                                                    <SelectContent>
+                                                        <SelectItem value="semua">Semua Staff Pendis/Pendag</SelectItem>
+                                                        {staf_list.map((s) => (
+                                                            <SelectItem key={s.id} value={String(s.id)}>
+                                                                {s.name}
+                                                            </SelectItem>
+                                                        ))}
+                                                    </SelectContent>
+                                                </Select>
+                                            </div>
                                         </div>
                                         <div className="space-y-1.5">
                                             <Label htmlFor="c-instruksi">Catatan ACC Ketua</Label>
@@ -980,7 +1072,7 @@ export default function PermohonanShow({
                                     </>
                                 )}
 
-                                {/* Tahap 5: Staff Pendis/Pendag */}
+                                {/* Tahap 6: Staff Pendis/Pendag */}
                                 {permohonan.status_kode === 'proses_staf' && (
                                     <div className="space-y-3">
                                         <div className="border-border bg-surface-subtle rounded-xl border p-3 text-xs">
@@ -1001,32 +1093,33 @@ export default function PermohonanShow({
                                     </div>
                                 )}
 
-                                {/* Tahap 6: Pelayanan Mustahik - Pencairan */}
+                                {/* Tahap 7: Pelayanan Mustahik - Pencairan */}
                                 {permohonan.status_kode === 'dana_tersedia' && (
-                                    <div className="space-y-3">
+                                    <div className="space-y-4">
                                         <div className="border-success/30 bg-success-soft text-success rounded-xl border p-3 text-xs">
                                             Dana sudah tersedia (ACC Ketua {formatRupiah(permohonan.nominal_disetujui ?? 0)}). Lengkapi data pencairan di bawah ini.
                                         </div>
 
-                                        <div className="space-y-1.5">
-                                            <Label htmlFor="r-nominal">Realisasi Bantuan</Label>
-                                            <InputRupiah
-                                                id="r-nominal"
-                                                value={formLangkah.data.nominal_realisasi}
-                                                onChange={(v) => formLangkah.setData('nominal_realisasi', v)}
-                                            />
-                                            <p className="text-muted-foreground text-xs">Nilai ini yang dihitung pada Dasbor &amp; Laporan.</p>
-                                        </div>
+                                        <div className="grid gap-3 sm:grid-cols-2">
+                                            <div className="space-y-1.5">
+                                                <Label htmlFor="r-nominal">Realisasi Bantuan</Label>
+                                                <InputRupiah
+                                                    id="r-nominal"
+                                                    value={formLangkah.data.nominal_realisasi}
+                                                    onChange={(v) => formLangkah.setData('nominal_realisasi', v)}
+                                                />
+                                                <p className="text-muted-foreground text-xs">Nilai ini dihitung pada Dasbor &amp; Laporan.</p>
+                                            </div>
 
-                                        <div className="space-y-1.5">
-                                            <Label htmlFor="r-tanggal">Tanggal Realisasi</Label>
-                                            <Input
-                                                id="r-tanggal"
-                                                type="date"
-                                                value={formLangkah.data.tanggal_realisasi}
-                                                onChange={(e) => formLangkah.setData('tanggal_realisasi', e.target.value)}
-                                                required
-                                            />
+                                            <div className="space-y-1.5">
+                                                <Label htmlFor="r-tanggal">Tanggal Realisasi</Label>
+                                                <DatePicker
+                                                    id="r-tanggal"
+                                                    value={formLangkah.data.tanggal_realisasi}
+                                                    onChange={(v) => formLangkah.setData('tanggal_realisasi', v)}
+                                                    required
+                                                />
+                                            </div>
                                         </div>
 
                                         <div className="space-y-1.5">
@@ -1053,7 +1146,7 @@ export default function PermohonanShow({
                                         </div>
 
                                         {formLangkah.data.penerima_bantuan_tipe === 'orang_lain' && (
-                                            <div className="grid gap-2 sm:grid-cols-2">
+                                            <div className="grid gap-3 sm:grid-cols-2">
                                                 <div className="space-y-1.5">
                                                     <Label htmlFor="r-penerima-nama">Nama Penerima</Label>
                                                     <Input
@@ -1080,7 +1173,12 @@ export default function PermohonanShow({
                                             <Label htmlFor="r-metode">Metode Penyerahan</Label>
                                             <Select
                                                 value={formLangkah.data.metode_bayar_id}
-                                                onValueChange={(v) => formLangkah.setData('metode_bayar_id', v)}
+                                                onValueChange={(v) => {
+                                                    formLangkah.setData('metode_bayar_id', v);
+                                                    if (formLangkah.errors.metode_bayar_id) {
+                                                        formLangkah.clearErrors('metode_bayar_id');
+                                                    }
+                                                }}
                                             >
                                                 <SelectTrigger id="r-metode">
                                                     <SelectValue />
@@ -1093,35 +1191,25 @@ export default function PermohonanShow({
                                                     ))}
                                                 </SelectContent>
                                             </Select>
+                                            {formLangkah.errors.metode_bayar_id && (
+                                                <p className="text-destructive text-xs font-medium">{formLangkah.errors.metode_bayar_id}</p>
+                                            )}
                                         </div>
 
-                                        {metodeTerpilih?.butuh_rekening && (
-                                            <div className="space-y-1.5">
-                                                <Label htmlFor="r-rekening">Rekening Bank Pengirim</Label>
-                                                <Select value={formLangkah.data.rekening_id} onValueChange={(v) => formLangkah.setData('rekening_id', v)}>
-                                                    <SelectTrigger id="r-rekening">
-                                                        <SelectValue placeholder="Pilih rekening" />
-                                                    </SelectTrigger>
-                                                    <SelectContent>
-                                                        {rekening_list.map((r) => (
-                                                            <SelectItem key={r.id} value={String(r.id)}>
-                                                                {r.bank} · {r.no_rekening}
-                                                            </SelectItem>
-                                                        ))}
-                                                    </SelectContent>
-                                                </Select>
-                                            </div>
-                                        )}
-
                                         <div className="space-y-1.5">
-                                            <div className="flex items-center justify-between">
-                                                <Label htmlFor="r-dok">Upload Dokumentasi Serah Terima</Label>
+                                            <div className="flex items-center justify-between gap-2">
+                                                <Label htmlFor="r-dok">
+                                                    {adalahTransfer
+                                                        ? 'Upload Bukti Transfer & Dokumentasi Serah Terima'
+                                                        : 'Upload Dokumentasi Serah Terima (Opsional)'}
+                                                    {adalahTransfer && <span className="text-destructive ml-0.5">*</span>}
+                                                </Label>
                                                 <label
                                                     htmlFor="r-dok"
                                                     className="border-border-strong hover:bg-surface-subtle inline-flex cursor-pointer items-center gap-1 rounded-md border px-2.5 py-1 text-xs font-medium"
                                                 >
                                                     <Upload className="h-3.5 w-3.5" aria-hidden="true" />
-                                                    <span>Pilih Foto / Bukti</span>
+                                                    <span>{adalahTransfer ? 'Pilih Bukti Transfer' : 'Pilih Foto / Bukti'}</span>
                                                 </label>
                                                 <input
                                                     id="r-dok"
@@ -1132,9 +1220,20 @@ export default function PermohonanShow({
                                                     onChange={(e) => {
                                                         const files = e.target.files ? Array.from(e.target.files) : [];
                                                         formLangkah.setData('dokumentasi', [...formLangkah.data.dokumentasi, ...files]);
+                                                        if (files.length > 0 && formLangkah.errors.dokumentasi) {
+                                                            formLangkah.clearErrors('dokumentasi');
+                                                        }
                                                     }}
                                                 />
                                             </div>
+                                            {adalahTransfer && (
+                                                <p className="text-muted-foreground text-xs">
+                                                    Wajib melampirkan minimal 1 berkas bukti transfer (PDF, JPG, PNG maks. 5 MB).
+                                                </p>
+                                            )}
+                                            {formLangkah.errors.dokumentasi && (
+                                                <p className="text-destructive text-xs font-medium">{formLangkah.errors.dokumentasi}</p>
+                                            )}
                                             {formLangkah.data.dokumentasi.length > 0 && (
                                                 <ul className="divide-border border-border divide-y rounded-lg border text-xs">
                                                     {formLangkah.data.dokumentasi.map((f, idx) => (
@@ -1186,24 +1285,24 @@ export default function PermohonanShow({
                                         <Button
                                             type="button"
                                             variant="outline"
-                                            className="w-full"
+                                            className="h-9 w-full"
                                             disabled={formLangkah.processing}
                                             onClick={(e) => kirimLangkah(e, 'catat_permintaan')}
                                         >
                                             Catat Pengajuan ke Keuangan
                                         </Button>
-                                        <Button type="submit" className="w-full gap-1.5" disabled={formLangkah.processing}>
+                                        <Button type="submit" className="h-9 w-full gap-1.5" disabled={formLangkah.processing}>
                                             <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
                                             <span>Tandai Dana Tersedia</span>
                                         </Button>
                                     </div>
                                 ) : permohonan.status_kode === 'revisi_pelayanan' ? (
-                                    <Button type="submit" variant="outline" className="w-full gap-1.5" disabled={formLangkah.processing}>
+                                    <Button type="submit" variant="outline" className="h-9 w-full gap-1.5" disabled={formLangkah.processing}>
                                         <Send className="h-4 w-4" aria-hidden="true" />
                                         <span>Ajukan Ulang Tanpa Ubah Data</span>
                                     </Button>
                                 ) : (
-                                    <Button type="submit" className="w-full gap-1.5" disabled={formLangkah.processing}>
+                                    <Button type="submit" className="h-9 w-full gap-1.5" disabled={formLangkah.processing}>
                                         <Send className="h-4 w-4" aria-hidden="true" />
                                         <span>
                                             {permohonan.status_kode === 'diajukan' && 'Teruskan ke Proses Asesmen'}
@@ -1219,8 +1318,8 @@ export default function PermohonanShow({
                     </section>
                 </div>
 
-                <div className="grid gap-5 lg:grid-cols-2">
-                    <section className="bg-card border-border rounded-2xl border p-5">
+                <div className="grid gap-6 lg:grid-cols-12 lg:items-start">
+                    <section className="bg-card border-border rounded-2xl border p-5 sm:p-6 lg:col-span-5">
                         <h2 className="text-foreground mb-4 text-base font-semibold">Linimasa Status</h2>
                         <Timeline
                             steps={status_log.map((l) => ({
@@ -1234,82 +1333,107 @@ export default function PermohonanShow({
                         />
                     </section>
 
-                    <section className="bg-card border-border space-y-4 rounded-2xl border p-5">
-                        <h2 className="text-foreground text-base font-semibold">Riwayat Disposisi, Berkas &amp; Dokumentasi</h2>
-                        {disposisi.length === 0 ? (
-                            <EmptyState title="Belum Ada Disposisi" description="Catatan disposisi akan tampil di sini." />
-                        ) : (
-                            <div className="divide-border divide-y text-sm">
-                                {disposisi.map((d) => (
-                                    <div key={d.id} className="py-2.5">
-                                        <div className="flex flex-wrap items-center justify-between gap-2">
-                                            <div className="flex flex-wrap items-center gap-2">
-                                                <span className="font-medium">
-                                                    Tahap {d.langkah}: {d.dari} ke {d.ke}
-                                                </span>
-                                                {d.status === 'dikembalikan' && (
-                                                    <StatusBadge status="dibatalkan" variant="warning" label="Dikembalikan" />
-                                                )}
+                    <section className="bg-card border-border rounded-2xl border p-5 sm:p-6 lg:col-span-7">
+                        <Tabs defaultValue="disposisi">
+                            <TabsList>
+                                <TabsTrigger value="disposisi">Riwayat Disposisi ({disposisi.length})</TabsTrigger>
+                                <TabsTrigger value="berkas">Berkas &amp; Dokumentasi ({totalLampiran})</TabsTrigger>
+                            </TabsList>
+
+                            <TabsContent value="disposisi">
+                                {disposisi.length === 0 ? (
+                                    <EmptyState title="Belum Ada Disposisi" description="Catatan disposisi akan tampil di sini." />
+                                ) : (
+                                    <div className="divide-border divide-y text-sm">
+                                        {disposisi.map((d) => (
+                                            <div key={d.id} className="py-3 first:pt-1 last:pb-0">
+                                                <div className="flex flex-wrap items-center justify-between gap-2">
+                                                    <div className="flex flex-wrap items-center gap-2">
+                                                        <span className="font-medium">
+                                                            Tahap {d.langkah}: {d.dari} ke {d.ke}
+                                                        </span>
+                                                        {d.status === 'dikembalikan' && (
+                                                            <StatusBadge status="dibatalkan" variant="warning" label="Dikembalikan" />
+                                                        )}
+                                                    </div>
+                                                    <span className="text-muted-foreground text-xs">{d.waktu}</span>
+                                                </div>
+                                                {d.instruksi && <p className="text-muted-foreground mt-1 text-xs">{d.instruksi}</p>}
+                                                {d.catatan && <p className="text-foreground mt-0.5 text-xs">Catatan: {d.catatan}</p>}
                                             </div>
-                                            <span className="text-muted-foreground text-xs">{d.waktu}</span>
-                                        </div>
-                                        {d.instruksi && <p className="text-muted-foreground mt-0.5 text-xs">{d.instruksi}</p>}
-                                        {d.catatan && <p className="text-foreground mt-0.5 text-xs">Catatan: {d.catatan}</p>}
+                                        ))}
                                     </div>
-                                ))}
-                            </div>
-                        )}
+                                )}
+                            </TabsContent>
 
-                        {berkas.length > 0 && (
-                            <div className="border-border space-y-2 border-t pt-3">
-                                <p className="text-foreground text-xs font-semibold">Berkas Persyaratan Pengajuan</p>
-                                {berkas.map((dok) => (
-                                    <div key={dok.id} className="flex items-center justify-between text-xs">
-                                        <span>{dok.nama_file ?? dok.jenis ?? 'Berkas'}</span>
-                                        {dok.url_unduh && (
-                                            <a href={dok.url_unduh} className="text-primary inline-flex items-center gap-1 hover:underline">
-                                                <FileDown className="h-3.5 w-3.5" aria-hidden="true" />
-                                                <span>Unduh</span>
-                                            </a>
+                            <TabsContent value="berkas" className="space-y-4">
+                                {totalLampiran === 0 ? (
+                                    <EmptyState
+                                        title="Belum Ada Lampiran"
+                                        description="Berkas persyaratan, hasil asesmen, dan dokumentasi pencairan akan tampil di sini."
+                                    />
+                                ) : (
+                                    <>
+                                        {berkas.length > 0 && (
+                                            <div className="space-y-2">
+                                                <p className="text-foreground text-xs font-semibold">Berkas Persyaratan Pengajuan</p>
+                                                <div className="divide-border border-border divide-y rounded-xl border">
+                                                    {berkas.map((dok) => (
+                                                        <div key={dok.id} className="flex items-center justify-between px-3.5 py-2.5 text-xs">
+                                                            <span className="text-foreground font-medium">{dok.nama_file ?? dok.jenis ?? 'Berkas'}</span>
+                                                            {dok.url_unduh && (
+                                                                <a href={dok.url_unduh} className="text-primary inline-flex items-center gap-1 hover:underline">
+                                                                    <FileDown className="h-3.5 w-3.5" aria-hidden="true" />
+                                                                    <span>Unduh</span>
+                                                                </a>
+                                                            )}
+                                                        </div>
+                                                    ))}
+                                                </div>
+                                            </div>
                                         )}
-                                    </div>
-                                ))}
-                            </div>
-                        )}
 
-                        {berkas_asesmen.length > 0 && (
-                            <div className="border-border space-y-2 border-t pt-3">
-                                <p className="text-foreground text-xs font-semibold">Berkas &amp; Foto Asesmen</p>
-                                {berkas_asesmen.map((dok) => (
-                                    <div key={dok.id} className="flex items-center justify-between text-xs">
-                                        <span>{dok.nama_file ?? 'Lampiran Asesmen'}</span>
-                                        {dok.url_unduh && (
-                                            <a href={dok.url_unduh} className="text-primary inline-flex items-center gap-1 hover:underline">
-                                                <FileDown className="h-3.5 w-3.5" aria-hidden="true" />
-                                                <span>Unduh</span>
-                                            </a>
+                                        {berkas_asesmen.length > 0 && (
+                                            <div className="space-y-2">
+                                                <p className="text-foreground text-xs font-semibold">Berkas &amp; Foto Asesmen</p>
+                                                <div className="divide-border border-border divide-y rounded-xl border">
+                                                    {berkas_asesmen.map((dok) => (
+                                                        <div key={dok.id} className="flex items-center justify-between px-3.5 py-2.5 text-xs">
+                                                            <span className="text-foreground font-medium">{dok.nama_file ?? 'Lampiran Asesmen'}</span>
+                                                            {dok.url_unduh && (
+                                                                <a href={dok.url_unduh} className="text-primary inline-flex items-center gap-1 hover:underline">
+                                                                    <FileDown className="h-3.5 w-3.5" aria-hidden="true" />
+                                                                    <span>Unduh</span>
+                                                                </a>
+                                                            )}
+                                                        </div>
+                                                    ))}
+                                                </div>
+                                            </div>
                                         )}
-                                    </div>
-                                ))}
-                            </div>
-                        )}
 
-                        {dokumentasi.length > 0 && (
-                            <div className="border-border space-y-2 border-t pt-3">
-                                <p className="text-foreground text-xs font-semibold">Dokumentasi Pencairan</p>
-                                {dokumentasi.map((dok) => (
-                                    <div key={dok.id} className="flex items-center justify-between text-xs">
-                                        <span>{dok.nama_file ?? 'Dokumentasi'}</span>
-                                        {dok.url_unduh && (
-                                            <a href={dok.url_unduh} className="text-primary inline-flex items-center gap-1 hover:underline">
-                                                <FileDown className="h-3.5 w-3.5" aria-hidden="true" />
-                                                <span>Unduh</span>
-                                            </a>
+                                        {dokumentasi.length > 0 && (
+                                            <div className="space-y-2">
+                                                <p className="text-foreground text-xs font-semibold">Dokumentasi Pencairan</p>
+                                                <div className="divide-border border-border divide-y rounded-xl border">
+                                                    {dokumentasi.map((dok) => (
+                                                        <div key={dok.id} className="flex items-center justify-between px-3.5 py-2.5 text-xs">
+                                                            <span className="text-foreground font-medium">{dok.nama_file ?? 'Dokumentasi'}</span>
+                                                            {dok.url_unduh && (
+                                                                <a href={dok.url_unduh} className="text-primary inline-flex items-center gap-1 hover:underline">
+                                                                    <FileDown className="h-3.5 w-3.5" aria-hidden="true" />
+                                                                    <span>Unduh</span>
+                                                                </a>
+                                                            )}
+                                                        </div>
+                                                    ))}
+                                                </div>
+                                            </div>
                                         )}
-                                    </div>
-                                ))}
-                            </div>
-                        )}
+                                    </>
+                                )}
+                            </TabsContent>
+                        </Tabs>
                     </section>
                 </div>
 

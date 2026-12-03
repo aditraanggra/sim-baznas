@@ -69,7 +69,6 @@ class CetakKwitansi extends Action
             );
 
             $total = $penerimaan->totalRupiah();
-            $urlVerifikasi = route('publik.verifikasi-kwitansi', $kwitansi->token_verifikasi);
 
             $pdf = $this->pdfService->buat('pdf.kwitansi-penerimaan', [
                 'judul' => 'BUKTI SETORAN ZIS',
@@ -77,9 +76,9 @@ class CetakKwitansi extends Action
                 'kwitansi' => $kwitansi,
                 'penerimaan' => $penerimaan,
                 'nominal' => $total,
-                'tanggal_cetak' => $penerimaan->tanggal?->translatedFormat('d F Y'),
+                'tanggal_cetak' => $penerimaan->tanggal?->format('d/m/Y'),
                 'penandatangan' => [
-                    ['jabatan' => 'Petugas Penerima / Amil', 'nama' => $penerimaan->petugas?->name ?? 'Petugas Pengumpulan'],
+                    ['jabatan' => 'Petugas Penerima / Amil', 'nama' => 'BAZNAS Kab. Cianjur'],
                     ['jabatan' => 'Penyetor / Muzakki', 'nama' => $penerimaan->muzakki?->nama ?? '-'],
                 ],
             ], [
@@ -88,8 +87,6 @@ class CetakKwitansi extends Action
                 'tipografi' => 'sans',
                 'draft' => $penerimaan->status === 'batal',
                 'cetak_ulang_ke' => $cetakKe > 1 ? $cetakKe : null,
-                'qr_payload' => $urlVerifikasi,
-                'qr_label' => 'Pindai QR untuk memeriksa keabsahan kwitansi secara publik',
             ]);
 
             return [

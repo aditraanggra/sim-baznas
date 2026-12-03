@@ -1,4 +1,4 @@
-import { EmptyState, PageHeader, PratinjauPdfModal, StatusBadge, UnggahBerkas } from '@/components/app';
+import { EmptyState, InputCari, PageHeader, PratinjauPdfModal, StatusBadge, UnggahBerkas } from '@/components/app';
 import {
     AlertDialog,
     AlertDialogAction,
@@ -10,14 +10,16 @@ import {
     AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
 import { Button } from '@/components/ui/button';
+import { DatePicker } from '@/components/ui/calendar';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from '@/components/ui/sheet';
+import { useDebouncedSearch } from '@/hooks/use-debounce';
 import AppLayout from '@/layouts/app-layout';
 import { type BreadcrumbItem } from '@/types';
 import { Head, router, useForm } from '@inertiajs/react';
-import { CheckCircle2, Download, Eye, FileText, GitBranch, Pencil, Printer, Search, ShieldOff, Upload } from 'lucide-react';
+import { CheckCircle2, Download, Eye, FileText, GitBranch, Pencil, Printer, ShieldOff, Upload } from 'lucide-react';
 import * as React from 'react';
 
 const breadcrumbs: BreadcrumbItem[] = [
@@ -128,18 +130,32 @@ export default function ArsipDokumenPkp({ filter, daftar_kategori, daftar_bidang
         sahkan_langsung: false,
     });
 
-    const terapkanFilter = (e?: React.FormEvent) => {
-        e?.preventDefault();
+    const jalankanFilter = (tambahan: { q?: string; kategoriId?: string; tahun?: string; status?: string } = {}) => {
+        const nilaiQ = tambahan.q ?? q;
+        const nilaiKategori = tambahan.kategoriId ?? kategoriId;
+        const nilaiTahun = tambahan.tahun ?? tahun;
+        const nilaiStatus = tambahan.status ?? status;
         router.get(
             route('pkp.arsip.index'),
             {
-                q: q || undefined,
-                kategori_id: kategoriId || undefined,
-                tahun: tahun || undefined,
-                status: status !== 'semua' ? status : undefined,
+                q: nilaiQ || undefined,
+                kategori_id: nilaiKategori || undefined,
+                tahun: nilaiTahun || undefined,
+                status: nilaiStatus !== 'semua' ? nilaiStatus : undefined,
             },
-            { preserveState: true },
+            { preserveState: true, preserveScroll: true, replace: true },
         );
+    };
+
+    const { triggerImmediate, markSynced } = useDebouncedSearch({
+        value: q,
+        serverValue: filter.q,
+        onSearch: (nilai) => jalankanFilter({ q: nilai }),
+    });
+
+    const terapkanFilter = (e?: React.FormEvent) => {
+        e?.preventDefault();
+        triggerImmediate(q);
     };
 
     const bukaDrawerBaru = () => {
@@ -263,16 +279,13 @@ export default function ArsipDokumenPkp({ filter, daftar_kategori, daftar_bidang
                         <Label htmlFor="arsip-cari" className="text-xs">
                             Pencarian
                         </Label>
-                        <div className="relative">
-                            <Search className="text-muted-foreground absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2" aria-hidden="true" />
-                            <Input
-                                id="arsip-cari"
-                                value={q}
-                                onChange={(e) => setQ(e.target.value)}
-                                placeholder="Judul, nomor dokumen, ringkasan..."
-                                className="h-9 pl-9"
-                            />
-                        </div>
+                        <InputCari
+                            id="arsip-cari"
+                            value={q}
+                            onChange={setQ}
+                            onClear={() => triggerImmediate('')}
+                            placeholder="Judul, nomor dokumen, ringkasan..."
+                        />
                     </div>
 
                     <div className="space-y-1 sm:col-span-3">
@@ -282,7 +295,12 @@ export default function ArsipDokumenPkp({ filter, daftar_kategori, daftar_bidang
                         <select
                             id="arsip-kategori"
                             value={kategoriId}
-                            onChange={(e) => setKategoriId(e.target.value)}
+                            onChange={(e) => {
+                                const nilai = e.target.value;
+                                setKategoriId(nilai);
+                                markSynced(q);
+                                jalankanFilter({ kategoriId: nilai });
+                            }}
                             className="border-input bg-card text-foreground focus-visible:ring-ring flex h-9 w-full rounded-md border px-3 text-sm focus-visible:ring-2 focus-visible:outline-hidden"
                         >
                             <option value="">Semua Kategori</option>
@@ -301,7 +319,12 @@ export default function ArsipDokumenPkp({ filter, daftar_kategori, daftar_bidang
                         <select
                             id="arsip-tahun"
                             value={tahun}
-                            onChange={(e) => setTahun(e.target.value)}
+                            onChange={(e) => {
+                                const nilai = e.target.value;
+                                setTahun(nilai);
+                                markSynced(q);
+                                jalankanFilter({ tahun: nilai });
+                            }}
                             className="border-input bg-card text-foreground focus-visible:ring-ring flex h-9 w-full rounded-md border px-3 text-sm focus-visible:ring-2 focus-visible:outline-hidden"
                         >
                             <option value="">Semua Tahun</option>
@@ -320,7 +343,12 @@ export default function ArsipDokumenPkp({ filter, daftar_kategori, daftar_bidang
                         <select
                             id="arsip-status"
                             value={status}
-                            onChange={(e) => setStatus(e.target.value)}
+                            onChange={(e) => {
+                                const nilai = e.target.value;
+                                setStatus(nilai);
+                                markSynced(q);
+                                jalankanFilter({ status: nilai });
+                            }}
                             className="border-input bg-card text-foreground focus-visible:ring-ring flex h-9 w-full rounded-md border px-3 text-sm focus-visible:ring-2 focus-visible:outline-hidden"
                         >
                             <option value="semua">Semua Status</option>
@@ -619,11 +647,10 @@ export default function ArsipDokumenPkp({ filter, daftar_kategori, daftar_bidang
 
                             <div className="space-y-1.5">
                                 <Label htmlFor="form-tanggal-sah">Tanggal Pengesahan</Label>
-                                <Input
+                                <DatePicker
                                     id="form-tanggal-sah"
-                                    type="date"
                                     value={form.data.tanggal_pengesahan}
-                                    onChange={(e) => form.setData('tanggal_pengesahan', e.target.value)}
+                                    onChange={(v) => form.setData('tanggal_pengesahan', v)}
                                 />
                                 {form.errors.tanggal_pengesahan && (
                                     <p className="text-destructive text-xs">{form.errors.tanggal_pengesahan}</p>

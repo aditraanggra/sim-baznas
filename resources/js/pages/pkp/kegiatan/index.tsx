@@ -1,4 +1,4 @@
-import { PageHeader, StatusBadge } from '@/components/app';
+import { InputCari, PageHeader, StatusBadge } from '@/components/app';
 import {
     AlertDialog,
     AlertDialogAction,
@@ -10,15 +10,17 @@ import {
     AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
 import { Button } from '@/components/ui/button';
+import { DatePicker } from '@/components/ui/calendar';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from '@/components/ui/sheet';
+import { useDebouncedValue } from '@/hooks/use-debounce';
 import AppLayout from '@/layouts/app-layout';
 import { type BreadcrumbItem } from '@/types';
 import { Head, router, useForm } from '@inertiajs/react';
-import { Calendar, Pencil, Plus, Search } from 'lucide-react';
+import { Calendar, Pencil, Plus } from 'lucide-react';
 import * as React from 'react';
 
 const breadcrumbs: BreadcrumbItem[] = [
@@ -274,15 +276,17 @@ export default function KegiatanIndex({
         );
     };
 
+    const kataCariDebounced = useDebouncedValue(kataCari, 200);
+
     const kegiatanTersaring = React.useMemo(() => {
-        const q = kataCari.trim().toLowerCase();
+        const q = kataCariDebounced.trim().toLowerCase();
         if (!q) return kegiatan;
         return kegiatan.filter((item) => {
             const kode = item.pos_anggaran?.kode.toLowerCase() ?? '';
             const nama = item.nama_kegiatan.toLowerCase();
             return kode.includes(q) || nama.includes(q);
         });
-    }, [kegiatan, kataCari]);
+    }, [kegiatan, kataCariDebounced]);
 
     const formatAturan = (item: KegiatanItem): string => {
         const bagian: string[] = [];
@@ -467,16 +471,12 @@ export default function KegiatanIndex({
                                 <Label htmlFor="cari-kegiatan" className="text-xs">
                                     Cari Kode / Kegiatan
                                 </Label>
-                                <div className="relative">
-                                    <Search className="text-muted-foreground absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2" aria-hidden="true" />
-                                    <Input
-                                        id="cari-kegiatan"
-                                        value={kataCari}
-                                        onChange={(e) => setKataCari(e.target.value)}
-                                        placeholder="Contoh: L2/1.1 atau Fitrah"
-                                        className="h-9 pl-8"
-                                    />
-                                </div>
+                                <InputCari
+                                    id="cari-kegiatan"
+                                    value={kataCari}
+                                    onChange={setKataCari}
+                                    placeholder="Contoh: L2/1.1 atau Fitrah"
+                                />
                             </div>
                         </div>
                     </div>
@@ -585,22 +585,20 @@ export default function KegiatanIndex({
                         <div className="grid grid-cols-2 gap-3">
                             <div className="space-y-1.5">
                                 <Label htmlFor="ta-mulai">Tanggal Mulai</Label>
-                                <Input
+                                <DatePicker
                                     id="ta-mulai"
-                                    type="date"
                                     value={formTahun.data.tanggal_mulai}
-                                    onChange={(e) => formTahun.setData('tanggal_mulai', e.target.value)}
-                                    className="h-9"
+                                    max={formTahun.data.tanggal_selesai || undefined}
+                                    onChange={(v) => formTahun.setData('tanggal_mulai', v)}
                                 />
                             </div>
                             <div className="space-y-1.5">
                                 <Label htmlFor="ta-selesai">Tanggal Selesai</Label>
-                                <Input
+                                <DatePicker
                                     id="ta-selesai"
-                                    type="date"
                                     value={formTahun.data.tanggal_selesai}
-                                    onChange={(e) => formTahun.setData('tanggal_selesai', e.target.value)}
-                                    className="h-9"
+                                    min={formTahun.data.tanggal_mulai || undefined}
+                                    onChange={(v) => formTahun.setData('tanggal_selesai', v)}
                                 />
                             </div>
                         </div>

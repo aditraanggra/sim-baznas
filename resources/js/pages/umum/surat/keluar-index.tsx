@@ -1,12 +1,12 @@
-import { PageHeader, StatusBadge } from '@/components/app';
+import { InputCari, PageHeader, StatusBadge } from '@/components/app';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { DataTable, type DataTableColumn } from '@/components/ui/table';
+import { useDebouncedSearch } from '@/hooks/use-debounce';
 import AppLayout from '@/layouts/app-layout';
 import { type BreadcrumbItem } from '@/types';
 import { Head, Link, router } from '@inertiajs/react';
-import { Eye, Plus, Search } from 'lucide-react';
+import { Eye, Plus } from 'lucide-react';
 import * as React from 'react';
 
 interface SuratKeluarRow {
@@ -49,17 +49,26 @@ const breadcrumbs: BreadcrumbItem[] = [
 export default function SuratKeluarIndex({ surat_list, jenis_list, filter, bisa_buat }: Props) {
     const [cari, setCari] = React.useState(filter.cari);
 
-    const terapkanFilter = (tambahan: Record<string, string> = {}) => {
-        const gabung = {
-            cari,
-            status: filter.status,
-            jenis_surat_id: filter.jenis_surat_id ? String(filter.jenis_surat_id) : '',
-            sifat: filter.sifat,
-            ...tambahan,
-        };
-        const bersih = Object.fromEntries(Object.entries(gabung).filter(([, v]) => v !== ''));
-        router.get(route('umum.surat.keluar.index'), bersih, { preserveState: true, replace: true });
-    };
+    const terapkanFilter = React.useCallback(
+        (tambahan: Record<string, string> = {}) => {
+            const gabung = {
+                cari,
+                status: filter.status,
+                jenis_surat_id: filter.jenis_surat_id ? String(filter.jenis_surat_id) : '',
+                sifat: filter.sifat,
+                ...tambahan,
+            };
+            const bersih = Object.fromEntries(Object.entries(gabung).filter(([, v]) => v !== ''));
+            router.get(route('umum.surat.keluar.index'), bersih, { preserveState: true, preserveScroll: true, replace: true });
+        },
+        [cari, filter.status, filter.jenis_surat_id, filter.sifat],
+    );
+
+    const { triggerImmediate, markSynced } = useDebouncedSearch({
+        value: cari,
+        serverValue: filter.cari,
+        onSearch: (nilai) => terapkanFilter({ cari: nilai }),
+    });
 
     const kolom: DataTableColumn<SuratKeluarRow>[] = [
         {
@@ -155,18 +164,16 @@ export default function SuratKeluarIndex({ surat_list, jenis_list, filter, bisa_
                             className="flex min-w-[240px] flex-1 gap-2"
                             onSubmit={(e) => {
                                 e.preventDefault();
-                                terapkanFilter();
+                                triggerImmediate(cari);
                             }}
                         >
-                            <div className="relative flex-1">
-                                <Search className="text-muted-foreground pointer-events-none absolute top-2.5 left-3 h-4 w-4" aria-hidden="true" />
-                                <Input
-                                    value={cari}
-                                    onChange={(e) => setCari(e.target.value)}
-                                    placeholder="Cari nomor surat, tujuan, atau perihal..."
-                                    className="h-9 pl-9"
-                                />
-                            </div>
+                            <InputCari
+                                containerClassName="flex-1"
+                                value={cari}
+                                onChange={setCari}
+                                onClear={() => triggerImmediate('')}
+                                placeholder="Cari nomor surat, tujuan, atau perihal..."
+                            />
                             <Button type="submit" variant="outline" className="h-9">
                                 Cari
                             </Button>
@@ -175,7 +182,10 @@ export default function SuratKeluarIndex({ surat_list, jenis_list, filter, bisa_
                         <div className="w-44">
                             <Select
                                 value={filter.jenis_surat_id ? String(filter.jenis_surat_id) : 'semua'}
-                                onValueChange={(v) => terapkanFilter({ jenis_surat_id: v === 'semua' ? '' : v })}
+                                onValueChange={(v) => {
+                                    markSynced(cari);
+                                    terapkanFilter({ jenis_surat_id: v === 'semua' ? '' : v });
+                                }}
                             >
                                 <SelectTrigger className="h-9">
                                     <SelectValue placeholder="Semua Jenis" />
@@ -192,7 +202,13 @@ export default function SuratKeluarIndex({ surat_list, jenis_list, filter, bisa_
                         </div>
 
                         <div className="w-44">
-                            <Select value={filter.status || 'semua'} onValueChange={(v) => terapkanFilter({ status: v === 'semua' ? '' : v })}>
+                            <Select
+                                value={filter.status || 'semua'}
+                                onValueChange={(v) => {
+                                    markSynced(cari);
+                                    terapkanFilter({ status: v === 'semua' ? '' : v });
+                                }}
+                            >
                                 <SelectTrigger className="h-9">
                                     <SelectValue placeholder="Semua Status" />
                                 </SelectTrigger>

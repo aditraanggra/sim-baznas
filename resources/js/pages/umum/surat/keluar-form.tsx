@@ -1,5 +1,6 @@
 import { PageHeader, UnggahBerkas } from '@/components/app';
 import { Button } from '@/components/ui/button';
+import { DatePicker } from '@/components/ui/calendar';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -262,12 +263,11 @@ export default function SuratKeluarForm({ surat, surat_masuk_awal_id, jenis_list
                             <div className="grid gap-4 sm:grid-cols-3">
                                 <div className="space-y-1.5">
                                     <Label htmlFor="sk-tgl">Tanggal Surat (wajib)</Label>
-                                    <Input
+                                    <DatePicker
                                         id="sk-tgl"
-                                        type="date"
                                         value={form.data.tanggal}
-                                        onChange={(e) => form.setData('tanggal', e.target.value)}
-                                        className="h-9"
+                                        onChange={(v) => form.setData('tanggal', v)}
+                                        clearable={false}
                                     />
                                 </div>
                                 <div className="space-y-1.5">

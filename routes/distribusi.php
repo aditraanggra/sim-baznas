@@ -1,5 +1,6 @@
 <?php
 
+use App\Actions\Rkat\RkatBidangAction;
 use App\Http\Controllers\Distribusi\BeritaAcaraPenyaluranController;
 use App\Http\Controllers\Distribusi\DasborPendistribusianController;
 use App\Http\Controllers\Distribusi\LaporanPendistribusianController;
@@ -15,19 +16,24 @@ Route::middleware(['auth', 'bidang:distribusi,view'])
     ->group(function () {
         Route::get('/', [DasborPendistribusianController::class, 'index'])->name('index');
 
-        Route::prefix('rkat')->name('rkat.')->group(function () {
-            Route::get('/', [RkatBidangController::class, 'index'])->name('index')->defaults('bidang', 'distribusi');
-            Route::middleware('peran:kabag_pendis_pendag,admin')->group(function () {
-                Route::post('jenis-kegiatan', [RkatBidangController::class, 'simpanJenisKegiatan'])->name('jenis-kegiatan')->defaults('bidang', 'distribusi');
-                Route::post('kegiatan', [RkatBidangController::class, 'simpanKegiatan'])->name('kegiatan')->defaults('bidang', 'distribusi');
-                Route::post('pelengkap', [RkatBidangController::class, 'simpanPelengkap'])->name('pelengkap')->defaults('bidang', 'distribusi');
-                Route::post('{versi}/ajukan', [RkatBidangController::class, 'ajukan'])->name('ajukan')->defaults('bidang', 'distribusi');
+        Route::prefix('rkat')
+            ->name('rkat.')
+            ->middleware('peran:'.implode(',', RkatBidangAction::PERAN_LIHAT))
+            ->group(function () {
+                Route::get('/', [RkatBidangController::class, 'index'])->name('index')->defaults('bidang', 'distribusi');
+                Route::middleware('peran:kabag_pendis_pendag,admin')->group(function () {
+                    Route::post('jenis-kegiatan', [RkatBidangController::class, 'simpanJenisKegiatan'])->name('jenis-kegiatan')->defaults('bidang', 'distribusi');
+                    Route::post('kegiatan', [RkatBidangController::class, 'simpanKegiatan'])->name('kegiatan')->defaults('bidang', 'distribusi');
+                    Route::post('pelengkap', [RkatBidangController::class, 'simpanPelengkap'])->name('pelengkap')->defaults('bidang', 'distribusi');
+                    Route::post('{versi}/ajukan', [RkatBidangController::class, 'ajukan'])->name('ajukan')->defaults('bidang', 'distribusi');
+                });
             });
-        });
 
         Route::get('disposisi-saya', [DasborPendistribusianController::class, 'disposisiSaya'])->name('disposisi-saya');
 
-        Route::get('saldo-dana', [SaldoDanaController::class, 'index'])->name('saldo-dana.index');
+        Route::get('saldo-dana', [SaldoDanaController::class, 'index'])
+            ->middleware('peran:'.implode(',', RkatBidangAction::PERAN_LIHAT))
+            ->name('saldo-dana.index');
         Route::middleware('peran:kabag_pendis_pendag,admin')->group(function () {
             Route::post('saldo-dana/pengaturan', [SaldoDanaController::class, 'simpanPengaturan'])->name('saldo-dana.pengaturan');
             Route::post('saldo-dana/penyesuaian', [SaldoDanaController::class, 'simpanPenyesuaian'])->name('saldo-dana.penyesuaian');
@@ -35,6 +41,12 @@ Route::middleware(['auth', 'bidang:distribusi,view'])
 
         Route::get('mustahik', [MustahikController::class, 'index'])->name('mustahik.index');
         Route::get('mustahik/cek-duplikat', [MustahikController::class, 'cekDuplikat'])->name('mustahik.cek-duplikat');
+        Route::middleware('bidang:distribusi,create')->group(function () {
+            Route::get('mustahik/impor', [MustahikController::class, 'imporIndex'])->name('mustahik.impor.index');
+            Route::get('mustahik/impor/template', [MustahikController::class, 'unduhTemplate'])->name('mustahik.impor.template');
+            Route::post('mustahik/impor/pratinjau', [MustahikController::class, 'pratinjauImpor'])->name('mustahik.impor.pratinjau');
+            Route::post('mustahik/impor/terapkan', [MustahikController::class, 'terapkanImpor'])->name('mustahik.impor.terapkan');
+        });
         Route::post('mustahik', [MustahikController::class, 'store'])
             ->middleware('bidang:distribusi,create')
             ->name('mustahik.store');
@@ -58,6 +70,9 @@ Route::middleware(['auth', 'bidang:distribusi,view'])
             ->name('permohonan.pratinjau-excel');
         Route::get('permohonan/riwayat-penerima', [PermohonanController::class, 'riwayatPenerima'])
             ->name('permohonan.riwayat-penerima');
+        Route::get('permohonan/cek-no-agenda', [PermohonanController::class, 'cekNoAgenda'])
+            ->middleware('bidang:distribusi,create')
+            ->name('permohonan.cek-no-agenda');
         Route::post('permohonan', [PermohonanController::class, 'store'])
             ->middleware('bidang:distribusi,create')
             ->name('permohonan.store');

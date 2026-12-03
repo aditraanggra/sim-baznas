@@ -23,6 +23,8 @@ interface Props {
         kecamatan: string | null;
         desa: string | null;
         penanggung_jawab: string | null;
+        mata_pencaharian?: string | null;
+        mata_pencaharian_lainnya?: string | null;
         status_verifikasi: string;
         diverifikasi_oleh: string | null;
         waktu_verifikasi: string | null;
@@ -133,6 +135,14 @@ export default function MustahikShow({
                                 <dt className="text-muted-foreground text-xs">Kategori Asnaf</dt>
                                 <dd className="text-foreground mt-0.5 font-medium">
                                     {mustahik.asnaf_nama.length ? mustahik.asnaf_nama.join(', ') : 'Belum ditentukan'}
+                                </dd>
+                            </div>
+                            <div>
+                                <dt className="text-muted-foreground text-xs">Mata Pencaharian</dt>
+                                <dd className="text-foreground mt-0.5 font-medium">
+                                    {mustahik.mata_pencaharian === 'Lainnya' && mustahik.mata_pencaharian_lainnya
+                                        ? `Lainnya (${mustahik.mata_pencaharian_lainnya})`
+                                        : (mustahik.mata_pencaharian ?? '-')}
                                 </dd>
                             </div>
                             <div className="sm:col-span-2">

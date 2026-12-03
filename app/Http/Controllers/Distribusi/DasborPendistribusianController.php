@@ -2,9 +2,11 @@
 
 namespace App\Http\Controllers\Distribusi;
 
+use App\Actions\Rkat\RkatBidangAction;
 use App\Http\Controllers\Controller;
 use App\Models\Mustahik;
 use App\Models\Permohonan;
+use App\Services\Distribusi\AntreanDisposisiService;
 use App\Services\SaldoDanaService;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
@@ -142,6 +144,8 @@ class DasborPendistribusianController extends Controller
                 'langkah_sekarang' => $p->langkah_sekarang,
             ]);
 
+        $bisaLihatSaldoDana = $request->user()?->hasAnyRole(RkatBidangAction::PERAN_LIHAT) ?? false;
+
         return Inertia::render('distribusi/dasbor', [
             'tahun_aktif' => $tahunAktif,
             'daftar_tahun' => $daftarTahun,
@@ -152,8 +156,9 @@ class DasborPendistribusianController extends Controller
                 'permohonan_aktif' => $permohonanAktif,
                 'penerima_terverifikasi' => $penerimaTerverifikasi,
             ],
-            'saldo_sumber_dana' => $saldoService->semuaSaldoSumberDana()->values()->all(),
-            'ringkasan_saldo' => $saldoService->ringkasanSaldoSumberDana(),
+            'bisa_lihat_saldo_dana' => $bisaLihatSaldoDana,
+            'saldo_sumber_dana' => $bisaLihatSaldoDana ? $saldoService->semuaSaldoSumberDana()->values()->all() : [],
+            'ringkasan_saldo' => $bisaLihatSaldoDana ? $saldoService->ringkasanSaldoSumberDana() : null,
             'rekap_kecamatan' => $rekapKecamatan,
             'rekap_desa' => $rekapDesa,
             'grafik_program' => $perProgram,
@@ -162,47 +167,12 @@ class DasborPendistribusianController extends Controller
         ]);
     }
 
-    public function disposisiSaya(Request $request): Response
+    public function disposisiSaya(Request $request, AntreanDisposisiService $antreanService): Response
     {
         $user = $request->user();
         $peranUser = $user->getRoleNames()->all();
 
-        $antreanDisposisi = Permohonan::query()
-            ->with(['mustahik:id,kode,nama', 'program:id,nama', 'sumberDana:id,nama', 'disposisi' => fn ($q) => $q->where('status', 'aktif')])
-            ->whereNotIn('status_kode', ['dicairkan', 'diterima_mustahik', 'ditolak'])
-            ->orderBy('tanggal')
-            ->orderBy('id')
-            ->get()
-            ->filter(function (Permohonan $p) use ($user, $peranUser): bool {
-                $aktif = $p->disposisi->first();
-                if (! $aktif) {
-                    return false;
-                }
-                if ($aktif->ke_user_id === $user->id) {
-                    return true;
-                }
-                if ($aktif->ke_peran && in_array($aktif->ke_peran, $peranUser, true)) {
-                    return true;
-                }
-                if ($p->status_kode === 'revisi_pelayanan' && $user->hasRole('pelayanan_mustahik')) {
-                    return true;
-                }
-                if ($p->status_kode === 'asesmen' && ($p->petugas_lapangan_id === $user->id || $user->hasAnyRole(['staf_pendistribusian', 'staf_pendayagunaan', 'kabag_pendis_pendag']))) {
-                    return true;
-                }
-                if ($p->status_kode === 'disposisi_waka' && in_array($p->waka_tujuan_peran ?: 'waka_2', $peranUser, true)) {
-                    return true;
-                }
-                if ($p->status_kode === 'proses_staf' && $user->hasAnyRole(['staf_pendistribusian', 'staf_pendayagunaan', 'kabag_pendis_pendag'])) {
-                    return true;
-                }
-                if ($p->status_kode === 'dana_tersedia' && $user->hasRole('pelayanan_mustahik')) {
-                    return true;
-                }
-
-                return $user->hasRole('admin');
-            })
-            ->values()
+        $antreanDisposisi = $antreanService->antreanUntuk($user)
             ->map(fn (Permohonan $p) => [
                 'id' => $p->id,
                 'nomor' => $p->nomor,

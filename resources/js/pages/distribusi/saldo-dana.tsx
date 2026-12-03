@@ -1,5 +1,6 @@
 import { EmptyState, InputRupiah, PageHeader, StatusBadge } from '@/components/app';
 import { Button } from '@/components/ui/button';
+import { DatePicker } from '@/components/ui/calendar';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -243,7 +244,9 @@ export default function SaldoDanaIndex({ saldo_sumber_dana, ringkasan, riwayat_p
                     <div className="flex flex-wrap items-center justify-between gap-2">
                         <h2 className="text-foreground text-base font-semibold">Rincian Saldo per Sumber Dana</h2>
                         <p className="text-muted-foreground text-xs">
-                            Kepala Bagian dapat mengatur saldo awal dan rasio hak amil per sumber dana.
+                            {bisa_kelola_saldo
+                                ? 'Kepala Bagian dapat mengatur saldo awal dan rasio hak amil per sumber dana.'
+                                : 'Mode lihat saja — pengaturan saldo dan pencatatan penyesuaian khusus Kepala Bagian Pendistribusian.'}
                         </p>
                     </div>
                     <DataTable data={saldo_sumber_dana} columns={kolomSaldo} keyExtractor={(r) => r.sumber_dana_id} />
@@ -261,7 +264,9 @@ export default function SaldoDanaIndex({ saldo_sumber_dana, ringkasan, riwayat_p
                     )}
                 </section>
 
-                <Dialog open={Boolean(targetAtur)} onOpenChange={(open) => !open && setTargetAtur(null)}>
+                {bisa_kelola_saldo && (
+                    <>
+                        <Dialog open={Boolean(targetAtur)} onOpenChange={(open) => !open && setTargetAtur(null)}>
                     <DialogContent className="sm:max-w-md">
                         <DialogHeader>
                             <DialogTitle>Atur Saldo Awal &amp; Potongan Amil</DialogTitle>
@@ -336,11 +341,10 @@ export default function SaldoDanaIndex({ saldo_sumber_dana, ringkasan, riwayat_p
                             <div className="grid gap-3 sm:grid-cols-2">
                                 <div className="space-y-1.5">
                                     <Label htmlFor="pj-tanggal">Tanggal</Label>
-                                    <Input
+                                    <DatePicker
                                         id="pj-tanggal"
-                                        type="date"
                                         value={formPenyesuaian.data.tanggal}
-                                        onChange={(e) => formPenyesuaian.setData('tanggal', e.target.value)}
+                                        onChange={(v) => formPenyesuaian.setData('tanggal', v)}
                                         required
                                     />
                                 </div>
@@ -390,6 +394,8 @@ export default function SaldoDanaIndex({ saldo_sumber_dana, ringkasan, riwayat_p
                         </form>
                     </DialogContent>
                 </Dialog>
+                    </>
+                )}
             </div>
         </AppLayout>
     );

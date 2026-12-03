@@ -1,12 +1,12 @@
-import { EmptyState, PratinjauPdfModal } from '@/components/app';
+import { EmptyState, InputCari, PratinjauPdfModal } from '@/components/app';
 import { KontenKinerjaZis, type DataKinerjaZis } from '@/components/pkp/konten-kinerja-zis';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { useDebouncedSearch } from '@/hooks/use-debounce';
 import { PublicLayout } from '@/layouts/public-layout';
 import { router } from '@inertiajs/react';
-import { Archive, Download, Eye, FileText, Gauge, Printer, Search } from 'lucide-react';
+import { Archive, Download, Eye, FileText, Gauge, Printer } from 'lucide-react';
 import * as React from 'react';
 
 interface DokumenPublikItem {
@@ -104,19 +104,33 @@ export default function PortalPimpinan({ token, tautan, tab_aktif, kinerja, arsi
         );
     };
 
-    const terapkanFilterArsip = (e?: React.FormEvent) => {
-        e?.preventDefault();
+    const jalankanFilterArsip = (tambahan: { q?: string; kategoriId?: string; tahunArsip?: string } = {}) => {
+        const nilaiQ = tambahan.q ?? q;
+        const nilaiKategori = tambahan.kategoriId ?? kategoriId;
+        const nilaiTahun = tambahan.tahunArsip ?? tahunArsip;
         router.get(
             route('akses.portal', { token }),
             {
                 tab: 'arsip',
                 tahun_kinerja: kinerja?.tahun_terpilih,
-                q: q || undefined,
-                kategori_id: kategoriId || undefined,
-                tahun_arsip: tahunArsip || undefined,
+                q: nilaiQ || undefined,
+                kategori_id: nilaiKategori || undefined,
+                tahun_arsip: nilaiTahun || undefined,
             },
-            { preserveState: true },
+            { preserveState: true, preserveScroll: true, replace: true },
         );
+    };
+
+    const { triggerImmediate, markSynced } = useDebouncedSearch({
+        value: q,
+        serverValue: arsip?.filter.q ?? '',
+        enabled: tab === 'arsip' && Boolean(arsip),
+        onSearch: (nilai) => jalankanFilterArsip({ q: nilai }),
+    });
+
+    const terapkanFilterArsip = (e?: React.FormEvent) => {
+        e?.preventDefault();
+        triggerImmediate(q);
     };
 
     const panelArsip = arsip ? (
@@ -134,16 +148,13 @@ export default function PortalPimpinan({ token, tautan, tab_aktif, kinerja, arsi
                         <Label htmlFor="cari-arsip-pimpinan" className="text-xs">
                             Kata Kunci (Judul / Nomor)
                         </Label>
-                        <div className="relative">
-                            <Search className="text-muted-foreground absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2" aria-hidden="true" />
-                            <Input
-                                id="cari-arsip-pimpinan"
-                                value={q}
-                                onChange={(e) => setQ(e.target.value)}
-                                placeholder="Cari RKAT, RENSTRA, Laporan Keuangan..."
-                                className="h-9 pl-9"
-                            />
-                        </div>
+                        <InputCari
+                            id="cari-arsip-pimpinan"
+                            value={q}
+                            onChange={setQ}
+                            onClear={() => triggerImmediate('')}
+                            placeholder="Cari RKAT, RENSTRA, Laporan Keuangan..."
+                        />
                     </div>
 
                     <div className="space-y-1 sm:col-span-3">
@@ -153,7 +164,12 @@ export default function PortalPimpinan({ token, tautan, tab_aktif, kinerja, arsi
                         <select
                             id="filter-kategori-pimpinan"
                             value={kategoriId}
-                            onChange={(e) => setKategoriId(e.target.value)}
+                            onChange={(e) => {
+                                const nilai = e.target.value;
+                                setKategoriId(nilai);
+                                markSynced(q);
+                                jalankanFilterArsip({ kategoriId: nilai });
+                            }}
                             className="border-input bg-card text-foreground focus-visible:ring-ring flex h-9 w-full rounded-md border px-3 text-sm focus-visible:ring-2 focus-visible:outline-hidden"
                         >
                             <option value="">Semua Kategori</option>
@@ -172,7 +188,12 @@ export default function PortalPimpinan({ token, tautan, tab_aktif, kinerja, arsi
                         <select
                             id="filter-tahun-pimpinan"
                             value={tahunArsip}
-                            onChange={(e) => setTahunArsip(e.target.value)}
+                            onChange={(e) => {
+                                const nilai = e.target.value;
+                                setTahunArsip(nilai);
+                                markSynced(q);
+                                jalankanFilterArsip({ tahunArsip: nilai });
+                            }}
                             className="border-input bg-card text-foreground focus-visible:ring-ring flex h-9 w-full rounded-md border px-3 text-sm focus-visible:ring-2 focus-visible:outline-hidden"
                         >
                             <option value="">Semua Tahun</option>

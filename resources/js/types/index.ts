@@ -20,6 +20,7 @@ export interface NavItem {
     icon?: LucideIcon | null;
     isActive?: boolean;
     badge?: number | string;
+    badgeVariant?: 'default' | 'attention';
 }
 
 export interface BidangInfo {
@@ -49,6 +50,7 @@ export interface SharedData {
         belum_dibaca: number;
         daftar: NotifikasiItem[];
     };
+    disposisi_saya_count?: number;
     flash: {
         sukses?: string | null;
         peringatan?: string | null;

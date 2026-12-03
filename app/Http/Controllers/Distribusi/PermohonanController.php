@@ -7,6 +7,7 @@ use App\Actions\Distribusi\PerbaruiPermohonan;
 use App\Actions\Distribusi\ProsesLangkahPermohonan;
 use App\Actions\Distribusi\RollbackPermohonan;
 use App\Actions\Distribusi\TolakPermohonan;
+use App\Actions\Rkat\RkatBidangAction;
 use App\Exports\TemplatePenerimaManfaatExport;
 use App\Http\Controllers\Controller;
 use App\Models\Asnaf;
@@ -112,9 +113,38 @@ class PermohonanController extends Controller
         PenomoranService $penomoran,
         SaldoDanaService $saldoService,
     ): Response {
+        $bisaLihatSaldo = $request->user()?->hasAnyRole(RkatBidangAction::PERAN_LIHAT) ?? false;
+
         return Inertia::render('distribusi/permohonan/create', [
-            'no_agenda_berikutnya' => $penomoran->pratinjauBerikutnya('permohonan', now()),
-            ...$this->dataFormPermohonan($saldoService),
+            'no_agenda_berikutnya' => $penomoran->pratinjauBerikutnyaTersedia(
+                'permohonan',
+                fn (string $kandidat): bool => Permohonan::cariDuplikatNomor($kandidat) !== null,
+                now(),
+            ),
+            'bisa_lihat_saldo_dana' => $bisaLihatSaldo,
+            ...$this->dataFormPermohonan($saldoService, $bisaLihatSaldo),
+        ]);
+    }
+
+    public function cekNoAgenda(Request $request): JsonResponse
+    {
+        $noAgenda = trim($request->string('no_agenda')->toString());
+        $kecualikanId = $request->integer('kecualikan_id') ?: null;
+
+        if ($noAgenda === '') {
+            return response()->json(['duplikat' => false, 'permohonan' => null]);
+        }
+
+        $duplikat = Permohonan::cariDuplikatNomor($noAgenda, $kecualikanId);
+
+        return response()->json([
+            'duplikat' => $duplikat !== null,
+            'permohonan' => $duplikat ? [
+                'id' => $duplikat->id,
+                'nomor' => $duplikat->nomor,
+                'pemohon_nama' => $duplikat->namaPemohonEfektif(),
+                'tanggal' => $duplikat->tanggal?->format('d/m/Y'),
+            ] : null,
         ]);
     }
 
@@ -123,15 +153,15 @@ class PermohonanController extends Controller
      *
      * @return array<string, mixed>
      */
-    private function dataFormPermohonan(SaldoDanaService $saldoService): array
+    private function dataFormPermohonan(SaldoDanaService $saldoService, bool $bisaLihatSaldo): array
     {
-        $saldoPerSumber = $saldoService->semuaSaldoSumberDana()->keyBy('sumber_dana_id');
+        $saldoPerSumber = $bisaLihatSaldo ? $saldoService->semuaSaldoSumberDana()->keyBy('sumber_dana_id') : collect();
 
         return [
             'mustahik_list' => Mustahik::with(['desa:id,nama', 'kecamatan:id,nama'])
                 ->where('aktif', true)
                 ->orderBy('nama')
-                ->get(['id', 'kode', 'nama', 'nik_masked', 'telepon', 'alamat', 'desa_id', 'kecamatan_id'])
+                ->get(['id', 'kode', 'nama', 'nik_masked', 'telepon', 'alamat', 'desa_id', 'kecamatan_id', 'mata_pencaharian', 'mata_pencaharian_lainnya'])
                 ->map(fn (Mustahik $m) => [
                     'id' => $m->id,
                     'kode' => $m->kode,
@@ -143,6 +173,8 @@ class PermohonanController extends Controller
                     'kecamatan_id' => $m->kecamatan_id,
                     'desa_nama' => $m->desa?->nama,
                     'kecamatan_nama' => $m->kecamatan?->nama,
+                    'mata_pencaharian' => $m->mata_pencaharian,
+                    'mata_pencaharian_lainnya' => $m->mata_pencaharian_lainnya,
                 ]),
             'kecamatan_list' => Kecamatan::where('aktif', true)->orderBy('nama')->get(['id', 'nama']),
             'desa_list' => Desa::with('kecamatan:id,nama')->where('aktif', true)->orderBy('nama')->get()
@@ -165,10 +197,11 @@ class PermohonanController extends Controller
                     'jenis_dana_id' => $s->jenis_dana_id,
                     'jenis_dana' => $s->jenisDana?->nama,
                     'wajib_asnaf' => (bool) $s->jenisDana?->wajib_asnaf,
-                    'sisa_saldo' => (int) ($saldoPerSumber->get($s->id)['sisa_saldo'] ?? 0),
-                    'saldo_tersedia' => (int) ($saldoPerSumber->get($s->id)['sisa_saldo'] ?? 0),
+                    'sisa_saldo' => $bisaLihatSaldo ? (int) ($saldoPerSumber->get($s->id)['sisa_saldo'] ?? 0) : null,
+                    'saldo_tersedia' => $bisaLihatSaldo ? (int) ($saldoPerSumber->get($s->id)['sisa_saldo'] ?? 0) : null,
                 ]),
             'asnaf_list' => Asnaf::where('aktif', true)->orderBy('urutan')->get(['id', 'kode', 'nama']),
+            'opsi_mata_pencaharian' => Mustahik::OPSI_MATA_PENCAHARIAN,
         ];
     }
 
@@ -237,7 +270,8 @@ class PermohonanController extends Controller
             ->orderBy('name')
             ->get(['id', 'name']);
 
-        $saldoPerSumber = $saldoService->semuaSaldoSumberDana()->keyBy('sumber_dana_id');
+        $bisaLihatSaldo = $request->user()?->hasAnyRole(RkatBidangAction::PERAN_LIHAT) ?? false;
+        $saldoPerSumber = $bisaLihatSaldo ? $saldoService->semuaSaldoSumberDana()->keyBy('sumber_dana_id') : collect();
 
         $daftarDokumen = $permohonan->dokumen->map(fn ($dok) => [
             'id' => $dok->id,
@@ -260,6 +294,7 @@ class PermohonanController extends Controller
                 'nomor' => $permohonan->nomor,
                 'kode_tracking' => $permohonan->kode_tracking,
                 'tanggal' => $permohonan->tanggal?->format('d/m/Y'),
+                'tanggal_permohonan' => $permohonan->tanggal_permohonan?->format('d/m/Y'),
                 'jenis_pemohon' => $permohonan->jenis_pemohon ?? 'perorangan',
                 'mustahik_id' => $permohonan->mustahik_id,
                 'mustahik' => $permohonan->mustahik?->nama,
@@ -271,6 +306,7 @@ class PermohonanController extends Controller
                 'pemohon_telepon' => $permohonan->pemohon_telepon,
                 'pemohon_hubungan' => $permohonan->pemohon_hubungan,
                 'pemohon_alamat' => $permohonan->pemohon_alamat,
+                'rekomendasi' => $permohonan->rekomendasi,
                 'program_id' => $permohonan->program_id,
                 'program' => $permohonan->program?->nama,
                 'kegiatan_id' => $permohonan->kegiatan_id,
@@ -278,10 +314,13 @@ class PermohonanController extends Controller
                 'sub_bidang' => $permohonan->sub_bidang,
                 'sumber_dana_id' => $permohonan->sumber_dana_id,
                 'sumber_dana' => $permohonan->sumberDana?->nama,
+                'via_upz' => (bool) $permohonan->via_upz,
                 'jenis_dana' => $permohonan->jenisDana?->nama,
                 'asnaf_id' => $permohonan->asnaf_id,
                 'asnaf' => $permohonan->asnaf?->nama,
                 'perihal' => $permohonan->perihal,
+                'mata_pencaharian' => $permohonan->mata_pencaharian,
+                'mata_pencaharian_lainnya' => $permohonan->mata_pencaharian_lainnya,
                 'jumlah_pm' => (int) ($permohonan->jumlah_pm ?? 1),
                 'nominal_diajukan' => $permohonan->nominal_diajukan,
                 'nominal_disetujui' => $permohonan->nominal_disetujui,
@@ -360,12 +399,16 @@ class PermohonanController extends Controller
                     'jenis_dana_id' => $s->jenis_dana_id,
                     'jenis_dana' => $s->jenisDana?->nama,
                     'wajib_asnaf' => (bool) $s->jenisDana?->wajib_asnaf,
-                    'sisa_saldo' => (int) ($saldoPerSumber->get($s->id)['sisa_saldo'] ?? 0),
-                    'saldo_tersedia' => (int) ($saldoPerSumber->get($s->id)['sisa_saldo'] ?? 0),
+                    'sisa_saldo' => $bisaLihatSaldo ? (int) ($saldoPerSumber->get($s->id)['sisa_saldo'] ?? 0) : null,
+                    'saldo_tersedia' => $bisaLihatSaldo ? (int) ($saldoPerSumber->get($s->id)['sisa_saldo'] ?? 0) : null,
                 ]),
-            'metode_bayar_list' => MetodeBayar::where('aktif', true)->orderBy('id')->get(['id', 'kode', 'nama', 'butuh_rekening']),
+            'metode_bayar_list' => MetodeBayar::where('aktif', true)
+                ->whereIn('kode', MetodeBayar::KODE_PENCAIRAN)
+                ->orderBy('id')
+                ->get(['id', 'kode', 'nama', 'butuh_rekening']),
             'rekening_list' => RekeningBank::where('aktif', true)->orderBy('bank')->get(['id', 'bank', 'no_rekening', 'atas_nama']),
             'jenis_dokumen_list' => JenisDokumen::where('aktif', true)->orderBy('id')->get(['id', 'nama']),
+            'bisa_lihat_saldo_dana' => $bisaLihatSaldo,
             'peran_user' => $request->user()->getRoleNames()->all(),
             'bisa_rollback' => $permohonan->bolehRollbackOleh($request->user()),
             'opsi_rollback' => $permohonan->opsiRollback(),
@@ -427,28 +470,36 @@ class PermohonanController extends Controller
             ]];
         }
 
+        $bisaLihatSaldo = $request->user()?->hasAnyRole(RkatBidangAction::PERAN_LIHAT) ?? false;
+
         return Inertia::render('distribusi/permohonan/edit', [
             'no_agenda_berikutnya' => $permohonan->nomor,
-            ...$this->dataFormPermohonan($saldoService),
+            'bisa_lihat_saldo_dana' => $bisaLihatSaldo,
+            ...$this->dataFormPermohonan($saldoService, $bisaLihatSaldo),
             'permohonan_edit' => [
                 'id' => $permohonan->id,
                 'nomor' => $permohonan->nomor,
                 'kode_tracking' => $permohonan->kode_tracking,
                 'tanggal' => $permohonan->tanggal?->format('Y-m-d') ?? now()->toDateString(),
+                'tanggal_permohonan' => $permohonan->tanggal_permohonan?->format('Y-m-d') ?? '',
                 'jenis_pemohon' => $permohonan->jenis_pemohon ?? 'perorangan',
                 'pemohon_sama_mustahik' => (bool) $permohonan->pemohon_sama_mustahik,
                 'pemohon_nama' => $permohonan->pemohon_nama ?? '',
                 'pemohon_telepon' => $permohonan->pemohon_telepon ?? '',
                 'pemohon_hubungan' => $permohonan->pemohon_hubungan ?? '',
                 'pemohon_alamat' => $permohonan->pemohon_alamat ?? '',
+                'rekomendasi' => $permohonan->rekomendasi ?? '',
                 'program_id' => $permohonan->program_id ? (string) $permohonan->program_id : '',
                 'kegiatan_id' => $permohonan->kegiatan_id ? (string) $permohonan->kegiatan_id : '',
                 'sumber_dana_id' => $permohonan->sumber_dana_id ? (string) $permohonan->sumber_dana_id : '',
+                'via_upz' => (bool) $permohonan->via_upz,
                 'asnaf_id' => $permohonan->asnaf_id ? (string) $permohonan->asnaf_id : '',
                 'perihal' => $permohonan->perihal ?? '',
                 'nominal_diajukan' => (int) ($permohonan->nominal_diajukan ?? 0),
                 'jumlah_pm' => (int) ($permohonan->jumlah_pm ?? 1),
                 'uraian' => $permohonan->uraian ?? '',
+                'mata_pencaharian' => $permohonan->mata_pencaharian ?? '',
+                'mata_pencaharian_lainnya' => $permohonan->mata_pencaharian_lainnya ?? '',
                 'penerima_manfaat_list' => $daftarPm,
                 'berkas_lama' => $permohonan->berkas->map(fn ($dok) => [
                     'id' => $dok->id,
@@ -513,28 +564,25 @@ class PermohonanController extends Controller
             'penerimaManfaat.kecamatan',
             'program:id,nama',
             'kegiatan:id,nama',
-            'sumberDana:id,nama',
-            'jenisDana:id,nama',
+            'sumberDana:id,kode,nama,jenis_dana_id',
+            'sumberDana.jenisDana:id,kode,nama',
+            'jenisDana:id,kode,nama',
             'asnaf:id,kode,nama',
             'disposisi.dariUser:id,name',
             'disposisi.keUser:id,name',
         ]);
 
         $namaBerkas = str_replace('/', '-', $permohonan->nomor).'-disposisi.pdf';
-        $urlTracking = route('publik.lacak-permohonan', ['kode_tracking' => $permohonan->kode_tracking]);
 
         return $pdfService->stream('pdf.lembar-disposisi', $namaBerkas, [
-            'judul' => 'LEMBAR DISPOSISI PERMOHONAN BANTUAN',
+            'judul' => 'LEMBAR REGISTRASI PERMOHONAN BANTUAN',
             'permohonan' => $permohonan,
             'disposisi' => $permohonan->disposisi,
-            'qr_payload' => $urlTracking,
-            'qr_label' => 'Pindai QR untuk melacak status permohonan bantuan secara publik',
+            'tampilkan_kop' => false,
         ], [
             'kertas' => 'a4',
             'orientasi' => 'portrait',
-            'tipografi' => 'sans',
-            'qr_payload' => $urlTracking,
-            'qr_label' => 'Pindai QR untuk melacak status permohonan bantuan secara publik',
+            'tipografi' => 'serif',
         ]);
     }
 

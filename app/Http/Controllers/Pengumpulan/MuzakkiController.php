@@ -3,17 +3,21 @@
 namespace App\Http\Controllers\Pengumpulan;
 
 use App\Actions\Pengumpulan\SimpanMuzakki;
+use App\Exports\TemplateImporMuzakkiExport;
 use App\Http\Controllers\Controller;
 use App\Models\Desa;
 use App\Models\Kecamatan;
 use App\Models\Muzakki;
 use App\Models\Penerimaan;
 use App\Services\IdentitasPribadiService;
+use App\Services\Impor\ImporEntitasService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
+use Maatwebsite\Excel\Facades\Excel;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 class MuzakkiController extends Controller
 {
@@ -147,5 +151,42 @@ class MuzakkiController extends Controller
             'setoran' => $setoran,
             'total_setoran_final' => $setoran->where('status', 'final')->sum('total'),
         ]);
+    }
+
+    public function imporIndex(ImporEntitasService $imporService): Response
+    {
+        return Inertia::render('pengumpulan/muzakki/impor', [
+            'riwayat' => $imporService->riwayatImpor('muzakki'),
+        ]);
+    }
+
+    public function unduhTemplate(): BinaryFileResponse
+    {
+        return Excel::download(new TemplateImporMuzakkiExport, 'template-impor-muzakki.xlsx');
+    }
+
+    public function pratinjauImpor(Request $request, ImporEntitasService $imporService): JsonResponse
+    {
+        $validated = $request->validate([
+            'berkas' => ['required', 'file', 'mimes:xlsx,xls,csv', 'max:10240'],
+        ]);
+
+        return response()->json(
+            $imporService->siapkanPratinjau('muzakki', $validated['berkas'], (int) $request->user()->id),
+        );
+    }
+
+    public function terapkanImpor(Request $request, ImporEntitasService $imporService): RedirectResponse
+    {
+        $validated = $request->validate([
+            'token' => ['required', 'string'],
+        ]);
+
+        $job = $imporService->terapkanStaging('muzakki', $validated['token'], (int) $request->user()->id);
+
+        $pesan = "Impor data muzakki selesai: {$job->baris_sukses} baris berhasil disimpan"
+            .($job->baris_gagal > 0 ? ", {$job->baris_gagal} baris gagal." : '.');
+
+        return to_route('pengumpulan.muzakki.impor.index')->with('sukses', $pesan);
     }
 }

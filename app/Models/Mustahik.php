@@ -13,6 +13,17 @@ class Mustahik extends Model
 {
     use MemilikiPembuat, SoftDeletes;
 
+    public const OPSI_MATA_PENCAHARIAN = [
+        'Karyawan',
+        'Petani',
+        'Nelayan',
+        'Penyedia Jasa',
+        'Pedagang',
+        'Peternak',
+        'Buruh Harian Lepas',
+        'Lainnya',
+    ];
+
     protected $table = 'mustahik';
 
     protected $fillable = [
@@ -28,6 +39,8 @@ class Mustahik extends Model
         'kecamatan_id',
         'desa_id',
         'penanggung_jawab',
+        'mata_pencaharian',
+        'mata_pencaharian_lainnya',
         'status_verifikasi',
         'diverifikasi_oleh',
         'waktu_verifikasi',

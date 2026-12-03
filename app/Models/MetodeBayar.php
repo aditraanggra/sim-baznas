@@ -10,6 +10,9 @@ class MetodeBayar extends Model
 {
     use MemilikiPembuat, SoftDeletes;
 
+    /** @var list<string> */
+    public const KODE_PENCAIRAN = ['TUNAI', 'TRANSFER'];
+
     protected $table = 'metode_bayar';
 
     protected $fillable = [

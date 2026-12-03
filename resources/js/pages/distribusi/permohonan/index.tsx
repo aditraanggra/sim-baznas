@@ -1,14 +1,14 @@
-import { EmptyState, PageHeader, StatusBadge } from '@/components/app';
+import { EmptyState, InputCari, PageHeader, StatusBadge } from '@/components/app';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { DataTable, type DataTableColumn } from '@/components/ui/table';
+import { useDebouncedSearch } from '@/hooks/use-debounce';
 import AppLayout from '@/layouts/app-layout';
 import { formatRupiah } from '@/lib/format';
 import { type BreadcrumbItem } from '@/types';
 import { Head, Link, router } from '@inertiajs/react';
-import { Eye, Plus, Printer, Search } from 'lucide-react';
+import { Eye, Plus, Printer } from 'lucide-react';
 import * as React from 'react';
 
 const breadcrumbs: BreadcrumbItem[] = [
@@ -55,9 +55,28 @@ export default function PermohonanIndex({ permohonan, filter, bisa_kelola }: Pro
     const [cari, setCari] = React.useState(filter.cari);
     const [status, setStatus] = React.useState(filter.status || 'semua');
 
+    const jalankanFilter = (tambahan: { cari?: string; status?: string } = {}) => {
+        const nilaiCari = tambahan.cari ?? cari;
+        const nilaiStatus = tambahan.status ?? status;
+        router.get(
+            route('distribusi.permohonan.index'),
+            {
+                cari: nilaiCari || undefined,
+                status: nilaiStatus === 'semua' ? undefined : nilaiStatus,
+            },
+            { preserveState: true, preserveScroll: true, replace: true },
+        );
+    };
+
+    const { triggerImmediate, markSynced } = useDebouncedSearch({
+        value: cari,
+        serverValue: filter.cari,
+        onSearch: (nilai) => jalankanFilter({ cari: nilai }),
+    });
+
     const terapkanFilter = (e: React.FormEvent) => {
         e.preventDefault();
-        router.get(route('distribusi.permohonan.index'), { cari, status: status === 'semua' ? '' : status }, { preserveState: true });
+        triggerImmediate(cari);
     };
 
     const kolom: DataTableColumn<PermohonanRow>[] = [
@@ -177,20 +196,24 @@ export default function PermohonanIndex({ permohonan, filter, bisa_kelola }: Pro
                 <form onSubmit={terapkanFilter} className="bg-card border-border grid gap-3 rounded-2xl border p-4 sm:grid-cols-4 sm:items-end">
                     <div className="space-y-1.5 sm:col-span-2">
                         <Label htmlFor="cari-permohonan">Cari Nomor Agenda, Kode Lacak, Pemohon, atau Penerima Manfaat</Label>
-                        <div className="relative">
-                            <Search className="text-muted-foreground absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2" aria-hidden="true" />
-                            <Input
-                                id="cari-permohonan"
-                                value={cari}
-                                onChange={(e) => setCari(e.target.value)}
-                                placeholder="No. agenda, kode tracking, atau nama..."
-                                className="h-9 pl-9"
-                            />
-                        </div>
+                        <InputCari
+                            id="cari-permohonan"
+                            value={cari}
+                            onChange={setCari}
+                            onClear={() => triggerImmediate('')}
+                            placeholder="No. agenda, kode tracking, atau nama..."
+                        />
                     </div>
                     <div className="space-y-1.5">
                         <Label htmlFor="filter-status">Tahap / Status</Label>
-                        <Select value={status} onValueChange={setStatus}>
+                        <Select
+                            value={status}
+                            onValueChange={(v) => {
+                                setStatus(v);
+                                markSynced(cari);
+                                jalankanFilter({ status: v });
+                            }}
+                        >
                             <SelectTrigger id="filter-status" className="h-9">
                                 <SelectValue />
                             </SelectTrigger>

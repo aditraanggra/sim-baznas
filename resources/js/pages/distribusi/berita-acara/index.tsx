@@ -11,6 +11,7 @@ import {
     AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
 import { Button } from '@/components/ui/button';
+import { DatePicker } from '@/components/ui/calendar';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { DataTable, type DataTableColumn } from '@/components/ui/table';
@@ -149,11 +150,10 @@ export default function BeritaAcaraPenyaluranIndex({
                     <form onSubmit={buatDraft} className="bg-card border-border grid gap-3 rounded-2xl border p-4 sm:grid-cols-4 sm:items-end">
                         <div className="space-y-1.5">
                             <Label htmlFor="ba-pny-tanggal">Tanggal Penyaluran</Label>
-                            <Input
+                            <DatePicker
                                 id="ba-pny-tanggal"
-                                type="date"
                                 value={form.data.tanggal}
-                                onChange={(e) => form.setData('tanggal', e.target.value)}
+                                onChange={(v) => form.setData('tanggal', v)}
                                 required
                             />
                             {form.errors.tanggal && <p className="text-destructive text-xs">{form.errors.tanggal}</p>}
