@@ -1,11 +1,11 @@
-import { EmptyState, InputCari, PageHeader, StatusBadge } from '@/components/app';
+import { EmptyState, InputCari, NominalRupiah, PageHeader, StatusBadge } from '@/components/app';
 import { Button } from '@/components/ui/button';
 import { BarComparisonChart, type ChartDatum } from '@/components/ui/chart';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { DataTable, type DataTableColumn } from '@/components/ui/table';
 import { useDebouncedValue } from '@/hooks/use-debounce';
 import AppLayout from '@/layouts/app-layout';
-import { formatAngka, formatRupiah } from '@/lib/format';
+import { formatAngka, formatOrang, formatRupiah } from '@/lib/format';
 import { type BreadcrumbItem, type SharedData } from '@/types';
 import { Head, Link, router, usePage } from '@inertiajs/react';
 import { CheckSquare, HandHeart, Inbox, MapPin, Plus, Users, Wallet } from 'lucide-react';
@@ -149,15 +149,15 @@ export default function DasborPendistribusian({
         },
         {
             id: 'pm',
-            header: 'Jumlah PM',
+            header: 'Penerima Manfaat',
             align: 'right',
-            cell: (r) => <span className="tabular-nums">{formatAngka(r.jumlah_pm)}</span>,
+            cell: (r) => <span className="whitespace-nowrap tabular-nums">{formatOrang(r.jumlah_pm)}</span>,
         },
         {
             id: 'nominal',
             header: 'Total Realisasi',
             align: 'right',
-            cell: (r) => <span className="font-semibold tabular-nums">{formatRupiah(r.total_nominal)}</span>,
+            cell: (r) => <span className="font-semibold whitespace-nowrap tabular-nums">{formatRupiah(r.total_nominal)}</span>,
         },
     ];
 
@@ -180,15 +180,15 @@ export default function DasborPendistribusian({
         },
         {
             id: 'pm',
-            header: 'Jumlah PM',
+            header: 'Penerima Manfaat',
             align: 'right',
-            cell: (r) => <span className="tabular-nums">{formatAngka(r.jumlah_pm)}</span>,
+            cell: (r) => <span className="whitespace-nowrap tabular-nums">{formatOrang(r.jumlah_pm)}</span>,
         },
         {
             id: 'nominal',
             header: 'Total Realisasi',
             align: 'right',
-            cell: (r) => <span className="font-semibold tabular-nums">{formatRupiah(r.total_nominal)}</span>,
+            cell: (r) => <span className="font-semibold whitespace-nowrap tabular-nums">{formatRupiah(r.total_nominal)}</span>,
         },
     ];
 
@@ -244,32 +244,33 @@ export default function DasborPendistribusian({
                     }
                 />
 
-                <div className={bisa_lihat_saldo_dana ? 'grid gap-4 sm:grid-cols-2 lg:grid-cols-4' : 'grid gap-4 sm:grid-cols-3'}>
-                    <div className="bg-card border-border rounded-2xl border p-4">
+                <div className={bisa_lihat_saldo_dana ? 'grid gap-4 sm:grid-cols-2 xl:grid-cols-4' : 'grid gap-4 sm:grid-cols-3'}>
+                    <div className="bg-card border-border min-w-0 rounded-2xl border p-4">
                         <div className="flex items-center justify-between">
                             <span className="text-muted-foreground text-xs font-medium">Realisasi Tahun {tahun_aktif}</span>
                             <HandHeart className="text-primary h-4 w-4" aria-hidden="true" />
                         </div>
-                        <p className="text-foreground mt-2 text-2xl font-semibold tabular-nums">
-                            {formatRupiah(ringkasan.total_dicairkan_tahun, true)}
-                        </p>
+                        <div className="text-foreground mt-2">
+                            <NominalRupiah nilai={ringkasan.total_dicairkan_tahun} />
+                        </div>
                         <p className="text-muted-foreground mt-1 text-xs">
                             Dari {formatAngka(ringkasan.jumlah_penyaluran_tahun)} penyaluran dicairkan
                         </p>
                     </div>
 
-                    <div className="bg-card border-border rounded-2xl border p-4">
+                    <div className="bg-card border-border min-w-0 rounded-2xl border p-4">
                         <div className="flex items-center justify-between">
                             <span className="text-muted-foreground text-xs font-medium">Penerima Manfaat ({tahun_aktif})</span>
                             <Users className="text-success h-4 w-4" aria-hidden="true" />
                         </div>
                         <p className="text-foreground mt-2 text-2xl font-semibold tabular-nums">
                             {formatAngka(ringkasan.jumlah_pm_tahun)}
+                            <span className="text-muted-foreground ml-1.5 text-sm font-medium">orang</span>
                         </p>
-                        <p className="text-muted-foreground mt-1 text-xs">Total PM yang menerima bantuan tahun ini</p>
+                        <p className="text-muted-foreground mt-1 text-xs">Total penerima manfaat yang menerima bantuan tahun ini</p>
                     </div>
 
-                    <div className="bg-card border-border rounded-2xl border p-4">
+                    <div className="bg-card border-border min-w-0 rounded-2xl border p-4">
                         <div className="flex items-center justify-between">
                             <span className="text-muted-foreground text-xs font-medium">Permohonan Aktif</span>
                             <CheckSquare className="text-warning h-4 w-4" aria-hidden="true" />
@@ -281,16 +282,16 @@ export default function DasborPendistribusian({
                     </div>
 
                     {bisa_lihat_saldo_dana && ringkasan_saldo && (
-                        <div className="bg-card border-border rounded-2xl border p-4">
+                        <div className="bg-card border-border min-w-0 rounded-2xl border p-4">
                             <div className="flex items-center justify-between">
                                 <span className="text-muted-foreground text-xs font-medium">Sisa Saldo Dana</span>
                                 <Wallet className="text-muted-foreground h-4 w-4" aria-hidden="true" />
                             </div>
-                            <p className="text-foreground mt-2 text-2xl font-semibold tabular-nums">
-                                {formatRupiah(ringkasan_saldo.sisa_saldo ?? ringkasan_saldo.saldo_tersedia, true)}
-                            </p>
+                            <div className="text-foreground mt-2">
+                                <NominalRupiah nilai={ringkasan_saldo.sisa_saldo ?? ringkasan_saldo.saldo_tersedia} />
+                            </div>
                             <p className="text-muted-foreground mt-1 text-xs">
-                                {formatAngka(ringkasan.penerima_terverifikasi)} penerima manfaat terverifikasi
+                                {formatOrang(ringkasan.penerima_terverifikasi)} terverifikasi
                             </p>
                         </div>
                     )}
@@ -313,11 +314,11 @@ export default function DasborPendistribusian({
                             {saldo_sumber_dana.map((s) => {
                                 const sisa = s.sisa_saldo ?? s.saldo_tersedia;
                                 return (
-                                    <div key={s.sumber_dana_id} className="border-border bg-surface-subtle rounded-xl border p-3">
+                                    <div key={s.sumber_dana_id} className="border-border bg-surface-subtle min-w-0 rounded-xl border p-3">
                                         <p className="text-muted-foreground truncate text-xs">{s.nama}</p>
-                                        <p className={`mt-1 text-sm font-semibold tabular-nums ${sisa < 0 ? 'text-destructive' : 'text-foreground'}`}>
-                                            {formatRupiah(sisa, true)}
-                                        </p>
+                                        <div className="mt-1">
+                                            <NominalRupiah nilai={sisa} varian="subkartu" className={sisa < 0 ? 'text-destructive' : 'text-foreground'} />
+                                        </div>
                                     </div>
                                 );
                             })}
@@ -450,7 +451,7 @@ export default function DasborPendistribusian({
                                             {item.nomor}
                                         </Link>
                                         <p className="text-muted-foreground text-xs">
-                                            {item.pemohon_nama ?? item.penerima_manfaat ?? '-'} ({item.jumlah_pm} PM) · {item.program ?? '-'}
+                                            {item.pemohon_nama ?? item.penerima_manfaat ?? '-'} ({formatOrang(item.jumlah_pm)}) · {item.program ?? '-'}
                                             {item.sumber_dana ? ` · ${item.sumber_dana}` : ''}
                                         </p>
                                     </div>

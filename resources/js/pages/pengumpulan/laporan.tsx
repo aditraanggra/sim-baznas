@@ -1,4 +1,4 @@
-import { PageHeader, PemilihPeriode, type PeriodeFilter } from '@/components/app';
+import { NominalRupiah, PageHeader, PemilihPeriode, type PeriodeFilter } from '@/components/app';
 import { Button } from '@/components/ui/button';
 import { LineTrendChart, type ChartDatum } from '@/components/ui/chart';
 import { Label } from '@/components/ui/label';
@@ -124,7 +124,7 @@ export default function LaporanPenerimaan({ laporan, filter, opsi }: Props) {
                     <PemilihPeriode value={laporan.periode} onChange={(p) => perbarui(p, filter)} />
 
                     <div className="grid gap-3 border-t pt-3 sm:grid-cols-2 lg:grid-cols-4">
-                        <div className="space-y-1">
+                        <div className="flex flex-col gap-1.5">
                             <Label htmlFor="lap-jenis-dana">Jenis Dana</Label>
                             <Select
                                 value={filter.jenis_dana_id || 'semua'}
@@ -144,7 +144,7 @@ export default function LaporanPenerimaan({ laporan, filter, opsi }: Props) {
                             </Select>
                         </div>
 
-                        <div className="space-y-1">
+                        <div className="flex flex-col gap-1.5">
                             <Label htmlFor="lap-sumber-dana">Sumber Dana</Label>
                             <Select
                                 value={filter.sumber_dana_id || 'semua'}
@@ -164,7 +164,7 @@ export default function LaporanPenerimaan({ laporan, filter, opsi }: Props) {
                             </Select>
                         </div>
 
-                        <div className="space-y-1">
+                        <div className="flex flex-col gap-1.5">
                             <Label htmlFor="lap-upz">UPZ</Label>
                             <Select
                                 value={filter.upz_id || 'semua'}
@@ -184,7 +184,7 @@ export default function LaporanPenerimaan({ laporan, filter, opsi }: Props) {
                             </Select>
                         </div>
 
-                        <div className="space-y-1">
+                        <div className="flex flex-col gap-1.5">
                             <Label htmlFor="lap-metode">Metode Bayar</Label>
                             <Select
                                 value={filter.metode_bayar_id || 'semua'}
@@ -206,16 +206,20 @@ export default function LaporanPenerimaan({ laporan, filter, opsi }: Props) {
                     </div>
                 </div>
 
-                <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-                    <div className="bg-card border-border rounded-xl border p-4">
+                <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+                    <div className="bg-card border-border min-w-0 rounded-xl border p-4">
                         <p className="text-muted-foreground text-xs font-medium">Total Penerimaan</p>
-                        <p className="text-foreground mt-1 text-xl font-semibold tabular-nums">{formatRupiah(laporan.total_nominal)}</p>
+                        <div className="text-foreground mt-1">
+                            <NominalRupiah nilai={laporan.total_nominal} />
+                        </div>
                         <p className="text-muted-foreground mt-1 text-xs">{formatAngka(laporan.jumlah_transaksi)} transaksi final</p>
                     </div>
                     {laporan.per_jenis_dana.slice(0, 3).map((jd) => (
-                        <div key={jd.id} className="bg-card border-border rounded-xl border p-4">
+                        <div key={jd.id} className="bg-card border-border min-w-0 rounded-xl border p-4">
                             <p className="text-muted-foreground text-xs font-medium">Dana {jd.nama}</p>
-                            <p className="text-foreground mt-1 text-xl font-semibold tabular-nums">{formatRupiah(jd.total)}</p>
+                            <div className="text-foreground mt-1">
+                                <NominalRupiah nilai={jd.total} varian="subkartu" />
+                            </div>
                         </div>
                     ))}
                 </div>

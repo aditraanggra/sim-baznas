@@ -20,7 +20,7 @@ class SimpanTemplateSurat extends Action
     {
         $user = Auth::user();
         if (! $user || ! $this->akses->bolehKelolaSurat($user)) {
-            throw new AuthorizationException('Anda tidak memiliki wewenang mengelola template surat.');
+            throw new AuthorizationException('Anda tidak memiliki wewenang mengelola templat surat.');
         }
 
         $id = ! empty($data['id']) ? (int) $data['id'] : null;

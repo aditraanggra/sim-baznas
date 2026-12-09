@@ -49,7 +49,7 @@ export function DialogUbahBeritaAcara({ target, onClose, url }: DialogProps) {
         <Dialog open={Boolean(target)} onOpenChange={(open) => !open && onClose()}>
             <DialogContent>
                 <DialogHeader>
-                    <DialogTitle>Ubah Draft {target?.nomor}</DialogTitle>
+                    <DialogTitle>Ubah Draf {target?.nomor}</DialogTitle>
                     <DialogDescription>
                         Total dan jumlah transaksi dihitung ulang dari transaksi tanggal {target?.tanggal_tampil} saat disimpan.
                     </DialogDescription>
@@ -113,8 +113,8 @@ export function DialogBatalkanBeritaAcara({ target, onClose, url }: DialogProps)
                     <DialogTitle>Batalkan Berita Acara {target?.nomor}?</DialogTitle>
                     <DialogDescription>
                         {final
-                            ? `Berita acara final akan dibatalkan dan penguncian tanggal ${target?.tanggal_tampil} dibuka. Tindakan ini tercatat di audit log.`
-                            : `Draft berita acara akan dibatalkan. Tanggal ${target?.tanggal_tampil} dapat dibuatkan berita acara baru.`}
+                            ? `Berita acara final akan dibatalkan dan penguncian tanggal ${target?.tanggal_tampil} dibuka. Tindakan ini tercatat di riwayat aktivitas.`
+                            : `Draf berita acara akan dibatalkan. Tanggal ${target?.tanggal_tampil} dapat dibuatkan berita acara baru.`}
                     </DialogDescription>
                 </DialogHeader>
                 <form onSubmit={batalkan} className="space-y-4">

@@ -11,9 +11,11 @@ use App\Models\JenisDana;
 use App\Models\JenisDokumen;
 use App\Models\JenisSurat;
 use App\Models\JenisUpz;
+use App\Models\KategoriAset;
 use App\Models\KategoriDokumen;
 use App\Models\Kecamatan;
 use App\Models\Kegiatan;
+use App\Models\KondisiAset;
 use App\Models\MetodeBayar;
 use App\Models\Program;
 use App\Models\RekeningBank;
@@ -265,7 +267,7 @@ class MasterDataRegistry
             ],
             'jenis_surat' => [
                 'label' => 'Jenis Surat',
-                'deskripsi' => 'Kategori surat dinas keluar dan template format nomornya.',
+                'deskripsi' => 'Kategori surat dinas keluar dan templat format nomornya.',
                 'model' => JenisSurat::class,
                 'urutan_default' => 'kode',
                 'kolom' => [
@@ -282,7 +284,7 @@ class MasterDataRegistry
                 ],
             ],
             'kategori_dokumen' => [
-                'label' => 'Kategori Dokumen PKP',
+                'label' => 'Kategori Dokumen Perencanaan & Pelaporan',
                 'deskripsi' => 'Kategori arsip resmi BAZNAS (RKAT, RENJA, RENSTRA, Laporan Kinerja, Laporan Keuangan, SOP).',
                 'model' => KategoriDokumen::class,
                 'urutan_default' => 'urutan',
@@ -294,6 +296,40 @@ class MasterDataRegistry
                 'aturan' => fn (?int $id) => [
                     'kode' => ['required', 'string', 'max:32', Rule::unique('kategori_dokumen', 'kode')->ignore($id)],
                     'nama' => ['required', 'string', 'max:128', Rule::unique('kategori_dokumen', 'nama')->ignore($id)],
+                    'urutan' => ['required', 'integer', 'min:0', 'max:999'],
+                ],
+            ],
+            'kategori_aset' => [
+                'label' => 'Kategori Aset',
+                'deskripsi' => 'Kelompok aset beserta masa manfaat ekonomis (bulan) dan nilai residu default (%).',
+                'model' => KategoriAset::class,
+                'urutan_default' => 'kode',
+                'kolom' => [
+                    ['key' => 'kode', 'label' => 'Kode', 'type' => 'text', 'required' => true, 'max' => 24],
+                    ['key' => 'nama', 'label' => 'Nama Kategori Aset', 'type' => 'text', 'required' => true, 'max' => 128],
+                    ['key' => 'umur_ekonomis_bulan', 'label' => 'Umur Ekonomis (Bulan, 0 = Tanah)', 'type' => 'number', 'required' => true],
+                    ['key' => 'nilai_residu_persen', 'label' => 'Nilai Residu Default (%)', 'type' => 'number', 'required' => true],
+                ],
+                'aturan' => fn (?int $id) => [
+                    'kode' => ['required', 'string', 'max:24', Rule::unique('kategori_aset', 'kode')->ignore($id)],
+                    'nama' => ['required', 'string', 'max:128', Rule::unique('kategori_aset', 'nama')->ignore($id)],
+                    'umur_ekonomis_bulan' => ['required', 'integer', 'min:0', 'max:600'],
+                    'nilai_residu_persen' => ['required', 'integer', 'min:0', 'max:100'],
+                ],
+            ],
+            'kondisi_aset' => [
+                'label' => 'Kondisi Aset',
+                'deskripsi' => 'Status kondisi fisik inventaris dan aset lembaga.',
+                'model' => KondisiAset::class,
+                'urutan_default' => 'urutan',
+                'kolom' => [
+                    ['key' => 'kode', 'label' => 'Kode', 'type' => 'text', 'required' => true, 'max' => 24],
+                    ['key' => 'nama', 'label' => 'Nama Kondisi', 'type' => 'text', 'required' => true, 'max' => 64],
+                    ['key' => 'urutan', 'label' => 'Urutan', 'type' => 'number', 'required' => true],
+                ],
+                'aturan' => fn (?int $id) => [
+                    'kode' => ['required', 'string', 'max:24', Rule::unique('kondisi_aset', 'kode')->ignore($id)],
+                    'nama' => ['required', 'string', 'max:64', Rule::unique('kondisi_aset', 'nama')->ignore($id)],
                     'urutan' => ['required', 'integer', 'min:0', 'max:999'],
                 ],
             ],

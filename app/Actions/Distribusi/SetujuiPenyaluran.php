@@ -37,7 +37,7 @@ class SetujuiPenyaluran extends Action
 
             if ($penyaluran->status !== 'draft') {
                 throw ValidationException::withMessages([
-                    'status' => 'Hanya draft penyaluran yang dapat disetujui.',
+                    'status' => 'Hanya draf penyaluran yang dapat disetujui.',
                 ]);
             }
 
@@ -98,7 +98,7 @@ class SetujuiPenyaluran extends Action
                     $penyaluran->petugas_id,
                     'penyaluran_disetujui',
                     "Penyaluran {$penyaluran->nomor} Disetujui",
-                    'Draft penyaluran telah disetujui dan siap dicairkan.',
+                    'Draf penyaluran telah disetujui dan siap dicairkan.',
                     '/distribusi/penyaluran',
                     Penyaluran::class,
                     $penyaluran->id,

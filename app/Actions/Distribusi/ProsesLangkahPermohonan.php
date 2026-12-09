@@ -612,7 +612,7 @@ class ProsesLangkahPermohonan extends Action
 
         if ($permohonan->status_kode !== 'proses_staf') {
             throw ValidationException::withMessages([
-                'status_kode' => 'Permintaan dana ke Keuangan hanya dicatat pada tahap Staff Pendis/Pendag.',
+                'status_kode' => 'Permintaan dana ke Bagian Keuangan hanya dicatat pada tahap Staf Pendistribusian & Pendayagunaan.',
             ]);
         }
 
@@ -621,7 +621,7 @@ class ProsesLangkahPermohonan extends Action
             'status_kode' => 'proses_staf',
             'status_publik' => 'disetujui',
             'judul_publik' => Permohonan::judulPublikUntuk('disetujui'),
-            'keterangan_internal' => $data['catatan'] ?? 'Staff mengajukan permintaan pencairan dana ke Bagian Keuangan.',
+            'keterangan_internal' => $data['catatan'] ?? 'Staf mengajukan permintaan pencairan dana ke Bagian Keuangan.',
             'keterangan_publik' => 'Pengajuan pencairan dana sedang diproses bersama Bagian Keuangan.',
             'user_id' => $user->id,
             'waktu' => now(),
@@ -637,11 +637,11 @@ class ProsesLangkahPermohonan extends Action
      */
     private function langkah6Ke7DanaTersedia(Permohonan $permohonan, User $user, array $data): Permohonan
     {
-        $this->pastikanPeran($user, ['staf_pendistribusian', 'staf_pendayagunaan', 'kabag_pendis_pendag', 'admin'], 'penandaan Dana Tersedia oleh Staff Pendis/Pendag');
+        $this->pastikanPeran($user, ['staf_pendistribusian', 'staf_pendayagunaan', 'kabag_pendis_pendag', 'admin'], 'penandaan Dana Tersedia oleh Staf Pendistribusian & Pendayagunaan');
 
         if ($permohonan->status_kode !== 'proses_staf') {
             throw ValidationException::withMessages([
-                'status_kode' => 'Dana Tersedia hanya dapat ditandai setelah ACC Ketua pada tahap Staff Pendis/Pendag.',
+                'status_kode' => 'Dana Tersedia hanya dapat ditandai setelah disetujui Ketua pada tahap Staf Pendistribusian & Pendayagunaan.',
             ]);
         }
 
@@ -676,7 +676,7 @@ class ProsesLangkahPermohonan extends Action
             'status_kode' => 'dana_tersedia',
             'status_publik' => 'disetujui',
             'judul_publik' => 'Dana Tersedia untuk Pencairan',
-            'keterangan_internal' => $data['catatan'] ?? 'Staff Pendis/Pendag menandai dana tersedia dari Bagian Keuangan.',
+            'keterangan_internal' => $data['catatan'] ?? 'Staf Pendistribusian & Pendayagunaan menandai dana tersedia dari Bagian Keuangan.',
             'keterangan_publik' => 'Dana bantuan sudah tersedia dan siap diserahkan kepada penerima manfaat.',
             'user_id' => $user->id,
             'waktu' => now(),

@@ -1,4 +1,4 @@
-import { EmptyState, PageHeader, PemilihPeriode, type PeriodeFilter } from '@/components/app';
+import { EmptyState, NominalRupiah, PageHeader, PemilihPeriode, type PeriodeFilter } from '@/components/app';
 import { Button } from '@/components/ui/button';
 import { BarComparisonChart, LineTrendChart, type ChartDatum } from '@/components/ui/chart';
 import { Label } from '@/components/ui/label';
@@ -138,13 +138,13 @@ export default function LaporanPendistribusian({ laporan, filter, program_list, 
                     <PemilihPeriode value={laporan.periode} onChange={(p) => perbarui(p)} />
 
                     <div className="grid gap-3 sm:grid-cols-4">
-                        <div className="space-y-1.5">
+                        <div className="flex flex-col gap-1.5">
                             <Label htmlFor="lap-sub">Sub Bidang</Label>
                             <Select
                                 value={filter.sub_bidang || 'semua'}
                                 onValueChange={(v) => perbarui(laporan.periode, { ...filter, sub_bidang: v === 'semua' ? '' : v })}
                             >
-                                <SelectTrigger id="lap-sub">
+                                <SelectTrigger id="lap-sub" className="h-9">
                                     <SelectValue />
                                 </SelectTrigger>
                                 <SelectContent>
@@ -155,13 +155,13 @@ export default function LaporanPendistribusian({ laporan, filter, program_list, 
                             </Select>
                         </div>
 
-                        <div className="space-y-1.5">
+                        <div className="flex flex-col gap-1.5">
                             <Label htmlFor="lap-program">Program</Label>
                             <Select
                                 value={filter.program_id || 'semua'}
                                 onValueChange={(v) => perbarui(laporan.periode, { ...filter, program_id: v === 'semua' ? '' : v })}
                             >
-                                <SelectTrigger id="lap-program">
+                                <SelectTrigger id="lap-program" className="h-9">
                                     <SelectValue />
                                 </SelectTrigger>
                                 <SelectContent>
@@ -175,13 +175,13 @@ export default function LaporanPendistribusian({ laporan, filter, program_list, 
                             </Select>
                         </div>
 
-                        <div className="space-y-1.5">
+                        <div className="flex flex-col gap-1.5">
                             <Label htmlFor="lap-asnaf">Asnaf</Label>
                             <Select
                                 value={filter.asnaf_id || 'semua'}
                                 onValueChange={(v) => perbarui(laporan.periode, { ...filter, asnaf_id: v === 'semua' ? '' : v })}
                             >
-                                <SelectTrigger id="lap-asnaf">
+                                <SelectTrigger id="lap-asnaf" className="h-9">
                                     <SelectValue />
                                 </SelectTrigger>
                                 <SelectContent>
@@ -195,13 +195,13 @@ export default function LaporanPendistribusian({ laporan, filter, program_list, 
                             </Select>
                         </div>
 
-                        <div className="space-y-1.5">
+                        <div className="flex flex-col gap-1.5">
                             <Label htmlFor="lap-kecamatan">Kecamatan</Label>
                             <Select
                                 value={filter.kecamatan_id || 'semua'}
                                 onValueChange={(v) => perbarui(laporan.periode, { ...filter, kecamatan_id: v === 'semua' ? '' : v })}
                             >
-                                <SelectTrigger id="lap-kecamatan">
+                                <SelectTrigger id="lap-kecamatan" className="h-9">
                                     <SelectValue />
                                 </SelectTrigger>
                                 <SelectContent>
@@ -217,18 +217,23 @@ export default function LaporanPendistribusian({ laporan, filter, program_list, 
                     </div>
                 </div>
 
-                <div className="grid gap-4 sm:grid-cols-3">
-                    <div className="bg-card border-border rounded-2xl border p-4">
+                <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                    <div className="bg-card border-border min-w-0 rounded-2xl border p-4">
                         <p className="text-muted-foreground text-xs font-medium">Total Penyaluran</p>
-                        <p className="text-foreground mt-1.5 text-2xl font-semibold tabular-nums">{formatRupiah(laporan.total_nominal)}</p>
+                        <div className="text-foreground mt-1.5">
+                            <NominalRupiah nilai={laporan.total_nominal} />
+                        </div>
                     </div>
-                    <div className="bg-card border-border rounded-2xl border p-4">
+                    <div className="bg-card border-border min-w-0 rounded-2xl border p-4">
                         <p className="text-muted-foreground text-xs font-medium">Jumlah Transaksi</p>
                         <p className="text-foreground mt-1.5 text-2xl font-semibold tabular-nums">{formatAngka(laporan.jumlah_transaksi)}</p>
                     </div>
-                    <div className="bg-card border-border rounded-2xl border p-4">
+                    <div className="bg-card border-border min-w-0 rounded-2xl border p-4">
                         <p className="text-muted-foreground text-xs font-medium">Penerima Manfaat Terbantu</p>
-                        <p className="text-foreground mt-1.5 text-2xl font-semibold tabular-nums">{formatAngka(laporan.jumlah_mustahik)}</p>
+                        <p className="text-foreground mt-1.5 text-2xl font-semibold tabular-nums">
+                            {formatAngka(laporan.jumlah_mustahik)}
+                            <span className="text-muted-foreground ml-1.5 text-sm font-medium">orang</span>
+                        </p>
                     </div>
                 </div>
 

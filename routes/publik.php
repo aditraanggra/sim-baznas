@@ -3,6 +3,8 @@
 use App\Http\Controllers\Publik\BerandaPublikController;
 use App\Http\Controllers\Publik\PortalPimpinanController;
 use App\Http\Controllers\Publik\TrackingPermohonanController;
+use App\Http\Controllers\Publik\VerifikasiAsetController;
+use App\Http\Controllers\Publik\VerifikasiKinerjaController;
 use App\Http\Controllers\Publik\VerifikasiKwitansiController;
 use App\Http\Controllers\Publik\VerifikasiSkUpzController;
 use App\Http\Controllers\Publik\VerifikasiSuratController;
@@ -20,6 +22,14 @@ Route::prefix('publik')->name('publik.')->group(function () {
     Route::get('verifikasi-surat/{uuid}', [VerifikasiSuratController::class, 'show'])
         ->middleware('throttle:30,1')
         ->name('verifikasi-surat');
+
+    Route::get('verifikasi-kinerja/{uuid}', [VerifikasiKinerjaController::class, 'show'])
+        ->middleware('throttle:30,1')
+        ->name('verifikasi-kinerja');
+
+    Route::get('verifikasi-aset/{uuid}', [VerifikasiAsetController::class, 'show'])
+        ->middleware('throttle:30,1')
+        ->name('verifikasi-aset');
 
     Route::get('verifikasi-sk-upz', [VerifikasiSkUpzController::class, 'index'])
         ->middleware('throttle:20,1')

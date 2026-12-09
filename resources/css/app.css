@@ -164,6 +164,7 @@
     --sidebar-accent-foreground: #101828;
     --sidebar-border: #E7EAF1;
     --sidebar-ring: #259148;
+    --motion-ease-out-expo: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .dark {
@@ -232,6 +233,78 @@
     button:disabled,
     [aria-disabled='true'] {
         cursor: not-allowed;
+    }
+}
+
+@layer utilities {
+    [class*='space-y-'] > [data-slot='select-trigger']:has(+ select[aria-hidden='true']:last-child) {
+        margin-block-end: 0;
+    }
+}
+
+@keyframes sisf-enter-desktop {
+    from {
+        opacity: 0;
+        transform: translate3d(0, 12px, 0);
+    }
+
+    to {
+        opacity: 1;
+        transform: translate3d(0, 0, 0);
+    }
+}
+
+@keyframes sisf-enter-mobile {
+    from {
+        opacity: 0;
+        transform: translate3d(0, 8px, 0);
+    }
+
+    to {
+        opacity: 1;
+        transform: translate3d(0, 0, 0);
+    }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    .motion-enter {
+        animation: sisf-enter-mobile 0.8s var(--motion-ease-out-expo) both;
+    }
+
+    @media (min-width: 640px) {
+        .motion-enter {
+            animation-name: sisf-enter-desktop;
+        }
+
+        .motion-enter-stagger-1 {
+            animation-delay: 0.08s;
+        }
+
+        .motion-enter-stagger-2 {
+            animation-delay: 0.16s;
+        }
+
+        .motion-enter-stagger-3 {
+            animation-delay: 0.24s;
+        }
+
+        .motion-enter-stagger-4 {
+            animation-delay: 0.32s;
+        }
+    }
+
+    .motion-pressable {
+        transition-property: color, background-color, border-color, box-shadow, transform;
+        transition-duration: 0.25s;
+        transition-timing-function: var(--motion-ease-out-expo);
+    }
+
+    .motion-pressable:hover:not(:disabled) {
+        transform: scale(1.01);
+    }
+
+    .motion-pressable:active:not(:disabled) {
+        transform: scale(0.99);
     }
 }
 

@@ -49,8 +49,8 @@ export default function Impor({ tahun_default, draft }: { tahun_default: number;
                     <h1 className="text-lg font-semibold">Impor RKAT dari Excel</h1>
                     <PenandaLangkah aktif={1} />
                     <p className="text-muted-foreground text-sm">
-                        Template yang dikenali: <strong>Rencana 2022-2031</strong> (sheet A1-A7, kolom <code>Tahun YYYY</code>). Pilih tahun yang akan
-                        diambil dari berkas. Impor ulang tidak menggandakan data.
+                        Templat Excel yang dikenali: <strong>Rencana 2022-2031</strong> (lembar A1 sampai A7, kolom <code>Tahun YYYY</code>). Pilih tahun
+                        yang akan diambil dari berkas. Impor ulang tidak menggandakan data.
                     </p>
 
                     <form onSubmit={kirim} className="grid gap-3 md:max-w-xl">
@@ -101,7 +101,7 @@ export default function Impor({ tahun_default, draft }: { tahun_default: number;
                 </section>
 
                 <section className="overflow-x-auto rounded-xl border">
-                    <h2 className="p-3 font-semibold">Draft yang dapat menjadi tujuan impor ulang</h2>
+                    <h2 className="p-3 font-semibold">Versi Draf yang dapat menjadi tujuan impor ulang</h2>
                     <table className="w-full text-sm">
                         <thead className="bg-muted/50 text-left">
                             <tr>
@@ -114,7 +114,7 @@ export default function Impor({ tahun_default, draft }: { tahun_default: number;
                             {draft.length === 0 && (
                                 <tr className="border-t">
                                     <td colSpan={3} className="text-muted-foreground px-3 py-2">
-                                        Belum ada versi Draft.
+                                        Belum ada versi Draf.
                                     </td>
                                 </tr>
                             )}

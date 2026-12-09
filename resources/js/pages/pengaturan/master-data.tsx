@@ -63,7 +63,7 @@ export default function MasterData({ jenis_aktif, cari, daftar_jenis, skema, ops
 
     const breadcrumbs: BreadcrumbItem[] = [
         { title: 'Administrasi Sistem', href: '/pengaturan/pengguna' },
-        { title: 'Master Data', href: `/pengaturan/master-data?jenis=${jenis_aktif}` },
+        { title: 'Data Referensi', href: `/pengaturan/master-data?jenis=${jenis_aktif}` },
     ];
 
     const buatNilaiAwal = React.useCallback(
@@ -205,11 +205,11 @@ export default function MasterData({ jenis_aktif, cari, daftar_jenis, skema, ops
 
     return (
         <AppLayout breadcrumbs={breadcrumbs}>
-            <Head title={`Master Data: ${skema.label}`} />
+            <Head title={`Data Referensi: ${skema.label}`} />
 
             <div className="mx-auto flex w-full max-w-[1440px] flex-1 flex-col gap-5 p-4 sm:p-6">
                 <PageHeader
-                    title={`Master Data: ${skema.label}`}
+                    title={`Data Referensi: ${skema.label}`}
                     description={skema.deskripsi}
                     breadcrumbs={breadcrumbs}
                     actions={
@@ -222,23 +222,25 @@ export default function MasterData({ jenis_aktif, cari, daftar_jenis, skema, ops
 
                 <div className="bg-card border-border flex flex-col gap-3 rounded-xl border p-4 sm:flex-row sm:items-end sm:justify-between">
                     <div className="flex flex-1 flex-wrap items-end gap-3">
-                        <div className="w-full space-y-1.5 sm:w-64">
-                            <Label htmlFor="pilih-jenis-master">Kelompok Master Data</Label>
-                            <Select
-                                value={jenis_aktif}
-                                onValueChange={(nilai) => router.get(route('pengaturan.master-data'), { jenis: nilai }, { preserveState: false })}
-                            >
-                                <SelectTrigger id="pilih-jenis-master" className="h-9">
-                                    <SelectValue />
-                                </SelectTrigger>
-                                <SelectContent>
-                                    {daftar_jenis.map((item) => (
-                                        <SelectItem key={item.kode} value={item.kode}>
-                                            {item.label}
-                                        </SelectItem>
-                                    ))}
-                                </SelectContent>
-                            </Select>
+                        <div className="flex w-full flex-col gap-1.5 sm:w-64">
+                            <Label htmlFor="pilih-jenis-master">Kelompok Data Referensi</Label>
+                            <div>
+                                <Select
+                                    value={jenis_aktif}
+                                    onValueChange={(nilai) => router.get(route('pengaturan.master-data'), { jenis: nilai }, { preserveState: false })}
+                                >
+                                    <SelectTrigger id="pilih-jenis-master" className="h-9">
+                                        <SelectValue />
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                        {daftar_jenis.map((item) => (
+                                            <SelectItem key={item.kode} value={item.kode}>
+                                                {item.label}
+                                            </SelectItem>
+                                        ))}
+                                    </SelectContent>
+                                </Select>
+                            </div>
                         </div>
 
                         <form
@@ -248,7 +250,7 @@ export default function MasterData({ jenis_aktif, cari, daftar_jenis, skema, ops
                                 triggerImmediate(kataCari);
                             }}
                         >
-                            <div className="flex-1 space-y-1.5">
+                            <div className="flex flex-1 flex-col gap-1.5">
                                 <Label htmlFor="cari-master">Cari Kode atau Nama</Label>
                                 <InputCari
                                     id="cari-master"
@@ -269,7 +271,7 @@ export default function MasterData({ jenis_aktif, cari, daftar_jenis, skema, ops
                     columns={kolomTabel}
                     data={data}
                     keyExtractor={(baris) => String(baris.id)}
-                    emptyMessage={`Belum ada data untuk master ${skema.label}.`}
+                    emptyMessage={`Belum ada data referensi untuk ${skema.label}.`}
                     emptyAction={
                         <Button type="button" onClick={bukaTambah} className="h-9">
                             Tambah {skema.label}
@@ -282,7 +284,7 @@ export default function MasterData({ jenis_aktif, cari, daftar_jenis, skema, ops
                 <SheetContent className="w-full overflow-y-auto sm:max-w-[520px]">
                     <SheetHeader>
                         <SheetTitle>{form.data.id ? `Ubah ${skema.label}` : `Tambah ${skema.label}`}</SheetTitle>
-                        <SheetDescription>Perubahan master data tercatat otomatis di audit log.</SheetDescription>
+                        <SheetDescription>Perubahan data referensi tercatat otomatis di riwayat aktivitas.</SheetDescription>
                     </SheetHeader>
 
                     <form onSubmit={kirimSimpan} className="mt-5 space-y-4">
@@ -362,7 +364,7 @@ export default function MasterData({ jenis_aktif, cari, daftar_jenis, skema, ops
                 <AlertDialogContent>
                     <AlertDialogHeader>
                         <AlertDialogTitle>
-                            {targetToggle?.aktif ? 'Nonaktifkan Master Data?' : 'Aktifkan Kembali Master Data?'}
+                            {targetToggle?.aktif ? 'Nonaktifkan Data Referensi?' : 'Aktifkan Kembali Data Referensi?'}
                         </AlertDialogTitle>
                         <AlertDialogDescription>
                             Data yang dinonaktifkan tetap dipertahankan untuk menjaga keutuhan riwayat transaksi dan tidak dapat dihapus permanen.

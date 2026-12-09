@@ -50,7 +50,7 @@ export default function SuratKeluarForm({ surat, surat_masuk_awal_id, jenis_list
     const breadcrumbs: BreadcrumbItem[] = [
         { title: 'SDM, Administrasi & Umum', href: '/umum' },
         { title: 'Surat Keluar', href: '/umum/surat/keluar' },
-        { title: isEdit ? 'Ubah Draft' : 'Buat Surat Keluar', href: '#' },
+        { title: isEdit ? 'Ubah Draf' : 'Buat Surat Keluar', href: '#' },
     ];
 
     const jenisAwal = surat?.jenis_surat_id ?? jenis_list[0]?.id ?? '';
@@ -152,12 +152,12 @@ export default function SuratKeluarForm({ surat, surat_masuk_awal_id, jenis_list
 
     return (
         <AppLayout breadcrumbs={breadcrumbs}>
-            <Head title={isEdit ? 'Ubah Draft Surat Keluar' : 'Buat Surat Keluar'} />
+            <Head title={isEdit ? 'Ubah Draf Surat Keluar' : 'Buat Surat Keluar'} />
 
             <div className="mx-auto flex w-full max-w-[1440px] flex-1 flex-col gap-5 p-4 sm:p-6">
                 <PageHeader
-                    title={isEdit ? 'Ubah Draft Surat Keluar' : 'Buat Surat Keluar'}
-                    description="Pilih jenis surat & template, isi variabel placeholder, lalu sesuaikan badan surat sebelum diajukan."
+                    title={isEdit ? 'Ubah Draf Surat Keluar' : 'Buat Surat Keluar'}
+                    description="Pilih jenis surat & templat, isi data isian otomatis, lalu sesuaikan badan surat sebelum diajukan."
                     breadcrumbs={breadcrumbs}
                     actions={
                         <Button asChild variant="outline" className="h-9">
@@ -176,7 +176,7 @@ export default function SuratKeluarForm({ surat, surat_masuk_awal_id, jenis_list
                 <div className="grid gap-5 lg:grid-cols-3">
                     <div className="space-y-5 lg:col-span-2">
                         <section className="bg-card border-border space-y-4 rounded-2xl border p-5">
-                            <h2 className="text-foreground text-base font-semibold">1. Jenis Surat &amp; Template</h2>
+                            <h2 className="text-foreground text-base font-semibold">1. Jenis Surat &amp; Templat</h2>
                             <div className="grid gap-4 sm:grid-cols-2">
                                 <div className="space-y-1.5">
                                     <Label htmlFor="sk-jenis">Jenis Surat (wajib)</Label>
@@ -187,7 +187,7 @@ export default function SuratKeluarForm({ surat, surat_masuk_awal_id, jenis_list
                                         <SelectContent>
                                             {jenis_list.map((j) => (
                                                 <SelectItem key={j.id} value={String(j.id)}>
-                                                    {j.kode} — {j.nama}
+                                                    {j.kode} - {j.nama}
                                                 </SelectItem>
                                             ))}
                                         </SelectContent>
@@ -195,13 +195,13 @@ export default function SuratKeluarForm({ surat, surat_masuk_awal_id, jenis_list
                                 </div>
 
                                 <div className="space-y-1.5">
-                                    <Label htmlFor="sk-template">Template Surat</Label>
+                                    <Label htmlFor="sk-template">Templat Surat</Label>
                                     <Select value={form.data.template_surat_id || 'kosong'} onValueChange={(v) => ubahTemplate(v === 'kosong' ? '' : v)}>
                                         <SelectTrigger id="sk-template" className="h-9">
-                                            <SelectValue placeholder="Pilih template (opsional)" />
+                                            <SelectValue placeholder="Pilih templat (opsional)" />
                                         </SelectTrigger>
                                         <SelectContent>
-                                            <SelectItem value="kosong">Tanpa template</SelectItem>
+                                            <SelectItem value="kosong">Tanpa templat</SelectItem>
                                             {templateSesuaiJenis.map((t) => (
                                                 <SelectItem key={t.id} value={String(t.id)}>
                                                     {t.nama}
@@ -216,9 +216,9 @@ export default function SuratKeluarForm({ surat, surat_masuk_awal_id, jenis_list
                                 <div className="bg-surface-subtle space-y-3 rounded-xl border p-4">
                                     <div className="flex flex-wrap items-center justify-between gap-2">
                                         <div>
-                                            <p className="text-foreground text-sm font-medium">Variabel Placeholder Template</p>
+                                            <p className="text-foreground text-sm font-medium">Isian Otomatis Templat</p>
                                             <p className="text-muted-foreground text-xs">
-                                                Isi variabel di bawah lalu klik Terapkan ke Badan Surat.
+                                                Isi data di bawah lalu klik Terapkan ke Badan Surat.
                                             </p>
                                         </div>
                                         <Button
@@ -425,7 +425,7 @@ export default function SuratKeluarForm({ surat, surat_masuk_awal_id, jenis_list
                                     onClick={() => kirim(false)}
                                 >
                                     <Save className="h-4 w-4" aria-hidden="true" />
-                                    <span>Simpan Draft</span>
+                                    <span>Simpan Draf</span>
                                 </Button>
                                 <Button type="button" className="h-10 w-full gap-1.5" disabled={form.processing} onClick={() => kirim(true)}>
                                     <Send className="h-4 w-4" aria-hidden="true" />

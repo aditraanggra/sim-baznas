@@ -26,7 +26,7 @@ class FinalkanBeritaAcaraPenerimaan extends Action
 
             if ($ba->status !== 'draft') {
                 throw ValidationException::withMessages([
-                    'status' => 'Hanya berita acara berstatus draft yang dapat difinalkan.',
+                    'status' => 'Hanya berita acara berstatus draf yang dapat difinalkan.',
                 ]);
             }
 

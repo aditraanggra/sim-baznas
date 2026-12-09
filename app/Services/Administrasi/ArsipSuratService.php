@@ -117,7 +117,7 @@ class ArsipSuratService
                     'id' => $k->id,
                     'tipe' => 'keluar',
                     'tipe_label' => 'Surat Keluar',
-                    'nomor' => $k->nomor ?? '(Draft)',
+                    'nomor' => $k->nomor ?? '(Draf)',
                     'nomor_referensi' => $k->jenisSurat?->kode ?? '-',
                     'tanggal' => $k->tanggal?->format('Y-m-d'),
                     'tanggal_label' => $k->tanggal?->format('d/m/Y') ?? '-',

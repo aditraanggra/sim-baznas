@@ -96,7 +96,7 @@ export default function BeritaAcaraPenyaluranIndex({
                 <StatusBadge
                     status={r.status}
                     variant={r.status === 'final' ? 'final' : r.status === 'digantikan' || r.status === 'batal' ? 'ditolak' : 'draft'}
-                    label={r.status === 'batal' ? 'dibatalkan' : r.status}
+                    label={r.status === 'batal' ? 'Dibatalkan' : r.status === 'draft' ? 'Draf' : r.status === 'final' ? 'Final' : r.status}
                 />
             ),
         },
@@ -148,7 +148,7 @@ export default function BeritaAcaraPenyaluranIndex({
 
                 {bisa_kelola && (
                     <form onSubmit={buatDraft} className="bg-card border-border grid gap-3 rounded-2xl border p-4 sm:grid-cols-4 sm:items-end">
-                        <div className="space-y-1.5">
+                        <div className="flex flex-col gap-1.5">
                             <Label htmlFor="ba-pny-tanggal">Tanggal Penyaluran</Label>
                             <DatePicker
                                 id="ba-pny-tanggal"
@@ -158,18 +158,19 @@ export default function BeritaAcaraPenyaluranIndex({
                             />
                             {form.errors.tanggal && <p className="text-destructive text-xs">{form.errors.tanggal}</p>}
                         </div>
-                        <div className="space-y-1.5 sm:col-span-2">
+                        <div className="flex flex-col gap-1.5 sm:col-span-2">
                             <Label htmlFor="ba-pny-catatan">Catatan</Label>
                             <Input
                                 id="ba-pny-catatan"
                                 value={form.data.catatan}
                                 onChange={(e) => form.setData('catatan', e.target.value)}
                                 placeholder="Catatan rekapitulasi harian..."
+                                className="h-9"
                             />
                         </div>
                         <Button type="submit" className="h-9 gap-1.5" disabled={form.processing}>
                             <Plus className="h-4 w-4" aria-hidden="true" />
-                            <span>Buat Draft BA</span>
+                            <span>Buat Draf Berita Acara</span>
                         </Button>
                     </form>
                 )}
@@ -188,7 +189,7 @@ export default function BeritaAcaraPenyaluranIndex({
                         <AlertDialogHeader>
                             <AlertDialogTitle>Finalkan Berita Acara {targetFinal?.nomor}?</AlertDialogTitle>
                             <AlertDialogDescription>
-                                Setelah difinalkan, tanggal {targetFinal?.tanggal_tampil} dikunci terhadap penyaluran baru. Pembatalan transaksi di dalam BA final hanya dapat dilakukan melalui otorisasi Maker-Checker untuk menerbitkan Berita Acara Revisi.
+                                Setelah difinalkan, tanggal {targetFinal?.tanggal_tampil} dikunci terhadap penyaluran baru. Pembatalan transaksi di dalam Berita Acara final hanya dapat dilakukan melalui persetujuan berjenjang untuk menerbitkan Berita Acara Revisi.
                             </AlertDialogDescription>
                         </AlertDialogHeader>
                         <AlertDialogFooter>

@@ -70,7 +70,7 @@ export default function SuratKeluarShow({ surat, cetak_logs, akses }: Props) {
     const breadcrumbs: BreadcrumbItem[] = [
         { title: 'SDM, Administrasi & Umum', href: '/umum' },
         { title: 'Surat Keluar', href: '/umum/surat/keluar' },
-        { title: surat.nomor ?? `Draft #${surat.id}`, href: `/umum/surat/keluar/${surat.id}` },
+        { title: surat.nomor ?? `Draf #${surat.id}`, href: `/umum/surat/keluar/${surat.id}` },
     ];
 
     const isDraft = surat.status_kode === 'draft';
@@ -80,11 +80,11 @@ export default function SuratKeluarShow({ surat, cetak_logs, akses }: Props) {
 
     return (
         <AppLayout breadcrumbs={breadcrumbs}>
-            <Head title={surat.nomor ?? `Draft Surat Keluar #${surat.id}`} />
+            <Head title={surat.nomor ?? `Draf Surat Keluar #${surat.id}`} />
 
             <div className="mx-auto flex w-full max-w-[1440px] flex-1 flex-col gap-5 p-4 sm:p-6">
                 <PageHeader
-                    title={surat.nomor ?? 'Draft Surat Keluar'}
+                    title={surat.nomor ?? 'Draf Surat Keluar'}
                     description={`${surat.jenis_kode} · ${surat.jenis} · Kepada: ${surat.tujuan}`}
                     breadcrumbs={breadcrumbs}
                     actions={
@@ -92,7 +92,7 @@ export default function SuratKeluarShow({ surat, cetak_logs, akses }: Props) {
                             <Button asChild variant="outline" className="h-9 gap-1.5">
                                 <a href={route('umum.surat.keluar.pdf', { suratKeluar: surat.id })} target="_blank" rel="noreferrer">
                                     <Printer className="h-4 w-4" aria-hidden="true" />
-                                    <span>{isFinal ? 'Cetak PDF Resmi' : 'Pratinjau PDF Draft'}</span>
+                                    <span>{isFinal ? 'Cetak PDF Resmi' : 'Pratinjau PDF Draf'}</span>
                                 </a>
                             </Button>
 
@@ -101,7 +101,7 @@ export default function SuratKeluarShow({ surat, cetak_logs, akses }: Props) {
                                     <Button asChild variant="outline" className="h-9 gap-1.5">
                                         <Link href={route('umum.surat.keluar.edit', surat.id)}>
                                             <Pencil className="h-4 w-4" aria-hidden="true" />
-                                            <span>Ubah Draft</span>
+                                            <span>Ubah Draf</span>
                                         </Link>
                                     </Button>
                                     <Button
@@ -159,7 +159,7 @@ export default function SuratKeluarShow({ surat, cetak_logs, akses }: Props) {
                 {isMenunggu && akses.terblokir_maker_checker && (
                     <div className="bg-warning-soft border-warning/30 text-warning flex items-center gap-2.5 rounded-xl border px-4 py-3 text-sm">
                         <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
-                        <span>Anda adalah pembuat draft surat ini. Sesuai prinsip Maker-Checker, persetujuan harus dilakukan oleh pejabat berwenang lain.</span>
+                        <span>Anda adalah pembuat draf surat ini. Sesuai prinsip persetujuan berjenjang, pengesahan harus dilakukan oleh pejabat berwenang lain.</span>
                     </div>
                 )}
 
@@ -313,7 +313,7 @@ export default function SuratKeluarShow({ surat, cetak_logs, akses }: Props) {
                 <AlertDialogContent>
                     <AlertDialogHeader>
                         <AlertDialogTitle>Kembalikan Surat Keluar untuk Revisi</AlertDialogTitle>
-                        <AlertDialogDescription>Status akan dikembalikan ke Draft agar pembuat dapat memperbaiki isi surat.</AlertDialogDescription>
+                        <AlertDialogDescription>Status akan dikembalikan ke Draf agar pembuat dapat memperbaiki isi surat.</AlertDialogDescription>
                     </AlertDialogHeader>
                     <div className="space-y-1.5 py-2">
                         <Label htmlFor="rev-catatan">Catatan Revisi (wajib)</Label>
@@ -337,7 +337,7 @@ export default function SuratKeluarShow({ surat, cetak_logs, akses }: Props) {
                                 });
                             }}
                         >
-                            Kembalikan ke Draft
+                            Kembalikan ke Draf
                         </AlertDialogAction>
                     </AlertDialogFooter>
                 </AlertDialogContent>

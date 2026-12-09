@@ -107,7 +107,7 @@ class SimpanPenyaluran extends Action
 
             if ($penyaluran->exists && $penyaluran->status !== 'draft') {
                 throw ValidationException::withMessages([
-                    'status' => 'Hanya draft penyaluran yang dapat diubah.',
+                    'status' => 'Hanya draf penyaluran yang dapat diubah.',
                 ]);
             }
 

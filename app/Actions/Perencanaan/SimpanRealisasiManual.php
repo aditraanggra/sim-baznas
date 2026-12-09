@@ -32,7 +32,7 @@ class SimpanRealisasiManual extends PerencanaanAction
         // BR-05: Nilai negatif wajib menyertakan catatan penjelasan
         if ((int) $tervalidasi['nilai'] < 0 && trim((string) ($tervalidasi['catatan'] ?? '')) === '') {
             throw ValidationException::withMessages([
-                'catatan' => 'Nilai realisasi negatif wajib menyertakan catatan alasan/penjelasan (aturan BR-05).',
+                'catatan' => 'Nilai realisasi negatif wajib menyertakan catatan alasan/penjelasan.',
             ]);
         }
 

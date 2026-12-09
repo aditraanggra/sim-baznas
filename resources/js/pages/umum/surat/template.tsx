@@ -45,7 +45,7 @@ interface Props {
 
 const breadcrumbs: BreadcrumbItem[] = [
     { title: 'SDM, Administrasi & Umum', href: '/umum' },
-    { title: 'Template & Jenis Surat', href: '/umum/surat/template' },
+    { title: 'Templat & Jenis Surat', href: '/umum/surat/template' },
 ];
 
 const PLACEHOLDER_CEPATS = [
@@ -222,7 +222,7 @@ export default function TemplateSuratPage({ jenis_list, template_list, format_de
     const kolomTemplate: DataTableColumn<TemplateRow>[] = [
         {
             id: 'nama',
-            header: 'Nama Template',
+            header: 'Nama Templat',
             sortable: true,
             sortValue: (t) => t.nama,
             cell: (t) => (
@@ -236,7 +236,7 @@ export default function TemplateSuratPage({ jenis_list, template_list, format_de
         },
         {
             id: 'placeholder',
-            header: 'Placeholder Terdeteksi',
+            header: 'Isian Otomatis Terdeteksi',
             cell: (t) =>
                 t.placeholder.length === 0 ? (
                     <span className="text-muted-foreground text-xs">Tanpa variabel</span>
@@ -292,12 +292,12 @@ export default function TemplateSuratPage({ jenis_list, template_list, format_de
 
     return (
         <AppLayout breadcrumbs={breadcrumbs}>
-            <Head title="Template & Jenis Surat" />
+            <Head title="Templat & Jenis Surat" />
 
             <div className="mx-auto flex w-full max-w-[1440px] flex-1 flex-col gap-5 p-4 sm:p-6">
                 <PageHeader
-                    title="Template & Jenis Surat"
-                    description="Atur jenis surat dinas, template format nomor K15, serta kerangka isi surat berplaceholder."
+                    title="Templat & Jenis Surat"
+                    description="Atur jenis surat dinas, templat format nomor otomatis, serta kerangka isi surat dengan isian otomatis."
                     breadcrumbs={breadcrumbs}
                     actions={
                         bisa_kelola ? (
@@ -309,7 +309,7 @@ export default function TemplateSuratPage({ jenis_list, template_list, format_de
                             ) : (
                                 <Button type="button" onClick={bukaTambahTemplate} className="h-9 gap-1.5">
                                     <Plus className="h-4 w-4" aria-hidden="true" />
-                                    <span>Tambah Template Surat</span>
+                                    <span>Tambah Templat Surat</span>
                                 </Button>
                             )
                         ) : undefined
@@ -319,7 +319,7 @@ export default function TemplateSuratPage({ jenis_list, template_list, format_de
                 <div className="bg-card border-border rounded-2xl border p-5">
                     <Tabs value={tab} onValueChange={setTab}>
                         <TabsList>
-                            <TabsTrigger value="template">Template Surat ({template_list.length})</TabsTrigger>
+                            <TabsTrigger value="template">Templat Surat ({template_list.length})</TabsTrigger>
                             <TabsTrigger value="jenis">Jenis &amp; Penomoran ({jenis_list.length})</TabsTrigger>
                         </TabsList>
 
@@ -328,7 +328,7 @@ export default function TemplateSuratPage({ jenis_list, template_list, format_de
                                 columns={kolomTemplate}
                                 data={template_list}
                                 keyExtractor={(t) => t.id}
-                                emptyMessage="Belum ada template surat."
+                                emptyMessage="Belum ada templat surat."
                             />
                         </TabsContent>
 
@@ -337,7 +337,7 @@ export default function TemplateSuratPage({ jenis_list, template_list, format_de
                                 columns={kolomJenis}
                                 data={jenis_list}
                                 keyExtractor={(j) => j.id}
-                                emptyMessage="Belum ada master jenis surat."
+                                emptyMessage="Belum ada data jenis surat."
                             />
                         </TabsContent>
                     </Tabs>
@@ -439,8 +439,8 @@ export default function TemplateSuratPage({ jenis_list, template_list, format_de
             <Sheet open={sheetTemplate} onOpenChange={setSheetTemplate}>
                 <SheetContent className="overflow-y-auto sm:max-w-[640px]">
                     <SheetHeader>
-                        <SheetTitle>{formTemplate.data.id ? 'Ubah Template Surat' : 'Tambah Template Surat'}</SheetTitle>
-                        <SheetDescription>Gunakan placeholder seperti {`{{acara}}, {{tempat}}, {{hari_tanggal}}`} di badan surat.</SheetDescription>
+                        <SheetTitle>{formTemplate.data.id ? 'Ubah Templat Surat' : 'Tambah Templat Surat'}</SheetTitle>
+                        <SheetDescription>Gunakan penanda isian otomatis seperti {`{{acara}}, {{tempat}}, {{hari_tanggal}}`} di badan surat.</SheetDescription>
                     </SheetHeader>
 
                     <form
@@ -462,7 +462,7 @@ export default function TemplateSuratPage({ jenis_list, template_list, format_de
                                 <SelectContent>
                                     {jenis_list.map((j) => (
                                         <SelectItem key={j.id} value={String(j.id)}>
-                                            {j.kode} — {j.nama}
+                                            {j.kode} - {j.nama}
                                         </SelectItem>
                                     ))}
                                 </SelectContent>
@@ -473,7 +473,7 @@ export default function TemplateSuratPage({ jenis_list, template_list, format_de
                         </div>
 
                         <div className="space-y-1.5">
-                            <Label htmlFor="tpl-nama">Nama Template (wajib)</Label>
+                            <Label htmlFor="tpl-nama">Nama Templat (wajib)</Label>
                             <Input
                                 id="tpl-nama"
                                 value={formTemplate.data.nama}
@@ -486,8 +486,8 @@ export default function TemplateSuratPage({ jenis_list, template_list, format_de
 
                         <div className="space-y-1.5">
                             <div className="flex flex-wrap items-center justify-between gap-2">
-                                <Label htmlFor="tpl-isi">Isi Template Surat (wajib)</Label>
-                                <span className="text-muted-foreground text-xs">Klik tombol untuk menyisipkan placeholder:</span>
+                                <Label htmlFor="tpl-isi">Isi Templat Surat (wajib)</Label>
+                                <span className="text-muted-foreground text-xs">Klik tombol untuk menyisipkan isian otomatis:</span>
                             </div>
                             <div className="flex flex-wrap gap-1.5 pb-1">
                                 {PLACEHOLDER_CEPATS.map((tok) => (
@@ -513,7 +513,7 @@ export default function TemplateSuratPage({ jenis_list, template_list, format_de
                         </div>
 
                         <div className="space-y-1.5">
-                            <Label htmlFor="tpl-penutup">Catatan Penutup Default (opsional)</Label>
+                            <Label htmlFor="tpl-penutup">Catatan Penutup Bawaan (opsional)</Label>
                             <Input
                                 id="tpl-penutup"
                                 value={formTemplate.data.penutup_default}
@@ -527,7 +527,7 @@ export default function TemplateSuratPage({ jenis_list, template_list, format_de
                                 Batal
                             </Button>
                             <Button type="submit" disabled={formTemplate.processing}>
-                                {formTemplate.processing ? 'Menyimpan...' : 'Simpan Template'}
+                                {formTemplate.processing ? 'Menyimpan...' : 'Simpan Templat'}
                             </Button>
                         </SheetFooter>
                     </form>

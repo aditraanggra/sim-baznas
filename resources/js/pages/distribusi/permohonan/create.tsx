@@ -497,7 +497,7 @@ export default function PermohonanCreate({
             });
             if (!res.ok) {
                 const err = await res.json().catch(() => null);
-                setGalatExcel(err?.message ?? 'File Excel gagal dibaca. Pastikan format sesuai template.');
+                setGalatExcel(err?.message ?? 'Berkas Excel gagal dibaca. Pastikan format sesuai templat.');
                 return;
             }
             const json = await res.json();
@@ -689,8 +689,8 @@ export default function PermohonanCreate({
                                                 aria-invalid={cekAgenda.duplikat || Boolean(form.errors.no_agenda)}
                                                 className={
                                                     cekAgenda.duplikat || form.errors.no_agenda
-                                                        ? 'border-destructive focus-visible:ring-destructive'
-                                                        : undefined
+                                                        ? 'h-9 border-destructive focus-visible:ring-destructive'
+                                                        : 'h-9'
                                                 }
                                             />
                                             <p className="text-muted-foreground text-xs">
@@ -718,6 +718,7 @@ export default function PermohonanCreate({
                                                 value={form.data.rekomendasi}
                                                 onChange={(e) => form.setData('rekomendasi', e.target.value)}
                                                 placeholder="Nama tokoh, instansi, UPZ, atau pihak perekomendasi..."
+                                                className="h-9"
                                             />
                                             <p className="text-muted-foreground text-xs">
                                                 Tampil di kolom Rekomendasi pada Lembar Disposisi.
@@ -751,26 +752,28 @@ export default function PermohonanCreate({
                                     <h3 className="text-foreground text-sm font-semibold">Identitas Pemohon</h3>
 
                                     <div className="grid gap-4 sm:grid-cols-2 sm:items-end">
-                                        <div className="space-y-1.5">
+                                        <div className="flex flex-col gap-1.5">
                                             <Label htmlFor="p-jenis-pemohon">Jenis Pemohon</Label>
-                                            <Select
-                                                value={form.data.jenis_pemohon}
-                                                onValueChange={(v: 'perorangan' | 'lembaga') => {
-                                                    form.setData((prev) => ({
-                                                        ...prev,
-                                                        jenis_pemohon: v,
-                                                        pemohon_sama_mustahik: v === 'perorangan' ? prev.pemohon_sama_mustahik : false,
-                                                    }));
-                                                }}
-                                            >
-                                                <SelectTrigger id="p-jenis-pemohon">
-                                                    <SelectValue />
-                                                </SelectTrigger>
-                                                <SelectContent>
-                                                    <SelectItem value="perorangan">Perorangan</SelectItem>
-                                                    <SelectItem value="lembaga">Lembaga / Yayasan / DKM / Sekolah</SelectItem>
-                                                </SelectContent>
-                                            </Select>
+                                            <div>
+                                                <Select
+                                                    value={form.data.jenis_pemohon}
+                                                    onValueChange={(v: 'perorangan' | 'lembaga') => {
+                                                        form.setData((prev) => ({
+                                                            ...prev,
+                                                            jenis_pemohon: v,
+                                                            pemohon_sama_mustahik: v === 'perorangan' ? prev.pemohon_sama_mustahik : false,
+                                                        }));
+                                                    }}
+                                                >
+                                                    <SelectTrigger id="p-jenis-pemohon" className="h-9">
+                                                        <SelectValue />
+                                                    </SelectTrigger>
+                                                    <SelectContent>
+                                                        <SelectItem value="perorangan">Perorangan</SelectItem>
+                                                        <SelectItem value="lembaga">Lembaga / Yayasan / DKM / Sekolah</SelectItem>
+                                                    </SelectContent>
+                                                </Select>
+                                            </div>
                                         </div>
 
                                         {form.data.jenis_pemohon === 'perorangan' ? (
@@ -785,13 +788,14 @@ export default function PermohonanCreate({
                                                 </label>
                                             </div>
                                         ) : (
-                                            <div className="space-y-1.5">
+                                            <div className="flex flex-col gap-1.5">
                                                 <Label htmlFor="p-nama-pemohon">Nama Pemohon / Lembaga Pengaju</Label>
                                                 <Input
                                                     id="p-nama-pemohon"
                                                     value={form.data.pemohon_nama}
                                                     onChange={(e) => form.setData('pemohon_nama', e.target.value)}
                                                     placeholder="Contoh: DKM Al-Ikhlas / MTs Cianjur"
+                                                    className="h-9"
                                                     required
                                                 />
                                                 {form.errors.pemohon_nama && <p className="text-destructive text-xs">{form.errors.pemohon_nama}</p>}
@@ -809,6 +813,7 @@ export default function PermohonanCreate({
                                                         value={form.data.pemohon_nama}
                                                         onChange={(e) => form.setData('pemohon_nama', e.target.value)}
                                                         placeholder="Nama lengkap yang mengajukan"
+                                                        className="h-9"
                                                         required
                                                     />
                                                     {form.errors.pemohon_nama && <p className="text-destructive text-xs">{form.errors.pemohon_nama}</p>}
@@ -823,6 +828,7 @@ export default function PermohonanCreate({
                                                         value={form.data.pemohon_telepon}
                                                         onChange={(e) => form.setData('pemohon_telepon', e.target.value)}
                                                         placeholder="08..."
+                                                        className="h-9"
                                                     />
                                                     <p className="text-muted-foreground text-xs">Dipakai untuk verifikasi lacak status publik.</p>
                                                 </div>
@@ -834,6 +840,7 @@ export default function PermohonanCreate({
                                                         value={form.data.pemohon_hubungan}
                                                         onChange={(e) => form.setData('pemohon_hubungan', e.target.value)}
                                                         placeholder="Keluarga, ketua DKM, pendamping..."
+                                                        className="h-9"
                                                     />
                                                 </div>
                                             </div>
@@ -845,6 +852,7 @@ export default function PermohonanCreate({
                                                     value={form.data.pemohon_alamat}
                                                     onChange={(e) => form.setData('pemohon_alamat', e.target.value)}
                                                     placeholder="Kp. / Jl. / Desa / Kecamatan..."
+                                                    className="h-9"
                                                 />
                                             </div>
                                         </div>
@@ -968,25 +976,24 @@ export default function PermohonanCreate({
                                                                 form.setData('pemohon_nama', namaBaru);
                                                             }
                                                         }}
+                                                        className="h-9"
                                                         required={modeInputPm === 'satuan'}
                                                     />
                                                 </div>
 
-                                                <div className="space-y-1.5">
-                                                    <Label htmlFor="pm-nik">NIK (16 Digit)</Label>
-                                                    <InputNIK
-                                                        id="pm-nik"
-                                                        value={pmSatuan.nik}
-                                                        onChange={(val) => {
-                                                            setPmSatuan((prev) => ({ ...prev, nik: val }));
-                                                            if (val.length === 16) {
-                                                                void ambilRiwayat({ nik: val });
-                                                            } else {
-                                                                setRiwayatSatuan(null);
-                                                            }
-                                                        }}
-                                                    />
-                                                </div>
+                                                <InputNIK
+                                                    id="pm-nik"
+                                                    label="NIK (16 Digit)"
+                                                    value={pmSatuan.nik}
+                                                    onChange={(val) => {
+                                                        setPmSatuan((prev) => ({ ...prev, nik: val }));
+                                                        if (val.length === 16) {
+                                                            void ambilRiwayat({ nik: val });
+                                                        } else {
+                                                            setRiwayatSatuan(null);
+                                                        }
+                                                    }}
+                                                />
 
                                                 <div className="space-y-1.5">
                                                     <Label htmlFor="pm-telp">Nomor Telepon / HP (Opsional)</Label>
@@ -995,6 +1002,7 @@ export default function PermohonanCreate({
                                                         value={pmSatuan.telepon ?? ''}
                                                         onChange={(e) => setPmSatuan((prev) => ({ ...prev, telepon: e.target.value }))}
                                                         placeholder="08..."
+                                                        className="h-9"
                                                     />
                                                 </div>
 
@@ -1010,7 +1018,7 @@ export default function PermohonanCreate({
                                                             }))
                                                         }
                                                     >
-                                                        <SelectTrigger id="pm-kec">
+                                                        <SelectTrigger id="pm-kec" className="h-9">
                                                             <SelectValue placeholder="Pilih kecamatan" />
                                                         </SelectTrigger>
                                                         <SelectContent>
@@ -1053,6 +1061,7 @@ export default function PermohonanCreate({
                                                         value={pmSatuan.alamat}
                                                         onChange={(e) => setPmSatuan((prev) => ({ ...prev, alamat: e.target.value }))}
                                                         placeholder="Kp. / Jl. / RT / RW..."
+                                                        className="h-9"
                                                     />
                                                 </div>
                                             </div>
@@ -1064,14 +1073,14 @@ export default function PermohonanCreate({
                                             <div>
                                                 <p className="text-foreground font-semibold">Impor Banyak Penerima Manfaat via Excel</p>
                                                 <p className="text-muted-foreground mt-0.5">
-                                                    Unduh template resmi berkolom Nama, NIK, Alamat, Desa, dan Kecamatan lalu unggah kembali di sini.
+                                                    Unduh templat resmi berkolom Nama, NIK, Alamat, Desa, dan Kecamatan lalu unggah kembali di sini.
                                                 </p>
                                             </div>
                                             <div className="flex flex-wrap gap-2">
                                                 <Button asChild type="button" variant="outline" size="sm" className="h-9 gap-1.5">
                                                     <a href={route('distribusi.permohonan.template-penerima')}>
                                                         <FileDown className="h-3.5 w-3.5" aria-hidden="true" />
-                                                        <span>Unduh Template Excel</span>
+                                                        <span>Unduh Templat Excel</span>
                                                     </a>
                                                 </Button>
                                                 <label
@@ -1107,7 +1116,7 @@ export default function PermohonanCreate({
                                         {barisExcel.length === 0 ? (
                                             <EmptyState
                                                 title="Belum Ada Data Excel Diunggah"
-                                                description="Unggah template Excel yang sudah diisi untuk menampilkan pratinjau penerima manfaat dan riwayat bantuannya."
+                                                description="Unggah templat Excel yang sudah diisi untuk menampilkan pratinjau penerima manfaat dan riwayat bantuannya."
                                             />
                                         ) : (
                                             <div className="border-border max-h-72 overflow-x-auto overflow-y-auto rounded-xl border">
@@ -1181,7 +1190,7 @@ export default function PermohonanCreate({
                                                     }))
                                                 }
                                             >
-                                                <SelectTrigger id="p-pekerjaan">
+                                                <SelectTrigger id="p-pekerjaan" className="h-9">
                                                     <SelectValue placeholder="Pilih mata pencaharian..." />
                                                 </SelectTrigger>
                                                 <SelectContent>
@@ -1196,13 +1205,14 @@ export default function PermohonanCreate({
                                         </div>
 
                                         <div className="space-y-1.5">
-                                            <Label htmlFor="p-jumlah-pm">Jumlah Penerima Manfaat (PM)</Label>
+                                            <Label htmlFor="p-jumlah-pm">Jumlah Penerima Manfaat (orang)</Label>
                                             <Input
                                                 id="p-jumlah-pm"
                                                 type="number"
                                                 min={1}
                                                 value={form.data.jumlah_pm}
                                                 onChange={(e) => form.setData('jumlah_pm', Math.max(1, Number(e.target.value) || 1))}
+                                                className="h-9"
                                                 required
                                             />
                                         </div>
@@ -1216,6 +1226,7 @@ export default function PermohonanCreate({
                                                 value={form.data.mata_pencaharian_lainnya}
                                                 onChange={(e) => form.setData('mata_pencaharian_lainnya', e.target.value)}
                                                 placeholder="Contoh: Guru Ngaji, Sopir..."
+                                                className="h-9"
                                             />
                                         </div>
                                     )}
@@ -1243,7 +1254,7 @@ export default function PermohonanCreate({
                                                 }))
                                             }
                                         >
-                                            <SelectTrigger id="p-program">
+                                            <SelectTrigger id="p-program" className="h-9">
                                                 <SelectValue placeholder="Pilih program" />
                                             </SelectTrigger>
                                             <SelectContent>
@@ -1259,7 +1270,7 @@ export default function PermohonanCreate({
                                     <div className="space-y-1.5">
                                         <Label htmlFor="p-kegiatan">Kegiatan (Opsional di Awal)</Label>
                                         <Select value={form.data.kegiatan_id || 'kosong'} onValueChange={(v) => form.setData('kegiatan_id', v === 'kosong' ? '' : v)}>
-                                            <SelectTrigger id="p-kegiatan">
+                                            <SelectTrigger id="p-kegiatan" className="h-9">
                                                 <SelectValue placeholder="Pilih kegiatan..." />
                                             </SelectTrigger>
                                             <SelectContent>
@@ -1282,6 +1293,7 @@ export default function PermohonanCreate({
                                             value={form.data.perihal}
                                             onChange={(e) => form.setData('perihal', e.target.value)}
                                             placeholder="Contoh: Bantuan biaya pengobatan rawat inap / renovasi madrasah"
+                                            className="h-9"
                                             required
                                         />
                                         {form.errors.perihal && <p className="text-destructive text-xs">{form.errors.perihal}</p>}
@@ -1334,7 +1346,7 @@ export default function PermohonanCreate({
                                                         }))
                                                     }
                                                 >
-                                                    <SelectTrigger id="p-sumber">
+                                                    <SelectTrigger id="p-sumber" className="h-9">
                                                         <SelectValue />
                                                     </SelectTrigger>
                                                     <SelectContent>
@@ -1343,7 +1355,7 @@ export default function PermohonanCreate({
                                                             <SelectItem key={s.id} value={String(s.id)}>
                                                                 {s.nama}
                                                                 {bisa_lihat_saldo_dana && s.saldo_tersedia !== null
-                                                                    ? ` (${formatRupiah(s.saldo_tersedia, true)})`
+                                                                    ? ` (${formatRupiah(s.saldo_tersedia)})`
                                                                     : ''}
                                                             </SelectItem>
                                                         ))}
@@ -1358,7 +1370,7 @@ export default function PermohonanCreate({
                                                     onValueChange={(v) => form.setData('asnaf_id', v === 'kosong' ? '' : v)}
                                                     disabled={!wajibAsnaf}
                                                 >
-                                                    <SelectTrigger id="p-asnaf">
+                                                    <SelectTrigger id="p-asnaf" className="h-9">
                                                         <SelectValue placeholder={wajibAsnaf ? 'Pilih asnaf...' : 'Berlaku jika sumber Zakat'} />
                                                     </SelectTrigger>
                                                     <SelectContent>
@@ -1503,6 +1515,7 @@ export default function PermohonanCreate({
                                             value={form.data.catatan_perbaikan}
                                             onChange={(e) => form.setData('catatan_perbaikan', e.target.value)}
                                             placeholder="Contoh: NIK dan proposal pemohon sudah diperbaiki..."
+                                            className="h-9"
                                         />
                                     </div>
                                 )}
@@ -1538,7 +1551,7 @@ export default function PermohonanCreate({
                                     <div className="flex items-start justify-between gap-3 py-2">
                                         <dt className="text-muted-foreground">Penerima Manfaat</dt>
                                         <dd className="text-foreground text-right font-medium">
-                                            {namaPmRingkas} ({form.data.jumlah_pm} PM)
+                                            {namaPmRingkas} ({form.data.jumlah_pm} orang)
                                         </dd>
                                     </div>
                                     <div className="flex items-start justify-between gap-3 py-2">

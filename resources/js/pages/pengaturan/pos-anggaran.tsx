@@ -1,6 +1,7 @@
 import { InputCari } from '@/components/app';
 import { useDebouncedValue } from '@/hooks/use-debounce';
 import AppLayout from '@/layouts/app-layout';
+import { bersihkanKodePos, labelBagianRkat } from '@/lib/rkat-label';
 import { type BreadcrumbItem } from '@/types';
 import { Head, router } from '@inertiajs/react';
 import { useMemo, useState } from 'react';
@@ -44,11 +45,15 @@ export default function PosAnggaran({ pos }: { pos: BarisPos[] }) {
             <Head title="Pos Anggaran" />
             <div className="flex flex-1 flex-col gap-4 p-4">
                 <div className="flex flex-wrap items-center gap-3">
-                    <select className="rounded-md border px-3 py-2 text-sm" value={lampiran} onChange={(e) => setLampiran(e.target.value)}>
-                        <option value="">Semua lampiran</option>
+                    <select
+                        className="border-input bg-card text-foreground focus-visible:ring-ring h-9 rounded-md border px-3 text-sm focus-visible:ring-2 focus-visible:outline-hidden"
+                        value={lampiran}
+                        onChange={(e) => setLampiran(e.target.value)}
+                    >
+                        <option value="">Semua bagian RKAT</option>
                         {lampiranList.map((l) => (
                             <option key={l} value={l}>
-                                Lampiran {l}
+                                {labelBagianRkat(l)}
                             </option>
                         ))}
                     </select>
@@ -76,10 +81,10 @@ export default function PosAnggaran({ pos }: { pos: BarisPos[] }) {
                             {hasil.map((p) => (
                                 <tr key={p.id} className="border-t">
                                     <td className="px-3 py-1.5 font-mono" style={{ paddingLeft: `${0.75 + (p.tingkat - 2) * 0.9}rem` }}>
-                                        {p.kode}
+                                        {bersihkanKodePos(p.kode)}
                                     </td>
                                     <td className="px-3 py-1.5">{p.nama}</td>
-                                    <td className="px-3 py-1.5 font-mono text-xs">{p.induk ?? '—'}</td>
+                                    <td className="px-3 py-1.5 font-mono text-xs">{p.induk ? bersihkanKodePos(p.induk) : '-'}</td>
                                     <td className="px-3 py-1.5">{p.tipe_nilai}</td>
                                     <td className="px-3 py-1.5">{p.agregasi}</td>
                                     <td className="px-3 py-1.5">{p.sifat_waktu}</td>
@@ -89,7 +94,7 @@ export default function PosAnggaran({ pos }: { pos: BarisPos[] }) {
                                             <button
                                                 className="text-sm underline"
                                                 onClick={() => {
-                                                    if (!confirm(`Nonaktifkan ${p.kode}?`)) return;
+                                                    if (!confirm(`Nonaktifkan ${bersihkanKodePos(p.kode)}?`)) return;
                                                     router.post(route('pengaturan.pos-anggaran.nonaktifkan'), { id: p.id }, { preserveScroll: true });
                                                 }}
                                             >

@@ -6,6 +6,7 @@ use App\Models\BerkasPrivat;
 use App\Models\BerkasUnduhLog;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Support\Str;
 
@@ -40,6 +41,33 @@ class BerkasPrivatService
     public function simpan(UploadedFile $berkas, string $kelompok, array $opsi = []): BerkasPrivat
     {
         return $this->unggah($berkas, $kelompok, $opsi);
+    }
+
+    public function simpanDariKonten(string $konten, string $namaAsli, string $mime, string $kelompok, array $opsi = []): BerkasPrivat
+    {
+        $disk = (string) ($opsi['disk'] ?? 'private');
+        $uuid = (string) Str::uuid();
+        $ekstensi = strtolower((string) pathinfo($namaAsli, PATHINFO_EXTENSION)) ?: 'pdf';
+        $direktori = trim($kelompok, '/').'/'.now()->format('Y/m');
+        $path = "{$direktori}/{$uuid}.{$ekstensi}";
+
+        Storage::disk($disk)->put($path, $konten);
+
+        return BerkasPrivat::create([
+            'uuid' => $uuid,
+            'kelompok' => $kelompok,
+            'entitas_tipe' => $opsi['entitas_tipe'] ?? null,
+            'entitas_id' => $opsi['entitas_id'] ?? null,
+            'disk' => $disk,
+            'path' => $path,
+            'nama_asli' => $namaAsli,
+            'mime' => $mime,
+            'ukuran' => strlen($konten),
+            'checksum_sha256' => hash('sha256', $konten),
+            'bidang_kode' => $opsi['bidang_kode'] ?? null,
+            'upz_id' => $opsi['upz_id'] ?? null,
+            'izinkan_publik_bertanda_tangan' => (bool) ($opsi['izinkan_publik_bertanda_tangan'] ?? false),
+        ]);
     }
 
     public function urlBertandaTangan(BerkasPrivat $berkas, int $menitBerlaku = 30, string $aksi = 'unduh'): string

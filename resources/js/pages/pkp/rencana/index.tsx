@@ -37,7 +37,7 @@ interface BarisTahun {
 }
 
 const STATUS: Record<string, { teks: string; ikon: LucideIcon }> = {
-    draft: { teks: 'Draft', ikon: CircleDashed },
+    draft: { teks: 'Draf', ikon: CircleDashed },
     diajukan: { teks: 'Diajukan', ikon: Send },
     disahkan: { teks: 'Disahkan', ikon: CheckCircle2 },
     digantikan: { teks: 'Digantikan', ikon: Archive },
@@ -57,7 +57,7 @@ export function LencanaStatus({ status }: { status: string | null }) {
 }
 
 const Rupiah = ({ nilai }: { nilai: number | null }) => (
-    <span title={nilai === null ? undefined : formatRupiah(nilai)}>{formatRupiah(nilai, true)}</span>
+    <span className="whitespace-nowrap">{formatRupiah(nilai)}</span>
 );
 
 export default function Index({ daftar, dapat_tulis }: { daftar: BarisTahun[]; dapat_tulis: boolean }) {
@@ -139,7 +139,7 @@ export default function Index({ daftar, dapat_tulis }: { daftar: BarisTahun[]; d
                                 <tr key={b.tahun} className="border-t align-top">
                                     <td className="px-3 py-2 font-medium tabular-nums">{b.tahun}</td>
                                     <td className="px-3 py-2">
-                                        <div>{b.acuan_label ?? '—'}</div>
+                                        <div>{b.acuan_label ?? '-'}</div>
                                         {b.mode_penyusunan === 'kolaboratif' && (
                                             <span className="bg-primary-soft text-primary mt-0.5 inline-block rounded px-1.5 py-0.5 text-[11px] font-medium">
                                                 Kolaboratif ({b.tahap_terverifikasi ?? 0}/3 bidang)
@@ -149,8 +149,8 @@ export default function Index({ daftar, dapat_tulis }: { daftar: BarisTahun[]; d
                                     <td className="px-3 py-2">
                                         <LencanaStatus status={b.status} />
                                     </td>
-                                    <td className="px-3 py-2">{b.sumber ? (SUMBER[b.sumber] ?? b.sumber) : '—'}</td>
-                                    <td className="px-3 py-2">{b.nomor_surat ?? '—'}</td>
+                                    <td className="px-3 py-2">{b.sumber ? (SUMBER[b.sumber] ?? b.sumber) : '-'}</td>
+                                    <td className="px-3 py-2">{b.nomor_surat ?? '-'}</td>
                                     <td className="px-3 py-2 text-right tabular-nums">
                                         <Rupiah nilai={b.total_penerimaan} />
                                     </td>
@@ -229,8 +229,8 @@ export default function Index({ daftar, dapat_tulis }: { daftar: BarisTahun[]; d
                         <DialogHeader>
                             <DialogTitle>Buat RKAT Kolaboratif 3 Bidang</DialogTitle>
                             <DialogDescription>
-                                Tetapkan Target Pengumpulan RAKORNAS untuk membuka penyusunan rincian kegiatan di Bidang Pengumpulan, Pendis/Pendag,
-                                dan SAU.
+                                Tetapkan target pengumpulan nasional (RAKORNAS) untuk membuka penyusunan rincian kegiatan di Bidang Pengumpulan,
+                                Pendistribusian &amp; Pendayagunaan, serta SDM, Administrasi &amp; Umum.
                             </DialogDescription>
                         </DialogHeader>
 
@@ -251,7 +251,7 @@ export default function Index({ daftar, dapat_tulis }: { daftar: BarisTahun[]; d
 
                             <InputRupiah
                                 id="rkat-target"
-                                label="Target Pengumpulan RAKORNAS (L2 Neraca)"
+                                label="Target Rencana Penerimaan ZIS (RAKORNAS)"
                                 required
                                 value={formKolaboratif.data.target_pengumpulan}
                                 onChange={(val) => formKolaboratif.setData('target_pengumpulan', val)}

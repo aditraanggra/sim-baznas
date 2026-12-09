@@ -16,6 +16,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { formatAngka, formatRupiah } from '@/lib/format';
 import { bolehLihatRkatDanSaldo } from '@/lib/nav';
+import { bersihkanKodePos } from '@/lib/rkat-label';
 import { type SharedData } from '@/types';
 import { Link, router, usePage } from '@inertiajs/react';
 import { CheckCircle2, ChevronDown, ChevronRight, RotateCcw } from 'lucide-react';
@@ -30,7 +31,7 @@ import {
 
 const STATUS_TAHAP: Record<string, { label: string; varian: StatusVariant }> = {
     menunggu: { label: 'Menunggu Pengumpulan', varian: 'warning' },
-    draft: { label: 'Draft Bidang', varian: 'draft' },
+    draft: { label: 'Draf Bidang', varian: 'draft' },
     diajukan: { label: 'Menunggu Verifikasi', varian: 'diproses' },
     terverifikasi: { label: 'Terverifikasi', varian: 'final' },
 };
@@ -99,7 +100,7 @@ export function PanelVerifikasiBidang({
                 <div>
                     <h2 className="text-foreground text-base font-semibold">Progres Penyusunan &amp; Verifikasi 3 Bidang</h2>
                     <p className="text-muted-foreground text-xs">
-                        Verifikasi oleh Kepala Bagian PKP mengunci bidang tersebut dan membuka alokasi pagu berikutnya.
+                        Verifikasi oleh Kepala Bagian Perencanaan, Keuangan &amp; Pelaporan mengunci bidang tersebut dan membuka alokasi pagu berikutnya.
                     </p>
                 </div>
                 <span className="text-muted-foreground text-xs font-medium">
@@ -145,8 +146,8 @@ export function PanelVerifikasiBidang({
                                                     <AlertDialogTitle>Verifikasi Tahap {t.label}?</AlertDialogTitle>
                                                     <AlertDialogDescription>
                                                         {t.bidang_kode === 'pengumpulan'
-                                                            ? 'Verifikasi Pengumpulan akan menghitung Hak Amil 22 baris dan membuka pagu penyaluran & operasional bagi Pendis/Pendag dan SAU.'
-                                                            : `Rincian kegiatan ${t.label} akan ditandai terverifikasi untuk konsolidasi akhir PKP.`}
+                                                            ? 'Verifikasi Pengumpulan akan menghitung Hak Amil 22 baris dan membuka pagu penyaluran & operasional bagi Bidang Pendistribusian & Pendayagunaan serta SDM, Administrasi & Umum.'
+                                                            : `Rincian kegiatan ${t.label} akan ditandai terverifikasi untuk konsolidasi akhir.`}
                                                     </AlertDialogDescription>
                                                 </AlertDialogHeader>
                                                 <AlertDialogFooter>
@@ -185,8 +186,8 @@ export function PanelVerifikasiBidang({
                         <DialogTitle>Kembalikan Tahap {bidangKembali?.label}</DialogTitle>
                         <DialogDescription>
                             {bidangKembali?.bidang_kode === 'pengumpulan'
-                                ? 'Mengembalikan Pengumpulan akan mereset status Pendis/Pendag & SAU menjadi Menunggu tanpa menghapus rincian kegiatan mereka.'
-                                : 'Tahap bidang akan dikembalikan ke Draft agar Kabag terkait dapat merevisi rincian.'}
+                                ? 'Mengembalikan Pengumpulan akan mereset status Pendistribusian & Pendayagunaan serta SDM, Administrasi & Umum menjadi Menunggu tanpa menghapus rincian kegiatan mereka.'
+                                : 'Tahap bidang akan dikembalikan ke Draf agar Kepala Bagian terkait dapat merevisi rincian.'}
                         </DialogDescription>
                     </DialogHeader>
 
@@ -208,7 +209,7 @@ export function PanelVerifikasiBidang({
                                 Batal
                             </Button>
                             <Button type="submit" variant="destructive" className="h-9" disabled={alasan.trim().length < 3}>
-                                Kembalikan ke Draft
+                                Kembalikan ke Draf
                             </Button>
                         </DialogFooter>
                     </form>
@@ -291,7 +292,7 @@ export function PanelTargetDanAturanAmil({
                     <div className="w-72">
                         <InputRupiah
                             id="pkp-target-rakornas"
-                            label="Target Pengumpulan RAKORNAS (L2 Neraca)"
+                            label="Target Rencana Penerimaan ZIS (RAKORNAS)"
                             value={target}
                             disabled={!bisaEditAturan}
                             onChange={setTarget}
@@ -324,19 +325,19 @@ export function PanelTargetDanAturanAmil({
                         <table className="w-full text-xs">
                             <thead className="bg-surface-subtle text-muted-foreground text-left uppercase">
                                 <tr>
-                                    <th className="px-3 py-2.5">Pos L2</th>
+                                    <th className="px-3 py-2.5">Pos Penerimaan</th>
                                     <th className="px-3 py-2.5">Uraian Sumber Dana</th>
                                     <th className="px-3 py-2.5 text-right">% Amil</th>
                                     <th className="px-3 py-2.5 text-right">Maks %</th>
                                     <th className="px-3 py-2.5 text-right">Rencana Penerimaan</th>
-                                    <th className="px-3 py-2.5 text-right">Hak Amil (SAU)</th>
+                                    <th className="px-3 py-2.5 text-right">Hak Amil Operasional</th>
                                     <th className="px-3 py-2.5 text-right">Pagu Penyaluran</th>
                                 </tr>
                             </thead>
                             <tbody className="divide-border divide-y">
                                 {aturanAmil.map((a) => (
                                     <tr key={a.id} className="hover:bg-surface-subtle/60">
-                                        <td className="px-3 py-2 font-mono">{a.kode_pos}</td>
+                                        <td className="px-3 py-2 font-mono">{bersihkanKodePos(a.kode_pos)}</td>
                                         <td className="px-3 py-2 font-medium">{a.uraian}</td>
                                         <td className="px-3 py-2 text-right tabular-nums">
                                             {bisaEditAturan ? (
@@ -423,9 +424,9 @@ export function TabKonsolidasiKegiatan({ kelompokBidang }: { kelompokBidang: Kel
                                 <tr>
                                     <th className="px-3 py-2">Pos RKAT</th>
                                     <th className="px-3 py-2">Uraian Kegiatan</th>
-                                    {kelompok.bidang_kode === 'distribusi' && <th className="px-3 py-2">Program L4</th>}
+                                    {kelompok.bidang_kode === 'distribusi' && <th className="px-3 py-2">Program Penyaluran</th>}
                                     <th className="px-3 py-2 text-right">Jumlah</th>
-                                    <th className="px-3 py-2 text-right">Frek</th>
+                                    <th className="px-3 py-2 text-right">Frekuensi</th>
                                     <th className="px-3 py-2 text-right">Besaran</th>
                                     <th className="px-3 py-2 text-right">Total</th>
                                 </tr>
@@ -441,12 +442,12 @@ export function TabKonsolidasiKegiatan({ kelompokBidang }: { kelompokBidang: Kel
                                     kelompok.baris.map((b) => (
                                         <tr key={b.id}>
                                             <td className="px-3 py-2 text-xs">
-                                                <span className="font-mono">{b.pos_kode}</span> · {b.pos_nama}
+                                                <span className="font-mono">{bersihkanKodePos(b.pos_kode)}</span> · {b.pos_nama}
                                             </td>
                                             <td className="px-3 py-2 font-medium">{b.nama_kegiatan}</td>
                                             {kelompok.bidang_kode === 'distribusi' && (
                                                 <td className="px-3 py-2 text-xs">
-                                                    {b.program_kode} · {b.program_nama}
+                                                    {bersihkanKodePos(b.program_kode)} · {b.program_nama}
                                                 </td>
                                             )}
                                             <td className="px-3 py-2 text-right tabular-nums">

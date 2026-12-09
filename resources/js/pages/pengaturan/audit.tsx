@@ -6,7 +6,7 @@ import { type BreadcrumbItem } from '@/types';
 import { Head, router } from '@inertiajs/react';
 import { useState } from 'react';
 
-const breadcrumbs: BreadcrumbItem[] = [{ title: 'Audit', href: '/pengaturan/audit' }];
+const breadcrumbs: BreadcrumbItem[] = [{ title: 'Riwayat Aktivitas', href: '/pengaturan/audit' }];
 
 interface Log {
     id: number;
@@ -41,7 +41,7 @@ export default function Audit({
 
     return (
         <AppLayout breadcrumbs={breadcrumbs}>
-            <Head title="Audit" />
+            <Head title="Riwayat Aktivitas" />
             <div className="flex flex-1 flex-col gap-4 p-4">
                 <form
                     className="flex flex-wrap items-center gap-2"
@@ -52,7 +52,7 @@ export default function Audit({
                 >
                     <InputCari
                         containerClassName="w-full sm:w-80"
-                        placeholder="Filter entitas (mis. PosAnggaran)"
+                        placeholder="Filter entitas (mis. Pos Anggaran)"
                         value={entitas}
                         onChange={setEntitas}
                         onClear={() => triggerImmediate('')}
@@ -76,12 +76,12 @@ export default function Audit({
                         <tbody>
                             {log.data.map((l) => (
                                 <tr key={l.id} className="border-t align-top">
-                                    <td className="px-3 py-1.5 whitespace-nowrap">{l.waktu ? new Date(l.waktu).toLocaleString('id-ID') : '—'}</td>
+                                    <td className="px-3 py-1.5 whitespace-nowrap">{l.waktu ? new Date(l.waktu).toLocaleString('id-ID') : '-'}</td>
                                     <td className="px-3 py-1.5">{l.pengguna}</td>
                                     <td className="px-3 py-1.5">{l.aksi}</td>
                                     <td className="px-3 py-1.5 font-mono text-xs">{l.entitas}</td>
                                     <td className="px-3 py-1.5 text-xs">
-                                        {l.nilai_baru ? JSON.stringify(l.nilai_baru).slice(0, 160) : l.alasan ?? '—'}
+                                        {l.nilai_baru ? JSON.stringify(l.nilai_baru).slice(0, 160) : l.alasan ?? '-'}
                                     </td>
                                 </tr>
                             ))}

@@ -1,4 +1,4 @@
-import { EmptyState, PageHeader, StatusBadge } from '@/components/app';
+import { EmptyState, NominalRupiah, PageHeader, StatusBadge } from '@/components/app';
 import { Button } from '@/components/ui/button';
 import { BarComparisonChart, LineTrendChart, type ChartDatum } from '@/components/ui/chart';
 import AppLayout from '@/layouts/app-layout';
@@ -55,33 +55,37 @@ export default function DasborPengumpulan({ kpi, tren_harian, komposisi_sumber_d
                     }
                 />
 
-                <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-                    <div className="bg-card border-border rounded-2xl border p-4">
+                <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+                    <div className="bg-card border-border min-w-0 rounded-2xl border p-4">
                         <div className="flex items-center justify-between">
                             <span className="text-muted-foreground text-xs font-medium">Penerimaan Hari Ini</span>
                             <Receipt className="text-primary h-4 w-4" aria-hidden="true" />
                         </div>
-                        <p className="text-foreground mt-2 text-2xl font-semibold tabular-nums">{formatRupiah(kpi.penerimaan_hari_ini, true)}</p>
+                        <div className="text-foreground mt-2">
+                            <NominalRupiah nilai={kpi.penerimaan_hari_ini} />
+                        </div>
                         <p className="text-muted-foreground mt-1 text-xs">{formatAngka(kpi.transaksi_hari_ini)} transaksi final</p>
                     </div>
 
-                    <div className="bg-card border-border rounded-2xl border p-4">
+                    <div className="bg-card border-border min-w-0 rounded-2xl border p-4">
                         <div className="flex items-center justify-between">
                             <span className="text-muted-foreground text-xs font-medium">Penerimaan {label_bulan}</span>
                             <TrendingUp className="text-success h-4 w-4" aria-hidden="true" />
                         </div>
-                        <p className="text-foreground mt-2 text-2xl font-semibold tabular-nums">{formatRupiah(kpi.penerimaan_bulan_ini, true)}</p>
+                        <div className="text-foreground mt-2">
+                            <NominalRupiah nilai={kpi.penerimaan_bulan_ini} />
+                        </div>
                         <p className="text-muted-foreground mt-1 text-xs">{formatAngka(kpi.transaksi_bulan_ini)} transaksi final</p>
                     </div>
 
-                    <div className="bg-card border-border rounded-2xl border p-4">
+                    <div className="bg-card border-border min-w-0 rounded-2xl border p-4">
                         <div className="flex items-center justify-between">
-                            <span className="text-muted-foreground text-xs font-medium">Draft Belum Final</span>
+                            <span className="text-muted-foreground text-xs font-medium">Draf Belum Final</span>
                             <FileCheck className="text-muted-foreground h-4 w-4" aria-hidden="true" />
                         </div>
                         <p className="text-foreground mt-2 text-2xl font-semibold tabular-nums">{formatAngka(kpi.draft_belum_final)}</p>
                         <Link href={`${route('pengumpulan.penerimaan.index')}?status=draft`} className="text-primary mt-1 inline-block text-xs hover:underline">
-                            Tinjau transaksi draft
+                            Tinjau transaksi draf
                         </Link>
                     </div>
 
@@ -91,7 +95,7 @@ export default function DasborPengumpulan({ kpi, tren_harian, komposisi_sumber_d
                             <AlertTriangle className="text-warning h-4 w-4" aria-hidden="true" />
                         </div>
                         <p className="text-foreground mt-2 text-2xl font-semibold tabular-nums">{formatAngka(kpi.pembatalan_menunggu)}</p>
-                        <p className="text-muted-foreground mt-1 text-xs">Memerlukan tinjauan maker-checker</p>
+                        <p className="text-muted-foreground mt-1 text-xs">Memerlukan persetujuan berjenjang</p>
                     </div>
                 </div>
 
@@ -132,7 +136,7 @@ export default function DasborPengumpulan({ kpi, tren_harian, komposisi_sumber_d
 
                     <section className="bg-card border-border rounded-xl border p-5">
                         <div className="flex items-center justify-between gap-2">
-                            <h2 className="text-foreground text-base font-semibold">Berita Acara Harian Berstatus Draft</h2>
+                            <h2 className="text-foreground text-base font-semibold">Berita Acara Harian Berstatus Draf</h2>
                             <Link href={route('pengumpulan.berita-acara.index')} className="text-primary text-xs font-medium hover:underline">
                                 Kelola BA Harian
                             </Link>
@@ -140,7 +144,7 @@ export default function DasborPengumpulan({ kpi, tren_harian, komposisi_sumber_d
                         <div className="mt-3 space-y-2.5">
                             {ba_draft.length === 0 ? (
                                 <EmptyState
-                                    title="Tidak Ada Berita Acara Draft"
+                                    title="Tidak Ada Berita Acara Draf"
                                     description="Semua berita acara harian yang dibuat sudah berstatus final."
                                 />
                             ) : (

@@ -75,7 +75,7 @@ class TotpService
 
     public function qrDataUri(string $akun, string $secret): string
     {
-        return QrCodeSvg::dataUri($this->uriOtpAuth($akun, $secret), 180);
+        return QrCodeSvg::dataUri($this->uriOtpAuth($akun, $secret), 220);
     }
 
     private function hotp(string $secret, int $counter): string

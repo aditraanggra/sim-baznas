@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Pkp\ArsipDokumenController;
 use App\Http\Controllers\Pkp\DasborPkpController;
+use App\Http\Controllers\Pkp\LaporanKinerjaController;
 use App\Http\Controllers\Pkp\PemetaanKegiatanController;
 use App\Http\Controllers\Pkp\RealisasiController;
 use App\Http\Controllers\Pkp\TahunAnggaranController;
@@ -57,4 +58,25 @@ Route::middleware(['auth', 'bidang:pkp,view'])->prefix('pkp')->name('pkp.')->gro
     Route::get('realisasi/excel', [RealisasiController::class, 'eksporExcel'])
         ->middleware('bidang:pkp,export')
         ->name('realisasi.excel');
+
+    // Laporan Kinerja Tahunan & 5 Tahunan (PRC-T07)
+    Route::get('kinerja', [LaporanKinerjaController::class, 'index'])->name('kinerja');
+    Route::post('kinerja', [LaporanKinerjaController::class, 'store'])
+        ->middleware('bidang:pkp,create')
+        ->name('kinerja.store');
+    Route::get('kinerja/{laporanKinerja}', [LaporanKinerjaController::class, 'show'])->name('kinerja.show');
+    Route::put('kinerja/{laporanKinerja}', [LaporanKinerjaController::class, 'update'])
+        ->middleware('bidang:pkp,update')
+        ->name('kinerja.update');
+    Route::post('kinerja/{laporanKinerja}/sahkan', [LaporanKinerjaController::class, 'sahkan'])
+        ->middleware('bidang:pkp,approve')
+        ->name('kinerja.sahkan');
+    Route::post('kinerja/{laporanKinerja}/revisi', [LaporanKinerjaController::class, 'revisi'])
+        ->middleware('bidang:pkp,create')
+        ->name('kinerja.revisi');
+    Route::post('kinerja/{laporanKinerja}/arsipkan', [LaporanKinerjaController::class, 'arsipkan'])
+        ->name('kinerja.arsipkan');
+    Route::get('kinerja/{laporanKinerja}/pdf', [LaporanKinerjaController::class, 'cetakPdf'])
+        ->middleware('bidang:pkp,print')
+        ->name('kinerja.cetak-pdf');
 });

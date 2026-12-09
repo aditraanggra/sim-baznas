@@ -1,4 +1,4 @@
-import { EmptyState, InputRupiah, PageHeader, StatusBadge } from '@/components/app';
+import { EmptyState, InputRupiah, NominalRupiah, PageHeader, StatusBadge } from '@/components/app';
 import { Button } from '@/components/ui/button';
 import { DatePicker } from '@/components/ui/calendar';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
@@ -215,27 +215,31 @@ export default function SaldoDanaIndex({ saldo_sumber_dana, ringkasan, riwayat_p
                     }
                 />
 
-                <div className="grid gap-4 sm:grid-cols-3">
-                    <div className="bg-card border-border rounded-2xl border p-4">
+                <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                    <div className="bg-card border-border min-w-0 rounded-2xl border p-4">
                         <p className="text-muted-foreground text-xs font-medium">Saldo Dana Tersedia</p>
-                        <p className="text-foreground mt-2 text-2xl font-semibold tabular-nums">{formatRupiah(ringkasan.dana_siap_salur, true)}</p>
+                        <div className="text-foreground mt-2">
+                            <NominalRupiah nilai={ringkasan.dana_siap_salur} />
+                        </div>
                         <p className="text-muted-foreground mt-1 text-xs">Tersinkronisasi otomatis dari penerimaan siap salur</p>
                     </div>
 
-                    <div className="bg-card border-border rounded-2xl border p-4">
+                    <div className="bg-card border-border min-w-0 rounded-2xl border p-4">
                         <p className="text-muted-foreground text-xs font-medium">Penyaluran Dicairkan</p>
-                        <p className="text-foreground mt-2 text-2xl font-semibold tabular-nums">{formatRupiah(ringkasan.total_keluar, true)}</p>
+                        <div className="text-foreground mt-2">
+                            <NominalRupiah nilai={ringkasan.total_keluar} />
+                        </div>
                         <p className="text-muted-foreground mt-1 text-xs">Total realisasi bantuan yang sudah disalurkan</p>
                     </div>
 
-                    <div className="bg-card border-border rounded-2xl border p-4">
+                    <div className="bg-card border-border min-w-0 rounded-2xl border p-4">
                         <div className="flex items-center justify-between">
                             <span className="text-muted-foreground text-xs font-medium">Sisa Saldo</span>
                             <Wallet className="text-primary h-4 w-4" aria-hidden="true" />
                         </div>
-                        <p className={`mt-2 text-2xl font-semibold tabular-nums ${ringkasan.sisa_saldo < 0 ? 'text-destructive' : 'text-success'}`}>
-                            {formatRupiah(ringkasan.sisa_saldo, true)}
-                        </p>
+                        <div className="mt-2">
+                            <NominalRupiah nilai={ringkasan.sisa_saldo} className={ringkasan.sisa_saldo < 0 ? 'text-destructive' : 'text-success'} />
+                        </div>
                         <p className="text-muted-foreground mt-1 text-xs">Acuan alokasi Kepala Bagian Pendistribusian</p>
                     </div>
                 </div>
@@ -246,7 +250,7 @@ export default function SaldoDanaIndex({ saldo_sumber_dana, ringkasan, riwayat_p
                         <p className="text-muted-foreground text-xs">
                             {bisa_kelola_saldo
                                 ? 'Kepala Bagian dapat mengatur saldo awal dan rasio hak amil per sumber dana.'
-                                : 'Mode lihat saja — pengaturan saldo dan pencatatan penyesuaian khusus Kepala Bagian Pendistribusian.'}
+                                : 'Hanya Lihat. Pengaturan saldo dan pencatatan penyesuaian khusus Kepala Bagian Pendistribusian.'}
                         </p>
                     </div>
                     <DataTable data={saldo_sumber_dana} columns={kolomSaldo} keyExtractor={(r) => r.sumber_dana_id} />
@@ -283,6 +287,7 @@ export default function SaldoDanaIndex({ saldo_sumber_dana, ringkasan, riwayat_p
                                     max="50"
                                     value={formAtur.data.persen_amil_persen}
                                     onChange={(e) => formAtur.setData('persen_amil_persen', e.target.value)}
+                                    className="h-9"
                                     required
                                 />
                                 <p className="text-muted-foreground text-xs">Default RKAT: Zakat 12,5% dan Infak/DSKL/CSR 20%.</p>
@@ -302,6 +307,7 @@ export default function SaldoDanaIndex({ saldo_sumber_dana, ringkasan, riwayat_p
                                     value={formAtur.data.catatan}
                                     onChange={(e) => formAtur.setData('catatan', e.target.value)}
                                     placeholder="Opsional..."
+                                    className="h-9"
                                 />
                             </div>
                             <DialogFooter>
@@ -326,7 +332,7 @@ export default function SaldoDanaIndex({ saldo_sumber_dana, ringkasan, riwayat_p
                             <div className="space-y-1.5">
                                 <Label htmlFor="pj-sumber">Sumber Dana</Label>
                                 <Select value={formPenyesuaian.data.sumber_dana_id} onValueChange={(v) => formPenyesuaian.setData('sumber_dana_id', v)}>
-                                    <SelectTrigger id="pj-sumber">
+                                    <SelectTrigger id="pj-sumber" className="h-9">
                                         <SelectValue />
                                     </SelectTrigger>
                                     <SelectContent>
@@ -351,7 +357,7 @@ export default function SaldoDanaIndex({ saldo_sumber_dana, ringkasan, riwayat_p
                                 <div className="space-y-1.5">
                                     <Label htmlFor="pj-jenis">Jenis Penyesuaian</Label>
                                     <Select value={formPenyesuaian.data.jenis} onValueChange={(v) => formPenyesuaian.setData('jenis', v)}>
-                                        <SelectTrigger id="pj-jenis">
+                                        <SelectTrigger id="pj-jenis" className="h-9">
                                             <SelectValue />
                                         </SelectTrigger>
                                         <SelectContent>
@@ -379,6 +385,7 @@ export default function SaldoDanaIndex({ saldo_sumber_dana, ringkasan, riwayat_p
                                     value={formPenyesuaian.data.keterangan}
                                     onChange={(e) => formPenyesuaian.setData('keterangan', e.target.value)}
                                     placeholder="Alasan penyesuaian saldo..."
+                                    className="h-9"
                                     required
                                 />
                                 {formPenyesuaian.errors.keterangan && <p className="text-destructive text-xs">{formPenyesuaian.errors.keterangan}</p>}

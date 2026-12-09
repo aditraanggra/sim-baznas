@@ -44,9 +44,9 @@ export default function ImporHasil({ job, rows }: { job: { id: number; nama_berk
                             {rows.map((r) => (
                                 <tr key={r.id} className="border-t">
                                     <td className="px-3 py-1.5 tabular-nums">{r.nomor_baris}</td>
-                                    <td className="px-3 py-1.5 font-mono text-xs">{r.kunci ?? '—'}</td>
+                                    <td className="px-3 py-1.5 font-mono text-xs">{r.kunci ?? '-'}</td>
                                     <td className="px-3 py-1.5">{r.status}</td>
-                                    <td className="px-3 py-1.5 text-xs">{r.galat ? Object.entries(r.galat).map(([k, v]) => `${k}: ${v.join(', ')}`).join('; ') : '—'}</td>
+                                    <td className="px-3 py-1.5 text-xs">{r.galat ? Object.entries(r.galat).map(([k, v]) => `${k}: ${v.join(', ')}`).join('; ') : '-'}</td>
                                 </tr>
                             ))}
                         </tbody>

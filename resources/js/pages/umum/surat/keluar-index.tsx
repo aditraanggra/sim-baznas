@@ -77,7 +77,7 @@ export default function SuratKeluarIndex({ surat_list, jenis_list, filter, bisa_
             cell: (s) => (
                 <div>
                     <Link href={route('umum.surat.keluar.show', s.id)} className="text-foreground hover:text-primary font-medium hover:underline">
-                        {s.nomor ?? 'Draft (Belum Bernomor)'}
+                        {s.nomor ?? 'Draf (Belum Bernomor)'}
                     </Link>
                     <p className="text-muted-foreground text-xs">
                         {s.jenis_kode} · {s.jenis}
@@ -144,7 +144,7 @@ export default function SuratKeluarIndex({ surat_list, jenis_list, filter, bisa_
             <div className="mx-auto flex w-full max-w-[1440px] flex-1 flex-col gap-5 p-4 sm:p-6">
                 <PageHeader
                     title="Surat Keluar"
-                    description="Buat surat keluar dari template resmi, ajukan persetujuan Maker-Checker, dan cetak PDF kop BAZNAS."
+                    description="Buat surat keluar dari templat resmi, ajukan persetujuan berjenjang, dan cetak PDF kop BAZNAS."
                     breadcrumbs={breadcrumbs}
                     actions={
                         bisa_buat ? (
@@ -194,7 +194,7 @@ export default function SuratKeluarIndex({ surat_list, jenis_list, filter, bisa_
                                     <SelectItem value="semua">Semua Jenis</SelectItem>
                                     {jenis_list.map((j) => (
                                         <SelectItem key={j.id} value={String(j.id)}>
-                                            {j.kode} — {j.nama}
+                                            {j.kode} - {j.nama}
                                         </SelectItem>
                                     ))}
                                 </SelectContent>
@@ -214,7 +214,7 @@ export default function SuratKeluarIndex({ surat_list, jenis_list, filter, bisa_
                                 </SelectTrigger>
                                 <SelectContent>
                                     <SelectItem value="semua">Semua Status</SelectItem>
-                                    <SelectItem value="draft">Draft</SelectItem>
+                                    <SelectItem value="draft">Draf</SelectItem>
                                     <SelectItem value="menunggu_persetujuan">Menunggu Persetujuan</SelectItem>
                                     <SelectItem value="disetujui">Disetujui / Final</SelectItem>
                                     <SelectItem value="dibatalkan">Dibatalkan</SelectItem>

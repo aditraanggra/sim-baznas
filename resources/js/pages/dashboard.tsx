@@ -47,7 +47,7 @@ const DAFTAR_KARTU: KartuDefinisi[] = [
     {
         kode: 'pkp',
         judul: 'Perencanaan, Keuangan dan Pelaporan',
-        deskripsi: 'Penyusunan RKAT dan revisi, RENJA, RENSTRA, laporan kinerja, kas, jurnal PSAK 109, dan arsip dokumen.',
+        deskripsi: 'Penyusunan RKAT dan perubahannya, rencana kerja, rencana strategis, laporan kinerja, buku kas, jurnal keuangan, dan arsip dokumen.',
         href: '/pkp',
         latarStyle: { backgroundColor: '#5B21B6' },
         teksGelap: false,
@@ -64,7 +64,7 @@ export default function Dashboard() {
 
     return (
         <div className="bg-background text-foreground flex min-h-svh flex-col">
-            <Head title="Launcher Modul" />
+            <Head title="Beranda Modul" />
 
             <header className="bg-card border-border border-b">
                 <div className="mx-auto flex h-16 w-full max-w-6xl items-center justify-between gap-4 px-4 sm:px-6">
@@ -140,7 +140,7 @@ export default function Dashboard() {
                 </div>
             </header>
 
-            <section className="bg-brand-deep border-gold border-b-4 text-white">
+            <section className="motion-enter bg-brand-deep border-gold border-b-4 text-white">
                 <div className="mx-auto w-full max-w-6xl px-4 py-7 sm:px-6 sm:py-9">
                     <h1 className="font-display text-2xl leading-tight font-semibold sm:text-[32px] sm:leading-[40px]">
                         Selamat Datang di SISFOZIS
@@ -161,14 +161,14 @@ export default function Dashboard() {
                     </div>
                 ) : (
                     <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
-                        {kartuTampak.map((kartu) => {
+                        {kartuTampak.map((kartu, idx) => {
                             const Ikon = kartu.ikon;
                             return (
                                 <Link
                                     key={kartu.kode}
                                     href={kartu.href}
                                     style={kartu.latarStyle}
-                                    className="group focus-visible:ring-ring relative flex min-h-[196px] flex-col justify-between overflow-hidden rounded-[20px] p-6 transition-transform duration-150 ease-out hover:-translate-y-0.5 focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-hidden sm:p-7"
+                                    className={`group focus-visible:ring-ring motion-enter motion-enter-stagger-${Math.min(idx + 1, 4)} motion-pressable relative flex min-h-[196px] flex-col justify-between overflow-hidden rounded-[20px] p-6 focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-hidden sm:p-7`}
                                 >
                                     <Ikon
                                         className={`pointer-events-none absolute -right-4 -bottom-4 h-36 w-36 opacity-10 ${

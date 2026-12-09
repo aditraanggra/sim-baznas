@@ -38,7 +38,7 @@ class AjukanSuratKeluar extends Action
 
             if ($surat->status_kode !== 'draft') {
                 throw ValidationException::withMessages([
-                    'status' => 'Hanya draft surat keluar yang dapat diajukan persetujuan.',
+                    'status' => 'Hanya draf surat keluar yang dapat diajukan persetujuan.',
                 ]);
             }
 

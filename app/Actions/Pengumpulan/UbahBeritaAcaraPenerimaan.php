@@ -26,7 +26,7 @@ class UbahBeritaAcaraPenerimaan extends Action
 
             if ($ba->status !== 'draft') {
                 throw ValidationException::withMessages([
-                    'status' => 'Hanya berita acara berstatus draft yang dapat diubah. Batalkan berita acara final bila perlu koreksi.',
+                    'status' => 'Hanya berita acara berstatus draf yang dapat diubah. Batalkan berita acara final bila perlu koreksi.',
                 ]);
             }
 

@@ -9,13 +9,13 @@
         $rupiah = fn (int|float $v) => 'Rp '.number_format((int) $v, 0, ',', '.');
         $angka = fn (int|float $v) => number_format((int) $v, 0, ',', '.');
         $daftarLampiran = [
-            'L2' => 'Penerimaan ZIS (Dalam Neraca)',
+            'L2' => 'Rencana Penerimaan ZIS',
             'L2/LN' => 'Penerimaan Luar Neraca',
-            'L3' => 'Penyaluran ZIS',
-            'L4' => 'Program Penyaluran',
-            'L5' => 'Sasaran Muzakki & Mustahik',
-            'L6' => 'Biaya Operasional Amil',
-            'L7' => 'Pengembangan SDM & Umum',
+            'L3' => 'Rencana Penyaluran Berdasarkan Asnaf',
+            'L4' => 'Rencana Penyaluran Berdasarkan Program',
+            'L5' => 'Rencana Penggalangan Muzakki dan Mustahik',
+            'L6' => 'Rencana Penerimaan Dana Operasional',
+            'L7' => 'Rencana Penggunaan Dana Operasional',
         ];
     @endphp
 
@@ -28,7 +28,7 @@
         <tr>
             <td class="label">Tahun Anggaran</td>
             <td class="titik">:</td>
-            <td>{{ $tahun }} ({{ strtoupper($kinerja['status_tahun'] ?? 'draft') }})</td>
+            <td>{{ $tahun }} ({{ ($kinerja['status_tahun'] ?? 'draft') === 'draft' ? 'DRAF' : strtoupper((string) $kinerja['status_tahun']) }})</td>
             <td class="label">Versi Acuan RKAT</td>
             <td class="titik">:</td>
             <td>{{ $kinerja['versi_rkat'] ?? 'Belum ada versi disahkan' }}</td>
@@ -39,10 +39,10 @@
             <td><strong>{{ $rupiah($kp['total_penerimaan'] ?? 0) }}</strong> ({{ $angka($kp['jumlah_transaksi'] ?? 0) }} transaksi)</td>
             <td class="label">Total Penyaluran Dicairkan</td>
             <td class="titik">:</td>
-            <td><strong>{{ $rupiah($kd['total_penyaluran'] ?? 0) }}</strong> ({{ $angka($kd['mustahik_terbantu'] ?? 0) }} mustahik)</td>
+            <td><strong>{{ $rupiah($kd['total_penyaluran'] ?? 0) }}</strong> ({{ $angka($kd['mustahik_terbantu'] ?? 0) }} orang)</td>
         </tr>
         <tr>
-            <td class="label">Rasio Penyaluran (ACR)</td>
+            <td class="label">Rasio Penyaluran</td>
             <td class="titik">:</td>
             <td><strong>{{ $kd['rasio_penyaluran_label'] ?? '-' }}</strong></td>
             <td class="label">UPZ Aktif Menyetor</td>
@@ -51,14 +51,14 @@
         </tr>
     </table>
 
-    <p style="font-weight: bold; margin: 10pt 0 4pt;">1. Rekapitulasi Penerimaan dan Penyaluran Bulanan (Januari – Desember {{ $tahun }})</p>
+    <p style="font-weight: bold; margin: 10pt 0 4pt;">1. Rekapitulasi Penerimaan dan Penyaluran Bulanan (Januari - Desember {{ $tahun }})</p>
     <table class="data-tabel">
         <thead>
             <tr>
                 <th style="width: 24%">Bulan</th>
-                <th class="kanan" style="width: 14%">Trx Terima</th>
+                <th class="kanan" style="width: 14%">Transaksi Terima</th>
                 <th class="kanan" style="width: 22%">Penerimaan</th>
-                <th class="kanan" style="width: 14%">Trx Salur</th>
+                <th class="kanan" style="width: 14%">Transaksi Salur</th>
                 <th class="kanan" style="width: 22%">Penyaluran</th>
             </tr>
         </thead>
@@ -136,26 +136,27 @@
         </tbody>
     </table>
 
-    <p style="font-weight: bold; margin: 10pt 0 4pt;">4. Ringkasan Capaian RKAT L2–L7 vs Realisasi</p>
+    <p style="font-weight: bold; margin: 10pt 0 4pt;">4. Ringkasan Capaian RKAT vs Realisasi</p>
     <table class="data-tabel">
         <thead>
             <tr>
-                <th style="width: 12%">Lamp.</th>
-                <th>Uraian Lampiran RKAT</th>
-                <th class="kanan" style="width: 21%">Target RKAT</th>
-                <th class="kanan" style="width: 21%">Realisasi</th>
-                <th class="kanan" style="width: 12%">Capaian</th>
+                <th>Bagian RKAT</th>
+                <th class="kanan" style="width: 22%">Target RKAT</th>
+                <th class="kanan" style="width: 22%">Realisasi</th>
+                <th class="kanan" style="width: 14%">Capaian</th>
             </tr>
         </thead>
         <tbody>
             @foreach ($daftarLampiran as $kode => $nama)
-                @php $row = $lampiran[$kode] ?? ['target_rkat' => 0, 'realisasi' => 0, 'persen_label' => '-']; @endphp
+                @php
+                    $row = $lampiran[$kode] ?? ['target_rkat' => 0, 'realisasi' => 0, 'persen_label' => '-'];
+                    $adalahOrang = ($row['tipe_nilai'] ?? ($kode === 'L5' ? 'orang' : 'rupiah')) !== 'rupiah';
+                @endphp
                 <tr>
-                    <td>{{ $kode }}</td>
                     <td>{{ $nama }}</td>
-                    <td class="kanan">{{ $rupiah($row['target_rkat']) }}</td>
-                    <td class="kanan">{{ $rupiah($row['realisasi']) }}</td>
-                    <td class="kanan">{{ $row['persen_label'] }}</td>
+                    <td class="kanan">{{ $adalahOrang ? $angka($row['target_rkat'] ?? 0).' orang' : $rupiah($row['target_rkat'] ?? 0) }}</td>
+                    <td class="kanan">{{ $adalahOrang ? $angka($row['realisasi'] ?? 0).' orang' : $rupiah($row['realisasi'] ?? 0) }}</td>
+                    <td class="kanan">{{ $row['persen_label'] ?? '-' }}</td>
                 </tr>
             @endforeach
         </tbody>

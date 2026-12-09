@@ -106,7 +106,7 @@ export default function PenerimaanShow({ penerimaan, bisa_ajukan_batal, bisa_set
 
             <div className="mx-auto flex w-full max-w-[1440px] flex-1 flex-col gap-5 p-4 sm:p-6">
                 <PageHeader
-                    title={penerimaan.kwitansi?.nomor ?? penerimaan.nomor ?? `Draft #${penerimaan.id}`}
+                    title={penerimaan.kwitansi?.nomor ?? penerimaan.nomor ?? `Draf #${penerimaan.id}`}
                     description={`Tanggal transaksi: ${penerimaan.tanggal} · Petugas: ${penerimaan.petugas ?? '-'}`}
                     breadcrumbs={breadcrumbs}
                     actions={
@@ -151,7 +151,7 @@ export default function PenerimaanShow({ penerimaan, bisa_ajukan_batal, bisa_set
 
                 {penerimaan.status === 'batal' && (
                     <div className="bg-destructive-soft border-destructive/25 text-destructive rounded-xl border px-4 py-3 text-sm font-medium">
-                        Transaksi ini telah DIBATALKAN melalui persetujuan maker-checker dan tidak dihitung dalam laporan maupun saldo dana.
+                        Transaksi ini telah DIBATALKAN melalui persetujuan berjenjang dan tidak dihitung dalam laporan maupun saldo dana.
                     </div>
                 )}
 
@@ -339,7 +339,7 @@ export default function PenerimaanShow({ penerimaan, bisa_ajukan_batal, bisa_set
                             <section className="bg-card border-border space-y-3 rounded-xl border p-5">
                                 <h2 className="text-foreground text-sm font-semibold">Koreksi / Pembatalan Transaksi</h2>
                                 <p className="text-muted-foreground text-xs">
-                                    Transaksi final tidak pernah dihapus. Pembatalan memerlukan alasan dan persetujuan pejabat berwenang (maker-checker).
+                                    Transaksi final tidak pernah dihapus. Pembatalan memerlukan alasan dan persetujuan berjenjang pejabat berwenang.
                                 </p>
                                 <Button type="button" variant="destructive" onClick={() => setDialogBatal(true)} className="h-9 w-full gap-1.5">
                                     <Ban className="h-4 w-4" aria-hidden="true" />

@@ -296,7 +296,7 @@ export default function PenerimaanForm({
 
             <form onSubmit={finalkanDanCetak} className="mx-auto flex w-full max-w-[1440px] flex-1 flex-col gap-5 p-4 pb-24 sm:p-6">
                 <PageHeader
-                    title={draft ? `Lanjutkan Draft Penerimaan #${draft.id}` : 'Input Penerimaan Dana ZIS'}
+                    title={draft ? `Lanjutkan Draf Penerimaan #${draft.id}` : 'Input Penerimaan Dana ZIS'}
                     description="Tekan Enter di kolom nominal atau keterangan untuk menambah baris item penerimaan berikutnya."
                     breadcrumbs={breadcrumbs}
                 />
@@ -341,7 +341,7 @@ export default function PenerimaanForm({
                                                 formMuzakki.clearErrors();
                                                 setDialogMuzakki(true);
                                             }}
-                                            className="text-primary text-xs font-medium hover:underline"
+                                            className="text-primary text-xs leading-none font-medium hover:underline"
                                         >
                                             + Tambah Muzakki Baru
                                         </button>
@@ -516,7 +516,7 @@ export default function PenerimaanForm({
                             <div className="flex items-center justify-between border-b pb-3">
                                 <h2 className="text-foreground text-base font-semibold">Ringkasan Penerimaan</h2>
                                 <span className="bg-surface-subtle border-border text-muted-foreground rounded-md border px-2 py-0.5 text-xs">
-                                    Draft
+                                    Draf
                                 </span>
                             </div>
 
@@ -531,7 +531,7 @@ export default function PenerimaanForm({
                             </div>
 
                             {waktuAutosave && (
-                                <p className="text-muted-foreground text-xs">Draft lokal tersimpan otomatis pukul {waktuAutosave}</p>
+                                <p className="text-muted-foreground text-xs">Draf lokal tersimpan otomatis pukul {waktuAutosave}</p>
                             )}
 
                             <div className="space-y-2 border-t pt-4">
@@ -542,7 +542,7 @@ export default function PenerimaanForm({
 
                                 <Button type="button" variant="outline" disabled={form.processing} onClick={simpanDraft} className="h-9 w-full gap-1.5">
                                     <Save className="h-4 w-4" aria-hidden="true" />
-                                    <span>Simpan sebagai Draft</span>
+                                    <span>Simpan sebagai Draf</span>
                                 </Button>
                             </div>
                         </div>

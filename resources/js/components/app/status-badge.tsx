@@ -15,7 +15,7 @@ export type StatusVariant =
     | 'danger';
 
 const gayaVarian: Record<StatusVariant, { wadah: string; titik: string; labelDefault: string }> = {
-    draft: { wadah: 'bg-surface-subtle text-muted-foreground border-border', titik: 'bg-ink-muted', labelDefault: 'Draft' },
+    draft: { wadah: 'bg-surface-subtle text-muted-foreground border-border', titik: 'bg-ink-muted', labelDefault: 'Draf' },
     diproses: { wadah: 'bg-info-soft text-info border-info/20', titik: 'bg-info', labelDefault: 'Diproses' },
     info: { wadah: 'bg-info-soft text-info border-info/20', titik: 'bg-info', labelDefault: 'Informasi' },
     warning: { wadah: 'bg-warning-soft text-warning border-warning/25', titik: 'bg-warning', labelDefault: 'Menunggu' },

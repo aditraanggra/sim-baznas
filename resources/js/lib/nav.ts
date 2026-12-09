@@ -15,11 +15,13 @@ import {
     KeyRound,
     LayoutGrid,
     Mail,
+    Package,
     PlusCircle,
     Receipt,
     ScrollText,
     Send,
     ShieldCheck,
+    TrendingDown,
     Upload,
     Users,
     Wallet,
@@ -118,7 +120,14 @@ export const navPerBidang: Record<string, NavGroup[]> = {
                 { title: 'Surat Masuk', url: '/umum/surat/masuk', icon: Mail },
                 { title: 'Surat Keluar', url: '/umum/surat/keluar', icon: Send },
                 { title: 'Arsip & Agenda Surat', url: '/umum/surat/arsip', icon: Archive },
-                { title: 'Template & Jenis Surat', url: '/umum/surat/template', icon: FileText },
+                { title: 'Templat & Jenis Surat', url: '/umum/surat/template', icon: FileText },
+            ],
+        },
+        {
+            title: 'Aset & Inventaris',
+            items: [
+                { title: 'Daftar Aset', url: '/umum/aset', icon: Package },
+                { title: 'Penyusutan & Periode', url: '/umum/aset/penyusutan', icon: TrendingDown },
             ],
         },
     ],
@@ -126,7 +135,7 @@ export const navPerBidang: Record<string, NavGroup[]> = {
         {
             title: 'Ringkasan & Perencanaan',
             items: [
-                { title: 'Dasbor PKP', url: '/pkp', icon: LayoutGrid },
+                { title: 'Dasbor Perencanaan & Pelaporan', url: '/pkp', icon: LayoutGrid },
                 { title: 'Tahun Anggaran & Kegiatan', url: '/pkp/kegiatan', icon: FolderTree },
                 { title: 'RKAT', url: '/pkp/rencana', icon: BookOpen },
             ],
@@ -135,8 +144,8 @@ export const navPerBidang: Record<string, NavGroup[]> = {
             title: 'Evaluasi & Pelaporan',
             items: [
                 { title: 'RKAT vs Realisasi', url: '/pkp/realisasi', icon: FileSpreadsheet },
-                { title: 'Kinerja', url: '/pkp/kinerja', icon: Gauge },
-                { title: 'Arsip Dokumen PKP', url: '/pkp/arsip', icon: Archive },
+                { title: 'Laporan Kinerja', url: '/pkp/kinerja', icon: Gauge },
+                { title: 'Arsip Dokumen', url: '/pkp/arsip', icon: Archive },
                 { title: 'Laporan Setoran UPZ', url: '/pkp/laporan-setoran-upz', icon: Coins },
             ],
         },
@@ -160,14 +169,14 @@ export const navPengaturanGroups: NavGroup[] = [
     {
         title: 'Data & Konfigurasi',
         items: [
-            { title: 'Master Data', url: '/pengaturan/master-data', icon: Database },
+            { title: 'Data Referensi', url: '/pengaturan/master-data', icon: Database },
             { title: 'Pos Anggaran', url: '/pengaturan/pos-anggaran', icon: FolderTree },
             { title: 'Impor Data', url: '/pengaturan/impor', icon: Upload },
         ],
     },
     {
         title: 'Pengawasan',
-        items: [{ title: 'Audit Log', url: '/pengaturan/audit', icon: ScrollText }],
+        items: [{ title: 'Riwayat Aktivitas', url: '/pengaturan/audit', icon: ScrollText }],
     },
 ];
 
@@ -175,11 +184,11 @@ export const navPengaturan: NavGroup = {
     title: 'Administrasi Sistem',
     items: [
         { title: 'Pengguna', url: '/pengaturan/pengguna', icon: Users },
-        { title: 'Master Data', url: '/pengaturan/master-data', icon: Database },
+        { title: 'Data Referensi', url: '/pengaturan/master-data', icon: Database },
         { title: 'Pos Anggaran', url: '/pengaturan/pos-anggaran', icon: FolderTree },
         { title: 'Impor Data', url: '/pengaturan/impor', icon: Upload },
         { title: 'Tautan Akses', url: '/pengaturan/tautan-akses', icon: KeyRound },
-        { title: 'Audit Log', url: '/pengaturan/audit', icon: ScrollText },
+        { title: 'Riwayat Aktivitas', url: '/pengaturan/audit', icon: ScrollText },
     ],
 };
 

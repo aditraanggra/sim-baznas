@@ -112,7 +112,7 @@ export function PanelImporEntitas({
 
             const json = await res.json().catch(() => null);
             if (!res.ok) {
-                const pesanValidasi = json?.errors?.berkas?.[0] ?? json?.message ?? 'Berkas gagal dibaca. Pastikan format sesuai template.';
+                const pesanValidasi = json?.errors?.berkas?.[0] ?? json?.message ?? 'Berkas gagal dibaca. Pastikan format sesuai templat.';
                 setGalatUpload(pesanValidasi);
                 return;
             }
@@ -286,14 +286,14 @@ export function PanelImporEntitas({
             <section className="bg-card border-border space-y-4 rounded-2xl border p-5 shadow-xs">
                 <div className="flex flex-wrap items-start justify-between gap-3">
                     <div className="space-y-1">
-                        <h2 className="text-foreground text-base font-semibold">1. Unduh Template &amp; Unggah Berkas {judulEntitas}</h2>
+                        <h2 className="text-foreground text-base font-semibold">1. Unduh Templat &amp; Unggah Berkas {judulEntitas}</h2>
                         <p className="text-muted-foreground text-sm">{deskripsiPanduan}</p>
                         <p className="text-muted-foreground text-xs">{kolomWajibRingkas}</p>
                     </div>
                     <Button asChild variant="outline" className="h-9 gap-1.5">
                         <a href={routeTemplate}>
                             <FileDown className="h-4 w-4" aria-hidden="true" />
-                            <span>Unduh Template Excel (.xlsx)</span>
+                            <span>Unduh Templat Excel (.xlsx)</span>
                         </a>
                     </Button>
                 </div>
@@ -322,8 +322,8 @@ export function PanelImporEntitas({
                         <div>
                             <h2 className="text-foreground text-base font-semibold">2. Pratinjau &amp; Konfirmasi Impor</h2>
                             <p className="text-muted-foreground text-xs">
-                                Berkas: <span className="text-foreground font-medium">{pratinjau.nama_berkas}</span>. Hanya baris valid yang akan disimpan
-                                secara idempoten (impor ulang memperbarui data eksisting tanpa menggandakan).
+                                Berkas: <span className="text-foreground font-medium">{pratinjau.nama_berkas}</span>. Hanya baris valid yang akan disimpan.
+                                Impor ulang memperbarui data yang sudah ada tanpa menggandakan.
                             </p>
                         </div>
                         <div className="flex flex-wrap items-center gap-2">
@@ -357,7 +357,7 @@ export function PanelImporEntitas({
                             <p className="text-primary mt-1 text-2xl font-semibold tabular-nums">{pratinjau.ringkasan.baru}</p>
                         </div>
                         <div className="border-border bg-surface-subtle rounded-xl border p-3.5">
-                            <p className="text-muted-foreground text-xs font-medium">Perbarui Eksisting</p>
+                            <p className="text-muted-foreground text-xs font-medium">Perbarui Data Lama</p>
                             <p className="text-warning mt-1 text-2xl font-semibold tabular-nums">{pratinjau.ringkasan.perbarui}</p>
                         </div>
                         <div className="border-border bg-surface-subtle rounded-xl border p-3.5">
@@ -422,7 +422,7 @@ export function PanelImporEntitas({
                 </div>
 
                 {riwayat.length === 0 ? (
-                    <EmptyState title={`Belum Ada Riwayat Impor ${judulEntitas}`} description="Unggah berkas Excel sesuai template untuk mulai mengimpor data." />
+                    <EmptyState title={`Belum Ada Riwayat Impor ${judulEntitas}`} description="Unggah berkas Excel sesuai templat untuk mulai mengimpor data." />
                 ) : (
                     <DataTable columns={kolomRiwayat} data={riwayat} keyExtractor={(j) => j.id} />
                 )}

@@ -19,8 +19,8 @@ export default function BerandaPublik({ lembaga = {} }: { lembaga?: InfoLembaga 
             description="Portal layanan publik BAZNAS Kabupaten Cianjur untuk melacak status permohonan bantuan, memverifikasi SK UPZ resmi, dan mengecek keaslian dokumen QR."
         >
             <div className="space-y-6">
-                <section className="bg-card border-border rounded-2xl border p-6 shadow-xs">
-                    <p className="text-brand text-xs font-medium tracking-wide uppercase">Layanan Masyarakat Tanpa Login</p>
+                <section className="motion-enter bg-card border-border rounded-2xl border p-6 shadow-xs">
+                    <p className="text-brand text-xs font-medium tracking-wide uppercase">Layanan Masyarakat Tanpa Masuk</p>
                     <h1 className="font-display text-foreground mt-1 text-[22px] leading-[30px] font-semibold">
                         Portal Layanan Publik &amp; Verifikasi
                     </h1>
@@ -32,7 +32,7 @@ export default function BerandaPublik({ lembaga = {} }: { lembaga?: InfoLembaga 
                 <section className="grid gap-4 sm:grid-cols-2">
                     <Link
                         href={route('publik.lacak-permohonan')}
-                        className="bg-card border-border hover:border-brand/50 group flex flex-col justify-between rounded-2xl border p-5 shadow-xs transition-all hover:-translate-y-0.5"
+                        className="bg-card border-border hover:border-brand/50 group motion-enter motion-enter-stagger-1 motion-pressable flex flex-col justify-between rounded-2xl border p-5 shadow-xs"
                     >
                         <div>
                             <div className="bg-brand-soft text-brand flex h-10 w-10 items-center justify-center rounded-xl">
@@ -40,7 +40,7 @@ export default function BerandaPublik({ lembaga = {} }: { lembaga?: InfoLembaga 
                             </div>
                             <h2 className="text-foreground mt-4 text-base font-semibold">Lacak Permohonan Bantuan</h2>
                             <p className="text-muted-foreground mt-1.5 text-sm leading-5">
-                                Pantau progres penanganan permohonan bantuan menggunakan Kode Tracking dari tanda terima dan 4 digit akhir nomor telepon.
+                                Pantau progres penanganan permohonan bantuan menggunakan Kode Pelacakan dari tanda terima dan 4 digit akhir nomor telepon.
                             </p>
                         </div>
                         <span className="text-brand mt-4 inline-flex items-center gap-1.5 text-xs font-medium">
@@ -51,7 +51,7 @@ export default function BerandaPublik({ lembaga = {} }: { lembaga?: InfoLembaga 
 
                     <Link
                         href={route('publik.verifikasi-sk-upz')}
-                        className="bg-card border-border hover:border-brand/50 group flex flex-col justify-between rounded-2xl border p-5 shadow-xs transition-all hover:-translate-y-0.5"
+                        className="bg-card border-border hover:border-brand/50 group motion-enter motion-enter-stagger-2 motion-pressable flex flex-col justify-between rounded-2xl border p-5 shadow-xs"
                     >
                         <div>
                             <div className="bg-brand-soft text-brand flex h-10 w-10 items-center justify-center rounded-xl">

@@ -18,6 +18,7 @@ import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import AppLayout from '@/layouts/app-layout';
+import { bersihkanKodePos } from '@/lib/rkat-label';
 import { type BreadcrumbItem, type SharedData } from '@/types';
 import { Head, Link, router, usePage } from '@inertiajs/react';
 import { CheckCircle2, Pencil, Plus, Power } from 'lucide-react';
@@ -102,10 +103,10 @@ export default function RkatBidangIndex({
 
     const pesanBelumTerpenuhi =
         bidang.kode === 'pengumpulan'
-            ? 'Total rincian kegiatan pengumpulan harus sama persis dengan Target Pengumpulan RAKORNAS sebelum dapat diajukan.'
+            ? 'Total rincian kegiatan pengumpulan harus sama persis dengan Target Pengumpulan Nasional (RAKORNAS) sebelum dapat diajukan.'
             : bidang.kode === 'distribusi'
               ? 'Total rincian setiap kelompok dana (7 kelompok) harus sama persis dengan pagu penyaluran sebelum dapat diajukan.'
-              : 'Total rincian belanja operasional (L7) harus sama persis dengan total pagu operasional SAU sebelum dapat diajukan.';
+              : 'Total rincian belanja operasional harus sama persis dengan total pagu operasional Bidang SDM, Administrasi & Umum sebelum dapat diajukan.';
 
     const simpanPelengkap = (e: React.FormEvent) => {
         e.preventDefault();
@@ -137,25 +138,25 @@ export default function RkatBidangIndex({
 
     const judulPelengkap =
         bidang.kode === 'pengumpulan'
-            ? 'Pencatatan Luar Neraca (L2/LN — Opsional)'
+            ? 'Penerimaan Luar Neraca (Opsional)'
             : bidang.kode === 'distribusi'
-              ? 'Target Pengentasan Kemiskinan (L5/3 — Opsional)'
-              : 'Hibah Operasional APBN/APBD & Saldo Awal Dana Amil (L6 — Opsional)';
+              ? 'Target Pengentasan Kemiskinan (Opsional)'
+              : 'Hibah Operasional APBN/APBD dan Saldo Awal Dana Amil (Opsional)';
 
     const deskripsiPelengkap =
         bidang.kode === 'pengumpulan'
-            ? 'Catatan potensi di luar neraca BAZNAS (tidak memengaruhi Target Pengumpulan maupun potongan Hak Amil).'
+            ? 'Catatan potensi di luar neraca BAZNAS (tidak memengaruhi target pengumpulan maupun potongan hak amil).'
             : bidang.kode === 'distribusi'
               ? 'Target jumlah mustahik yang dientaskan dari garis kemiskinan ekstrem dan garis kemiskinan.'
-              : 'Nilai Hibah APBN/APBD dan Saldo Awal Dana Amil otomatis menambah Total Pagu Operasional SAU.';
+              : 'Nilai Hibah APBN/APBD dan Saldo Awal Dana Amil otomatis menambah total pagu operasional Bidang SDM, Administrasi & Umum.';
 
     return (
         <AppLayout breadcrumbs={breadcrumbs}>
-            <Head title={`Perencanaan RKAT — ${bidang.nama}`} />
+            <Head title={`Perencanaan RKAT - ${bidang.nama}`} />
             <div className="mx-auto flex w-full max-w-[1440px] flex-1 flex-col gap-4 p-6">
                 <PageHeader
-                    title={`Perencanaan RKAT — ${bidang.nama}`}
-                    description="Rincian kegiatan bidang terhubung otomatis dengan akun RKAT konsolidasi di bagian PKP."
+                    title={`Perencanaan RKAT - ${bidang.nama}`}
+                    description="Rincian kegiatan bidang terhubung otomatis dengan akun RKAT konsolidasi di Bidang Perencanaan, Keuangan & Pelaporan."
                     breadcrumbs={breadcrumbs}
                     actions={
                         <div className="flex flex-wrap items-center gap-2">
@@ -178,7 +179,7 @@ export default function RkatBidangIndex({
                             )}
                             {versi_aktif && bolehLihatPkp && (
                                 <Button variant="outline" asChild className="h-9">
-                                    <Link href={route('pkp.rencana.show', versi_aktif.id)}>Lihat Konsolidasi PKP</Link>
+                                    <Link href={route('pkp.rencana.show', versi_aktif.id)}>Lihat Konsolidasi RKAT</Link>
                                 </Button>
                             )}
                         </div>
@@ -208,8 +209,8 @@ export default function RkatBidangIndex({
                 {!versi_aktif || !tahap || !ringkasan ? (
                     <EmptyState
                         title="Belum ada RKAT kolaboratif yang aktif"
-                        description="Bagian PKP belum menetapkan Target Pengumpulan RAKORNAS untuk versi RKAT kolaboratif baru. Anda tetap dapat menyiapkan Master Jenis Kegiatan pada tab di bawah."
-                        actionLabel={dapat_kelola ? 'Kelola Master Jenis Kegiatan' : undefined}
+                        description="Bidang Perencanaan, Keuangan & Pelaporan belum menetapkan target pengumpulan nasional untuk versi RKAT kolaboratif baru. Anda tetap dapat menyiapkan Daftar Jenis Kegiatan pada tab di bawah."
+                        actionLabel={dapat_kelola ? 'Kelola Daftar Jenis Kegiatan' : undefined}
                         onAction={
                             dapat_kelola
                                 ? () => {
@@ -241,7 +242,7 @@ export default function RkatBidangIndex({
                     <TabsList>
                         {versi_aktif && <TabsTrigger value="kegiatan">Rincian Kegiatan ({kegiatan.length})</TabsTrigger>}
                         {versi_aktif && opsi_pelengkap.length > 0 && <TabsTrigger value="pelengkap">Pos Pelengkap RKAT</TabsTrigger>}
-                        <TabsTrigger value="jenis">Master Jenis Kegiatan ({jenis_kegiatan.length})</TabsTrigger>
+                        <TabsTrigger value="jenis">Daftar Jenis Kegiatan ({jenis_kegiatan.length})</TabsTrigger>
                     </TabsList>
 
                     {versi_aktif && (
@@ -274,7 +275,7 @@ export default function RkatBidangIndex({
                                             {pos.tipe_nilai === 'rupiah' ? (
                                                 <InputRupiah
                                                     id={`pelengkap-${pos.id}`}
-                                                    label={`${pos.kode} · ${pos.nama}`}
+                                                    label={`${bersihkanKodePos(pos.kode)} · ${pos.nama}`}
                                                     value={nilaiPelengkap[pos.id] ?? 0}
                                                     disabled={!bolehEditDraft}
                                                     onChange={(val) => setNilaiPelengkap((prev) => ({ ...prev, [pos.id]: val }))}
@@ -282,7 +283,7 @@ export default function RkatBidangIndex({
                                             ) : (
                                                 <div className="space-y-1.5">
                                                     <Label htmlFor={`pelengkap-${pos.id}`}>
-                                                        {pos.kode} · {pos.nama} ({pos.tipe_nilai})
+                                                        {bersihkanKodePos(pos.kode)} · {pos.nama} ({pos.tipe_nilai})
                                                     </Label>
                                                     <Input
                                                         id={`pelengkap-${pos.id}`}
@@ -318,9 +319,9 @@ export default function RkatBidangIndex({
                         <section className="bg-card border-border rounded-xl border shadow-xs">
                             <div className="border-border flex flex-wrap items-center justify-between gap-3 border-b px-5 py-4">
                                 <div>
-                                    <h2 className="text-foreground text-base font-semibold">Master Jenis Kegiatan Bidang</h2>
+                                    <h2 className="text-foreground text-base font-semibold">Daftar Jenis Kegiatan Bidang</h2>
                                     <p className="text-muted-foreground text-xs">
-                                        Dikelola oleh Kepala Bagian {bidang.nama} dan terpetakan ke akun RKAT PKP (tanpa hapus permanen).
+                                        Dikelola oleh Kepala Bagian {bidang.nama} dan terpetakan ke akun RKAT konsolidasi tanpa penghapusan permanen.
                                     </p>
                                 </div>
                                 {dapat_kelola && (
@@ -341,7 +342,7 @@ export default function RkatBidangIndex({
                             {jenis_kegiatan.length === 0 ? (
                                 <div className="p-6">
                                     <EmptyState
-                                        title="Belum ada master jenis kegiatan"
+                                        title="Belum ada jenis kegiatan"
                                         description="Tambahkan jenis kegiatan agar dapat dipakai berulang saat menyusun rincian RKAT."
                                         actionLabel={dapat_kelola ? 'Tambah Jenis Kegiatan' : undefined}
                                         onAction={
@@ -361,7 +362,7 @@ export default function RkatBidangIndex({
                                             <tr>
                                                 <th className="px-4 py-3">Nama Jenis Kegiatan</th>
                                                 <th className="px-4 py-3">Akun RKAT</th>
-                                                {bidang.kode === 'distribusi' && <th className="px-4 py-3">Program L4</th>}
+                                                {bidang.kode === 'distribusi' && <th className="px-4 py-3">Program Penyaluran</th>}
                                                 <th className="px-4 py-3">Satuan</th>
                                                 <th className="px-4 py-3">Status</th>
                                                 {dapat_kelola && <th className="px-4 py-3 text-right">Aksi</th>}
@@ -378,11 +379,11 @@ export default function RkatBidangIndex({
                                                         {item.keterangan && <div className="text-muted-foreground text-xs">{item.keterangan}</div>}
                                                     </td>
                                                     <td className="px-4 py-3 text-xs">
-                                                        <span className="font-mono">{item.pos_kode}</span> · {item.pos_nama}
+                                                        <span className="font-mono">{bersihkanKodePos(item.pos_kode)}</span> · {item.pos_nama}
                                                     </td>
                                                     {bidang.kode === 'distribusi' && (
                                                         <td className="px-4 py-3 text-xs">
-                                                            <span className="font-mono">{item.program_kode}</span> · {item.program_nama}
+                                                            <span className="font-mono">{bersihkanKodePos(item.program_kode)}</span> · {item.program_nama}
                                                         </td>
                                                     )}
                                                     <td className="px-4 py-3 text-xs">{item.satuan_default}</td>

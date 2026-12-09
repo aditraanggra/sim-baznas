@@ -32,7 +32,7 @@ abstract class RkatAction extends Action
     protected function pastikanDraft(RkatVersion $versi): void
     {
         if ($versi->terkunci()) {
-            $this->gagal('versi', "Versi berstatus {$versi->status} terkunci; perubahan lewat versi Perubahan baru (BR-02).");
+            $this->gagal('versi', "Versi berstatus {$versi->status} terkunci. Perubahan hanya dapat dilakukan melalui versi Perubahan baru.");
         }
     }
 

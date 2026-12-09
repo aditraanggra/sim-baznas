@@ -24,7 +24,7 @@ export default function VerifikasiSurat({ ditemukan, data }: { ditemukan: boolea
                     description="Kode verifikasi surat dinas tidak ditemukan atau surat belum disahkan secara resmi oleh BAZNAS Kabupaten Cianjur."
                 />
             ) : (
-                <div className="bg-card border-border rounded-xl border p-6">
+                <div className="motion-enter bg-card border-border rounded-xl border p-6">
                     <div className="flex flex-wrap items-start justify-between gap-3 border-b pb-4">
                         <div className="flex items-start gap-3">
                             {data.status === 'disetujui' ? (

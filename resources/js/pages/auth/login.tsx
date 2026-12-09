@@ -55,11 +55,11 @@ export default function Login({ status, canResetPassword }: LoginProps) {
             </div>
 
             <main className="flex flex-1 items-center justify-center px-4 py-8">
-                <div className="bg-card border-border w-full max-w-[400px] rounded-2xl border p-6 shadow-sm sm:p-7">
+                <div className="motion-enter bg-card border-border w-full max-w-[400px] rounded-2xl border p-6 shadow-sm sm:p-7">
                     <div className="mb-6 space-y-1.5">
                         <h1 className="font-display text-foreground text-[22px] leading-[30px] font-semibold">Masuk ke Akun</h1>
                         <p className="text-muted-foreground text-sm">
-                            Gunakan username atau alamat email resmi untuk masuk ke sistem.
+                            Gunakan nama pengguna atau alamat surel resmi untuk masuk ke sistem.
                         </p>
                     </div>
 
@@ -71,7 +71,7 @@ export default function Login({ status, canResetPassword }: LoginProps) {
 
                     <form className="space-y-4" onSubmit={submit}>
                         <div className="space-y-1.5">
-                            <Label htmlFor="identitas">Username atau Email</Label>
+                            <Label htmlFor="identitas">Nama Pengguna atau Alamat Surel</Label>
                             <Input
                                 id="identitas"
                                 name="identitas"
@@ -82,7 +82,7 @@ export default function Login({ status, canResetPassword }: LoginProps) {
                                 autoComplete="username"
                                 value={data.identitas}
                                 onChange={(e) => setData('identitas', e.target.value)}
-                                placeholder="username atau nama@baznas.go.id"
+                                placeholder="nama pengguna atau nama@baznas.go.id"
                                 className="h-10"
                             />
                             <InputError message={pesanIdentitas} />

@@ -1,6 +1,7 @@
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import AppLayout from '@/layouts/app-layout';
 import { formatAngka, formatRupiah } from '@/lib/format';
+import { bersihkanKodePos, labelBagianRkat, labelStatusUmum } from '@/lib/rkat-label';
 import { type BreadcrumbItem } from '@/types';
 import { Head, router } from '@inertiajs/react';
 import { useMemo, useState } from 'react';
@@ -62,7 +63,7 @@ interface Props {
 
 const URUTAN_GRUP = ['L2', 'L2/LN', 'L3', 'L4', 'L5', 'L6', 'L7'];
 
-const nama = (v: VersiRingkas) => `${v.tahun} ${v.label} (${v.status})`;
+const nama = (v: VersiRingkas) => `${v.tahun} ${v.label} (${labelStatusUmum(v.status)})`;
 
 const tampilNilai = (nilai: number, tipe: string) => (tipe === 'rupiah' ? formatRupiah(nilai) : formatAngka(nilai));
 
@@ -97,9 +98,13 @@ function Pemilih({
     onChange: (v: string) => void;
 }) {
     return (
-        <label className="flex flex-col gap-1 text-sm">
+        <label className="flex flex-col gap-1.5 text-sm">
             <span className="font-medium">{judul}</span>
-            <select className="rounded-md border px-3 py-2 text-sm" value={nilai} onChange={(e) => onChange(e.target.value)}>
+            <select
+                className="border-input bg-card text-foreground h-9 rounded-md border px-3 text-sm"
+                value={nilai}
+                onChange={(e) => onChange(e.target.value)}
+            >
                 <option value="">{mode === 'versi' ? 'Pilih versi' : 'Pilih tahun'}</option>
                 {mode === 'versi'
                     ? daftar.map((v) => (
@@ -176,9 +181,13 @@ export default function Bandingkan({ mode: modeAwal, daftar_versi, a, b, hasil }
             <Head title="Bandingkan RKAT" />
             <div className="flex flex-1 flex-col gap-4 p-4">
                 <div className="flex flex-wrap items-end gap-3">
-                    <label className="flex flex-col gap-1 text-sm">
+                    <label className="flex flex-col gap-1.5 text-sm">
                         <span className="font-medium">Banding menurut</span>
-                        <select className="rounded-md border px-3 py-2 text-sm" value={mode} onChange={(e) => ganti(e.target.value as Mode)}>
+                        <select
+                            className="border-input bg-card text-foreground h-9 rounded-md border px-3 text-sm"
+                            value={mode}
+                            onChange={(e) => ganti(e.target.value as Mode)}
+                        >
                             <option value="versi">Versi</option>
                             <option value="tahun">Tahun</option>
                         </select>
@@ -193,7 +202,7 @@ export default function Bandingkan({ mode: modeAwal, daftar_versi, a, b, hasil }
                         onChange={setPilihB}
                     />
                     <button
-                        className="bg-primary text-primary-foreground rounded-md px-4 py-2 text-sm disabled:opacity-50"
+                        className="bg-primary text-primary-foreground h-9 rounded-md px-4 text-sm disabled:opacity-50"
                         disabled={!pilihA || !pilihB}
                         onClick={bandingkan}
                     >
@@ -241,7 +250,7 @@ export default function Bandingkan({ mode: modeAwal, daftar_versi, a, b, hasil }
                                     className={`rounded-md border px-3 py-1.5 text-sm ${g === aktif ? 'bg-primary text-primary-foreground' : ''}`}
                                     onClick={() => setTab(g)}
                                 >
-                                    {g === 'L2/LN' ? 'L2 Luar Neraca' : `Lampiran ${g}`}
+                                    {labelBagianRkat(g)}
                                 </button>
                             ))}
                         </div>
@@ -262,7 +271,7 @@ export default function Bandingkan({ mode: modeAwal, daftar_versi, a, b, hasil }
                                     {baris.map((r) => (
                                         <tr key={r.id} className={`border-t ${r.agregasi === 'jumlah_anak' ? 'bg-muted/30 font-medium' : ''}`}>
                                             <td className="px-3 py-1.5 font-mono" style={{ paddingLeft: `${0.75 + r.tingkat * 0.9}rem` }}>
-                                                {r.kode}
+                                                {bersihkanKodePos(r.kode)}
                                             </td>
                                             <td className="px-3 py-1.5">{r.nama}</td>
                                             <td className="px-3 py-1.5 text-right tabular-nums">{tampilNilai(r.nilai_a, r.tipe_nilai)}</td>

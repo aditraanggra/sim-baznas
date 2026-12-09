@@ -39,7 +39,7 @@ class FinalkanPenerimaan extends Action
 
             if ($penerimaan->status !== 'draft') {
                 throw ValidationException::withMessages([
-                    'status' => 'Hanya transaksi berstatus draft yang dapat difinalkan.',
+                    'status' => 'Hanya transaksi berstatus draf yang dapat difinalkan.',
                 ]);
             }
 

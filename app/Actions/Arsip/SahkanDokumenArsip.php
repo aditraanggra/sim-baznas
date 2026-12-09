@@ -12,7 +12,7 @@ class SahkanDokumenArsip extends PerencanaanAction
 {
     public function jalankan(array $data): DokumenArsip
     {
-        $this->pastikanAksi('approve', 'Anda tidak memiliki izin untuk mengesahkan dokumen arsip PKP.');
+        $this->pastikanAksi('approve', 'Anda tidak memiliki izin untuk mengesahkan dokumen arsip Perencanaan, Keuangan dan Pelaporan.');
 
         $tervalidasi = validator($data, [
             'id' => ['required', 'integer', 'exists:dokumen_arsip,id'],
@@ -25,7 +25,7 @@ class SahkanDokumenArsip extends PerencanaanAction
 
             if ($dokumen->status !== DokumenArsip::STATUS_DRAFT) {
                 throw ValidationException::withMessages([
-                    'id' => 'Hanya dokumen berstatus Draft yang dapat disahkan.',
+                    'id' => 'Hanya dokumen berstatus Draf yang dapat disahkan.',
                 ]);
             }
 

@@ -61,7 +61,7 @@ class TolakRevisiSuratKeluar extends Action
                     $surat->dibuat_oleh,
                     'surat_keluar_revisi',
                     'Surat Keluar Perlu Revisi',
-                    "Draft untuk {$surat->tujuan} dikembalikan oleh {$user->name}: ".trim($tervalidasi['catatan_revisi']),
+                    "Draf untuk {$surat->tujuan} dikembalikan oleh {$user->name}: ".trim($tervalidasi['catatan_revisi']),
                     route('umum.surat.keluar.show', $surat->id, false),
                     SuratKeluar::class,
                     $surat->id,

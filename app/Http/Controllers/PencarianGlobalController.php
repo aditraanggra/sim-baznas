@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Aset;
 use App\Models\Mustahik;
 use App\Models\Muzakki;
 use App\Models\Penerimaan;
@@ -12,13 +13,17 @@ use App\Models\SuratKeluar;
 use App\Models\SuratMasuk;
 use App\Models\Upz;
 use App\Services\Administrasi\AksesPersuratanService;
+use App\Services\Umum\AksesAsetService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
 class PencarianGlobalController extends Controller
 {
-    public function index(Request $request, AksesPersuratanService $aksesPersuratan): JsonResponse
-    {
+    public function index(
+        Request $request,
+        AksesPersuratanService $aksesPersuratan,
+        AksesAsetService $aksesAset,
+    ): JsonResponse {
         $user = $request->user();
         $q = trim($request->string('q')->toString());
 
@@ -161,6 +166,26 @@ class PencarianGlobalController extends Controller
                             'url' => route('umum.surat.keluar.show', $k->id),
                         ];
                     });
+
+                if ($aksesAset->bolehLihat($user)) {
+                    Aset::query()
+                        ->with('kategori:id,nama')
+                        ->where(fn ($sub) => $sub
+                            ->where('nomor_aset', 'ilike', "%{$q}%")
+                            ->orWhere('nama', 'ilike', "%{$q}%")
+                            ->orWhere('lokasi', 'ilike', "%{$q}%"))
+                        ->orderByDesc('id')
+                        ->limit(5)
+                        ->get(['id', 'nomor_aset', 'nama', 'lokasi', 'kategori_aset_id'])
+                        ->each(function (Aset $a) use (&$hasil): void {
+                            $hasil[] = [
+                                'kategori' => 'Aset',
+                                'judul' => "{$a->nomor_aset} - {$a->nama}",
+                                'subjudul' => trim(($a->kategori?->nama ?? 'Aset').' · '.$a->lokasi),
+                                'url' => route('umum.aset.show', $a->id),
+                            ];
+                        });
+                }
             }
         }
 

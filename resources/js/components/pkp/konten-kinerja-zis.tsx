@@ -1,7 +1,8 @@
-import { EmptyState, StatusBadge } from '@/components/app';
+import { EmptyState, NominalRupiah, StatusBadge } from '@/components/app';
 import { Button } from '@/components/ui/button';
 import { BarComparisonChart, LineTrendChart, StackedBarChart, type ChartDatum } from '@/components/ui/chart';
-import { formatAngka, formatRupiah } from '@/lib/format';
+import { formatAngka, formatOrang, formatRupiah } from '@/lib/format';
+import { DAFTAR_BAGIAN_RKAT, labelStatusUmum } from '@/lib/rkat-label';
 import { Calendar, Coins, FileDown, HandHeart, Printer, Scale } from 'lucide-react';
 
 export interface RingkasanLampiranItem {
@@ -10,6 +11,7 @@ export interface RingkasanLampiranItem {
     selisih: number;
     persen: number | null;
     persen_label: string;
+    tipe_nilai?: string;
 }
 
 export interface SegmenDana {
@@ -84,16 +86,6 @@ export interface DataKinerjaZis {
     rekap_bulanan: RekapBulananItem[];
 }
 
-const DESKRIPSI_LAMPIRAN: { kode: string; nama: string; bidang: string }[] = [
-    { kode: 'L2', nama: 'Penerimaan ZIS (Dalam Neraca)', bidang: 'Pengumpulan & UPZ' },
-    { kode: 'L2/LN', nama: 'Penerimaan Luar Neraca', bidang: 'Pengumpulan / Keuangan' },
-    { kode: 'L3', nama: 'Penyaluran ZIS', bidang: 'Pendistribusian & Pendayagunaan' },
-    { kode: 'L4', nama: 'Program Penyaluran', bidang: 'Pendistribusian & Pendayagunaan' },
-    { kode: 'L5', nama: 'Sasaran Muzakki & Mustahik', bidang: 'Pelayanan & Pendataan' },
-    { kode: 'L6', nama: 'Biaya Operasional Amil', bidang: 'SAU & Keuangan' },
-    { kode: 'L7', nama: 'Pengembangan SDM & Umum', bidang: 'SAU & Umum' },
-];
-
 export interface KontenKinerjaZisProps {
     data: DataKinerjaZis;
     onGantiTahun: (tahun: number) => void;
@@ -112,6 +104,7 @@ export function KontenKinerjaZis({ data, onGantiTahun, urlUnduhPdf }: KontenKine
     const totalSetoran = kinerja_pengumpulan.total_langsung + kinerja_pengumpulan.total_upz;
     const porsiUpz = totalSetoran > 0 ? `${((kinerja_pengumpulan.total_upz / totalSetoran) * 100).toFixed(1)}%` : '0,0%';
     const porsiPendag = totalSalur > 0 ? `${((kinerja_distribusi.total_pendayagunaan / totalSalur) * 100).toFixed(1)}%` : '0,0%';
+    const formatLampiran = (nilai: number, kode: string, tipe?: string) => (tipe === 'orang' || kode === 'L5' ? formatOrang(nilai) : formatRupiah(nilai));
 
     return (
         <div className="space-y-5">
@@ -140,7 +133,7 @@ export function KontenKinerjaZis({ data, onGantiTahun, urlUnduhPdf }: KontenKine
                         >
                             {daftar_tahun.map((t) => (
                                 <option key={t.tahun} value={t.tahun}>
-                                    {t.tahun} ({t.status.toUpperCase()})
+                                    {t.tahun} ({labelStatusUmum(t.status)})
                                 </option>
                             ))}
                         </select>
@@ -163,51 +156,53 @@ export function KontenKinerjaZis({ data, onGantiTahun, urlUnduhPdf }: KontenKine
             </div>
 
             {/* 4 KPI Utama */}
-            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-                <div className="bg-card border-border rounded-2xl border p-4 shadow-xs">
+            <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+                <div className="bg-card border-border min-w-0 rounded-2xl border p-4 shadow-xs">
                     <div className="flex items-center justify-between gap-2">
-                        <span className="text-muted-foreground text-xs font-medium">Target RKAT (L2)</span>
+                        <span className="text-muted-foreground text-xs font-medium">Target Rencana Penerimaan ZIS</span>
                         <StatusBadge
                             status={status_tahun}
                             variant={status_tahun === 'berjalan' ? 'aktif' : status_tahun === 'tutup' ? 'draft' : 'warning'}
-                            label={status_tahun === 'berjalan' ? 'Berjalan' : status_tahun === 'tutup' ? 'Tutup' : 'Draft'}
+                            label={status_tahun === 'berjalan' ? 'Berjalan' : status_tahun === 'tutup' ? 'Tutup' : 'Draf'}
                         />
                     </div>
-                    <div className="text-foreground mt-2 text-2xl font-semibold tabular-nums">{formatRupiah(targetL2, true)}</div>
+                    <div className="text-foreground mt-2">
+                        <NominalRupiah nilai={targetL2} />
+                    </div>
                     <p className="text-muted-foreground mt-1.5 text-xs tabular-nums">
-                        {formatRupiah(targetL2)} · {versi_rkat ?? 'Belum disahkan'}
+                        Versi: {versi_rkat ?? 'Belum disahkan'}
                     </p>
                 </div>
 
-                <div className="bg-card border-border rounded-2xl border p-4 shadow-xs">
+                <div className="bg-card border-border min-w-0 rounded-2xl border p-4 shadow-xs">
                     <div className="flex items-center justify-between gap-2">
                         <span className="text-muted-foreground text-xs font-medium">Total Penerimaan ZIS</span>
                         <Coins className="text-success h-4 w-4" aria-hidden="true" />
                     </div>
-                    <div className="text-success mt-2 text-2xl font-semibold tabular-nums">
-                        {formatRupiah(kinerja_pengumpulan.total_penerimaan, true)}
+                    <div className="mt-2">
+                        <NominalRupiah nilai={kinerja_pengumpulan.total_penerimaan} className="text-success" />
                     </div>
                     <p className="text-muted-foreground mt-1.5 text-xs tabular-nums">
-                        Capaian RKAT: {persenL2} · {formatAngka(kinerja_pengumpulan.jumlah_transaksi)} transaksi
+                        Capaian target: {persenL2} · {formatAngka(kinerja_pengumpulan.jumlah_transaksi)} transaksi
                     </p>
                 </div>
 
-                <div className="bg-card border-border rounded-2xl border p-4 shadow-xs">
+                <div className="bg-card border-border min-w-0 rounded-2xl border p-4 shadow-xs">
                     <div className="flex items-center justify-between gap-2">
                         <span className="text-muted-foreground text-xs font-medium">Total Penyaluran</span>
                         <HandHeart className="text-brand h-4 w-4" aria-hidden="true" />
                     </div>
-                    <div className="text-foreground mt-2 text-2xl font-semibold tabular-nums">
-                        {formatRupiah(kinerja_distribusi.total_penyaluran, true)}
+                    <div className="text-foreground mt-2">
+                        <NominalRupiah nilai={kinerja_distribusi.total_penyaluran} />
                     </div>
                     <p className="text-muted-foreground mt-1.5 text-xs tabular-nums">
-                        Capaian L3: {persenL3} · {formatAngka(kinerja_distribusi.mustahik_terbantu)} mustahik
+                        Capaian target: {persenL3} · {formatOrang(kinerja_distribusi.mustahik_terbantu)}
                     </p>
                 </div>
 
-                <div className="bg-card border-border rounded-2xl border p-4 shadow-xs">
+                <div className="bg-card border-border min-w-0 rounded-2xl border p-4 shadow-xs">
                     <div className="flex items-center justify-between gap-2">
-                        <span className="text-muted-foreground text-xs font-medium">Rasio Penyaluran (ACR)</span>
+                        <span className="text-muted-foreground text-xs font-medium">Rasio Penyaluran</span>
                         <Scale className="text-muted-foreground h-4 w-4" aria-hidden="true" />
                     </div>
                     <div className="text-foreground mt-2 text-2xl font-semibold tabular-nums">
@@ -243,18 +238,18 @@ export function KontenKinerjaZis({ data, onGantiTahun, urlUnduhPdf }: KontenKine
                         segments={kinerja_pengumpulan.komposisi_dana}
                         isCurrency
                     />
-                    <div className="bg-card border-border grid grid-cols-2 gap-3 rounded-xl border p-4">
-                        <div>
+                    <div className="bg-card border-border grid grid-cols-1 gap-3 rounded-xl border p-4 sm:grid-cols-2">
+                        <div className="min-w-0">
                             <p className="text-muted-foreground text-xs">Langsung BAZNAS</p>
-                            <p className="text-foreground mt-1 text-sm font-semibold tabular-nums">
-                                {formatRupiah(kinerja_pengumpulan.total_langsung, true)}
-                            </p>
+                            <div className="text-foreground mt-1">
+                                <NominalRupiah nilai={kinerja_pengumpulan.total_langsung} varian="subkartu" />
+                            </div>
                         </div>
-                        <div>
+                        <div className="min-w-0">
                             <p className="text-muted-foreground text-xs">Melalui UPZ ({porsiUpz})</p>
-                            <p className="text-foreground mt-1 text-sm font-semibold tabular-nums">
-                                {formatRupiah(kinerja_pengumpulan.total_upz, true)}
-                            </p>
+                            <div className="text-foreground mt-1">
+                                <NominalRupiah nilai={kinerja_pengumpulan.total_upz} varian="subkartu" />
+                            </div>
                         </div>
                     </div>
                 </div>
@@ -301,18 +296,18 @@ export function KontenKinerjaZis({ data, onGantiTahun, urlUnduhPdf }: KontenKine
                         </p>
                     </div>
 
-                    <div className="grid grid-cols-2 gap-3">
-                        <div className="bg-surface-subtle border-border rounded-xl border p-3">
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                        <div className="bg-surface-subtle border-border min-w-0 rounded-xl border p-3">
                             <p className="text-muted-foreground text-xs">Pendistribusian</p>
-                            <p className="text-foreground mt-1 text-base font-semibold tabular-nums">
-                                {formatRupiah(kinerja_distribusi.total_pendistribusian, true)}
-                            </p>
+                            <div className="text-foreground mt-1">
+                                <NominalRupiah nilai={kinerja_distribusi.total_pendistribusian} varian="subkartu" />
+                            </div>
                         </div>
-                        <div className="bg-surface-subtle border-border rounded-xl border p-3">
+                        <div className="bg-surface-subtle border-border min-w-0 rounded-xl border p-3">
                             <p className="text-muted-foreground text-xs">Pendayagunaan</p>
-                            <p className="text-foreground mt-1 text-base font-semibold tabular-nums">
-                                {formatRupiah(kinerja_distribusi.total_pendayagunaan, true)}
-                            </p>
+                            <div className="text-foreground mt-1">
+                                <NominalRupiah nilai={kinerja_distribusi.total_pendayagunaan} varian="subkartu" />
+                            </div>
                         </div>
                     </div>
 
@@ -350,9 +345,9 @@ export function KontenKinerjaZis({ data, onGantiTahun, urlUnduhPdf }: KontenKine
                         <thead>
                             <tr className="border-border text-muted-foreground border-b text-[11px] font-semibold tracking-wider uppercase">
                                 <th className="pb-2">Bulan</th>
-                                <th className="pb-2 text-right">Trx Terima</th>
+                                <th className="pb-2 text-right">Transaksi Terima</th>
                                 <th className="pb-2 text-right">Penerimaan</th>
-                                <th className="pb-2 text-right">Trx Salur</th>
+                                <th className="pb-2 text-right">Transaksi Salur</th>
                                 <th className="pb-2 text-right">Penyaluran</th>
                                 <th className="pb-2 text-right">Selisih Bersih</th>
                             </tr>
@@ -385,9 +380,9 @@ export function KontenKinerjaZis({ data, onGantiTahun, urlUnduhPdf }: KontenKine
                 </div>
             </section>
 
-            {/* Ringkasan RKAT L2–L7 */}
+            {/* Ringkasan Capaian RKAT */}
             <section className="bg-card border-border rounded-2xl border p-5 shadow-xs">
-                <h3 className="text-foreground text-base font-semibold">Ringkasan Capaian RKAT L2–L7 vs Realisasi ({tahun_terpilih})</h3>
+                <h3 className="text-foreground text-base font-semibold">Ringkasan Capaian RKAT dan Realisasi ({tahun_terpilih})</h3>
                 <p className="text-muted-foreground mt-0.5 text-xs">
                     Perbandingan pagu RKAT versi {versi_rkat ?? 'aktif'} terhadap realisasi sistem dan operasional.
                 </p>
@@ -396,15 +391,14 @@ export function KontenKinerjaZis({ data, onGantiTahun, urlUnduhPdf }: KontenKine
                     <table className="w-full text-left text-sm">
                         <thead>
                             <tr className="border-border text-muted-foreground border-b text-[11px] font-semibold tracking-wider uppercase">
-                                <th className="pb-2">Lampiran</th>
-                                <th className="pb-2">Uraian &amp; Bidang</th>
+                                <th className="pb-2">Bagian RKAT &amp; Bidang</th>
                                 <th className="pb-2 text-right">Target RKAT</th>
                                 <th className="pb-2 text-right">Realisasi</th>
                                 <th className="pb-2 text-right">Capaian</th>
                             </tr>
                         </thead>
                         <tbody className="divide-border divide-y">
-                            {DESKRIPSI_LAMPIRAN.map((lamp) => {
+                            {DAFTAR_BAGIAN_RKAT.map((lamp) => {
                                 const item = ringkasan_lampiran[lamp.kode] ?? {
                                     target_rkat: 0,
                                     realisasi: 0,
@@ -415,14 +409,15 @@ export function KontenKinerjaZis({ data, onGantiTahun, urlUnduhPdf }: KontenKine
 
                                 return (
                                     <tr key={lamp.kode} className="hover:bg-surface-subtle h-11 transition-colors">
-                                        <td className="text-muted-foreground py-2 font-mono text-xs font-medium">{lamp.kode}</td>
                                         <td className="py-2">
                                             <div className="text-foreground font-medium">{lamp.nama}</div>
                                             <div className="text-muted-foreground text-xs">{lamp.bidang}</div>
                                         </td>
-                                        <td className="text-foreground py-2 text-right tabular-nums">{formatRupiah(item.target_rkat, true)}</td>
-                                        <td className="text-success py-2 text-right font-medium tabular-nums">
-                                            {formatRupiah(item.realisasi, true)}
+                                        <td className="text-foreground py-2 text-right whitespace-nowrap tabular-nums">
+                                            {formatLampiran(item.target_rkat, lamp.kode, item.tipe_nilai)}
+                                        </td>
+                                        <td className="text-success py-2 text-right font-medium whitespace-nowrap tabular-nums">
+                                            {formatLampiran(item.realisasi, lamp.kode, item.tipe_nilai)}
                                         </td>
                                         <td className="py-2 text-right tabular-nums">
                                             <StatusBadge

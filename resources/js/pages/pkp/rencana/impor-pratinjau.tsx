@@ -1,5 +1,6 @@
 import AppLayout from '@/layouts/app-layout';
 import { formatAngka } from '@/lib/format';
+import { bersihkanKodePos } from '@/lib/rkat-label';
 import { type BreadcrumbItem, type SharedData } from '@/types';
 import { Head, Link, router, usePage } from '@inertiajs/react';
 import { AlertTriangle, CheckCircle2, CircleHelp, XCircle } from 'lucide-react';
@@ -99,7 +100,7 @@ function PemetaAlias({ tahun, baris, posDaun }: { tahun: number; baris: Baris; p
                 <option value="">Pilih pos baku…</option>
                 {opsi.map((p) => (
                     <option key={p.id} value={p.id}>
-                        {p.kode} — {p.nama} ({p.tipe_nilai})
+                        {bersihkanKodePos(p.kode)} - {p.nama} ({p.tipe_nilai})
                     </option>
                 ))}
             </select>
@@ -174,7 +175,7 @@ export default function ImporPratinjau({ job, rows, tujuan, awal_ada, pos_daun }
                         <thead className="bg-muted/50 text-left">
                             <tr>
                                 <th className="px-3 py-2">Baris</th>
-                                <th className="px-3 py-2">Sheet</th>
+                                <th className="px-3 py-2">Lembar Excel</th>
                                 <th className="px-3 py-2">Kode</th>
                                 <th className="px-3 py-2">Uraian</th>
                                 <th className="px-3 py-2 text-right">Nilai</th>
@@ -194,17 +195,17 @@ export default function ImporPratinjau({ job, rows, tujuan, awal_ada, pos_daun }
                             {tampil.map((r) => (
                                 <tr key={r.id} className="border-t align-top">
                                     <td className="px-3 py-1.5 tabular-nums">{r.nomor_baris}</td>
-                                    <td className="px-3 py-1.5">{r.sheet ?? '—'}</td>
+                                    <td className="px-3 py-1.5">{r.sheet ?? '-'}</td>
                                     <td className="px-3 py-1.5 font-mono text-xs">{r.kode}</td>
-                                    <td className="px-3 py-1.5">{r.nama ?? '—'}</td>
-                                    <td className="px-3 py-1.5 text-right tabular-nums">{r.nilai === null ? '—' : formatAngka(Number(r.nilai))}</td>
-                                    <td className="px-3 py-1.5">{r.subtotal ? 'Subtotal dilewati' : 'Daun'}</td>
+                                    <td className="px-3 py-1.5">{r.nama ?? '-'}</td>
+                                    <td className="px-3 py-1.5 text-right tabular-nums">{r.nilai === null ? '-' : formatAngka(Number(r.nilai))}</td>
+                                    <td className="px-3 py-1.5">{r.subtotal ? 'Subtotal dilewati' : 'Pos Rincian'}</td>
                                     <td className="px-3 py-1.5">
                                         {r.subtotal ? (
-                                            '—'
+                                            '-'
                                         ) : r.pos ? (
                                             <span>
-                                                <span className="font-mono text-xs">{r.pos.kode}</span> {r.pos.nama}
+                                                <span className="font-mono text-xs">{bersihkanKodePos(r.pos.kode)}</span> {r.pos.nama}
                                             </span>
                                         ) : (
                                             <>
@@ -266,7 +267,7 @@ export default function ImporPratinjau({ job, rows, tujuan, awal_ada, pos_daun }
                                 Buat RKAT Awal baru
                                 {awal_ada && (
                                     <span className="text-muted-foreground block text-xs">
-                                        Tidak tersedia: RKAT Awal tahun {job.tahun} sudah ada. Pilih versi Draft di bawah.
+                                        Tidak tersedia: RKAT Awal tahun {job.tahun} sudah ada. Pilih versi Draf di bawah.
                                     </span>
                                 )}
                             </span>
@@ -281,13 +282,13 @@ export default function ImporPratinjau({ job, rows, tujuan, awal_ada, pos_daun }
                                     onChange={() => setPilihTujuan(String(t.id))}
                                 />
                                 <span>
-                                    {t.label} (Draft, sumber {t.sumber === 'impor' ? 'Impor' : 'Manual'})
+                                    {t.label} (Draf, sumber {t.sumber === 'impor' ? 'Impor' : 'Manual'})
                                 </span>
                             </label>
                         ))}
                         {awal_ada && tujuan.length === 0 && (
                             <p className="text-muted-foreground text-xs">
-                                Tidak ada versi Draft untuk tahun {job.tahun}; buat versi Draft terlebih dahulu.
+                                Tidak ada versi Draf untuk tahun {job.tahun}; buat versi Draf terlebih dahulu.
                             </p>
                         )}
                     </fieldset>

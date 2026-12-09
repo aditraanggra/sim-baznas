@@ -39,7 +39,7 @@ class AjukanTahapBidangRkat extends RkatBidangAction
 
             if ($bidang === 'distribusi') {
                 if (! $ringkasan['distribusi']['terbuka']) {
-                    $this->gagal('tahap', 'Tahap Pengumpulan harus diverifikasi Kepala Bagian PKP terlebih dahulu.');
+                    $this->gagal('tahap', 'Tahap Pengumpulan harus diverifikasi Kepala Bagian Perencanaan, Keuangan dan Pelaporan terlebih dahulu.');
                 }
                 if (! $ringkasan['distribusi']['terpenuhi']) {
                     $gagalKelompok = collect($ringkasan['distribusi']['kelompok'])
@@ -52,11 +52,11 @@ class AjukanTahapBidangRkat extends RkatBidangAction
 
             if ($bidang === 'umum') {
                 if (! $ringkasan['umum']['terbuka']) {
-                    $this->gagal('tahap', 'Tahap Pengumpulan harus diverifikasi Kepala Bagian PKP terlebih dahulu.');
+                    $this->gagal('tahap', 'Tahap Pengumpulan harus diverifikasi Kepala Bagian Perencanaan, Keuangan dan Pelaporan terlebih dahulu.');
                 }
                 if (! $ringkasan['umum']['terpenuhi']) {
                     $selisih = $ringkasan['umum']['selisih'];
-                    $this->gagal('tahap', 'Total belanja operasional SAU harus sama persis dengan pagu operasional (selisih saat ini: Rp '.number_format($selisih, 0, ',', '.').').');
+                    $this->gagal('tahap', 'Total belanja operasional bidang SDM, Administrasi dan Umum harus sama persis dengan pagu operasional (selisih saat ini: Rp '.number_format($selisih, 0, ',', '.').').');
                 }
             }
 

@@ -19,8 +19,18 @@ final class BarisLampiran
         'L7' => ['L7', 'Lampiran 7 - Rencana Penggunaan Dana Operasional'],
     ];
 
+    private const JUDUL_TAMPIL = [
+        'L2' => 'Rencana Penerimaan ZIS',
+        'L2/LN' => 'Penerimaan Luar Neraca',
+        'L3' => 'Rencana Penyaluran Berdasarkan Asnaf',
+        'L4' => 'Rencana Penyaluran Berdasarkan Program',
+        'L5' => 'Rencana Penggalangan Muzakki dan Mustahik',
+        'L6' => 'Rencana Penerimaan Dana Operasional',
+        'L7' => 'Rencana Penggunaan Dana Operasional',
+    ];
+
     /**
-     * @return array{bagian: list<array{judul: string, sheet: string, kepala: list<string>, baris: list<array{no: string, uraian: string, tingkat: int, induk: bool, persen: string, jumlah: int, satuan: string}>}>, catatan: list<string>}
+     * @return array{bagian: list<array{judul: string, judul_tampil: string, sheet: string, kepala: list<string>, baris: list<array{no: string, uraian: string, tingkat: int, induk: bool, persen: string, jumlah: int, satuan: string}>}>, catatan: list<string>}
      */
     public static function untuk(RkatVersion $versi): array
     {
@@ -49,7 +59,13 @@ final class BarisLampiran
         $bagian = [];
         foreach (self::BAGIAN as $grup => [$sheet, $judul]) {
             if (isset($baris[$grup])) {
-                $bagian[] = ['judul' => $judul, 'sheet' => $grup === 'L2' || $grup === 'L2/LN' ? 'L2 '.$sheet : $sheet, 'kepala' => [$judul, ...$kepala], 'baris' => $baris[$grup]];
+                $bagian[] = [
+                    'judul' => $judul,
+                    'judul_tampil' => self::JUDUL_TAMPIL[$grup] ?? $judul,
+                    'sheet' => $grup === 'L2' || $grup === 'L2/LN' ? 'L2 '.$sheet : $sheet,
+                    'kepala' => [$judul, ...$kepala],
+                    'baris' => $baris[$grup],
+                ];
             }
         }
 
@@ -90,8 +106,8 @@ final class BarisLampiran
                     'id' => $item->id,
                     'bidang_kode' => $kodeBidang,
                     'bidang_label' => RkatBidangAction::LABEL_BIDANG[$kodeBidang] ?? $kodeBidang,
-                    'pos_kode' => $item->posAnggaran?->kode ?? '—',
-                    'pos_nama' => $item->posAnggaran?->nama ?? '—',
+                    'pos_kode' => $item->posAnggaran?->kode ?? '-',
+                    'pos_nama' => $item->posAnggaran?->nama ?? '-',
                     'program_kode' => $item->posProgram?->kode,
                     'program_nama' => $item->posProgram?->nama,
                     'jenis_nama' => $item->jenisKegiatan?->nama ?? $item->nama_kegiatan,

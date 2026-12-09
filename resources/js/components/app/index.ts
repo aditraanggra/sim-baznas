@@ -2,6 +2,7 @@ export { EmptyState, type EmptyStateProps } from './empty-state';
 export { InputCari, type InputCariProps } from './input-cari';
 export { InputNIK, maskingNik, type InputNIKProps } from './input-nik';
 export { InputRupiah, type InputRupiahProps } from './input-rupiah';
+export { NominalRupiah, type NominalRupiahProps, type NominalRupiahVarian } from './nominal-rupiah';
 export { PageHeader, type PageHeaderProps } from './page-header';
 export {
     PanelImporEntitas,

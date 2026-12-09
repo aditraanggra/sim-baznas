@@ -293,7 +293,7 @@ Ikon produk di sel tabel berupa kotak 28 px berradius 8 px dengan latar abu muda
 - Garis tren: tebal 2 px, warna `chart-1`, isian gradasi dari biru 18% ke transparan; sumbu dan garis bantu tipis `hairline`; penanda titik aktif dan garis vertikal putus-putus saat hover.
 - Batang: sudut atas membulat, satu seri disorot; label nilai pada batang yang disorot.
 - Panel bersarang tiga kategori memakai garis bawah berwarna, bukan diagram pai.
-- Format angka ringkas pada sumbu (15K, 10K); tooltip menampilkan nilai penuh.
+- Nominal uang selalu ditampilkan penuh dengan pemisah ribuan `id-ID` tanpa singkatan `M`/`Jt`/`Rb` (contoh: `Rp 12.500.000.000`). Kartu KPI memakai komponen `<NominalRupiah />` bertipografi adaptif, `BarComparisonChart` memakai batang horizontal berlabel nominal penuh, dan `LineTrendChart` menampilkan angka penuh di sumbu Y beserta keterangan satuan `dalam Rupiah (Rp)` dan tooltip penuh.
 - Tabel atau ekspor selalu tersedia sebagai pengganti grafik.
 
 ## Responsive

@@ -53,7 +53,7 @@ class TerapkanImporRkat extends RkatAction
                 $versi->update(['sumber' => $sumber]);
             } else {
                 if (RkatVersion::where(['tahun' => $tahun, 'jenis' => 'awal'])->exists()) {
-                    $this->gagal('rkat_version_id', "RKAT Awal tahun $tahun sudah ada; pilih versi Draft tujuan.");
+                    $this->gagal('rkat_version_id', "RKAT Awal tahun $tahun sudah ada; pilih versi Draf tujuan.");
                 }
                 $versi = RkatVersion::create([
                     'tahun' => $tahun, 'jenis' => 'awal', 'nomor_perubahan' => 0, 'status' => 'draft',

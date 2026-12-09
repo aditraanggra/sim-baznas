@@ -43,7 +43,7 @@ class BatalkanBeritaAcaraPenyaluran extends Action
             }
 
             if ($ba->status === 'final' && ! $user->hasAnyRole(self::PERAN_BATALKAN_FINAL)) {
-                throw new AuthorizationException('Hanya Administrator atau Kepala Bagian Pendis Pendag yang dapat membatalkan berita acara final.');
+                throw new AuthorizationException('Hanya Administrator atau Kepala Bagian Pendistribusian & Pendayagunaan yang dapat membatalkan berita acara final.');
             }
 
             $lama = $ba->only(['status']);

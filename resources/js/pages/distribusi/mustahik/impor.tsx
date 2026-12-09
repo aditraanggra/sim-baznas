@@ -33,7 +33,7 @@ export default function MustahikImpor({ riwayat }: { riwayat: RiwayatImporItem[]
 
                 <PanelImporEntitas
                     judulEntitas="Penerima Manfaat"
-                    deskripsiPanduan="Gunakan template resmi agar kolom NIK, wilayah, mata pencaharian, dan asnaf tervalidasi sebelum disimpan."
+                    deskripsiPanduan="Gunakan templat resmi agar kolom NIK, wilayah, mata pencaharian, dan asnaf tervalidasi sebelum disimpan."
                     kolomWajibRingkas="Kolom wajib: nama · Opsional: kode, jenis (perorangan/lembaga), nik (16 digit), telepon, kecamatan, desa, alamat, penanggung_jawab, mata_pencaharian, asnaf (dipisah koma)."
                     routeTemplate={route('distribusi.mustahik.impor.template')}
                     routePratinjau={route('distribusi.mustahik.impor.pratinjau')}

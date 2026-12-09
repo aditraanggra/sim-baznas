@@ -22,6 +22,8 @@ Sumber: `docs/PRD.md` (v0.1, 14 Nov 2026), dibandingkan dengan kode per commit `
 | K14 | Master Dana, Asnaf, dan Program bersumber dari `docs/Jenis Dana_Sumber Dana_Asnaf_Program.md`: <br>• **Jenis Dana (4):** Zakat, Infak, DSKL, CSR. <br>• **Sumber Dana (9):** Zakat Fitrah (`ZF`), Zakat Mal (`ZM`), Infak Sedekah Tidak Terikat (`IFTT`), Infak Sedekah Terikat (`IFT`), Fidyah (`FDY`), Kurban (`KRB`), Kotak Amal (`KA`), Kafarat (`KFT`), CSR (`CSR`). <br>• **Asnaf (8, khusus Zakat):** Fakir, Miskin, Amil, Mualaf, Riqob, Ibnu Sabil, Gharimin, Fisabilillah. <br>• **Program Bidang Pendistribusian:** Kemanusiaan, Kesehatan, Pendidikan, Dakwah-Advokasi. <br>• **Program Bidang Pendayagunaan:** Ekonomi, Kesehatan, Pendidikan. | F0-10, PDP-T08 (validasi asnaf Zakat & penugasan staf pendis vs pendag). |
 | K15 | Penomoran dokumen dibuat **berbasis template konfigurasi** (`config/penomoran.php` dengan token seperti `{jenis}`, `{urut:4}`, `{romawi_bulan}`, `{tahun}`) di atas tabel `nomor_sequence` dengan row-locking. Format baku diabaikan sementara; ketika format resmi telah ditetapkan, format dapat diubah hanya dari 1 baris config tanpa mengubah kode action atau struktur database. | F0-13, ADM-T01, UMM-T01. |
 | K17 | **Alur Penyusunan RKAT Kolaboratif 3 Bidang (`docs/Alur penyusunan RKAT BAZNAS Kabupaten Cianjur.md`, 26 Nov 2026):** PKP menetapkan 1 target pengumpulan Neraca (L2) RAKORNAS & menyesuaikan 22 baris aturan Hak Amil (`<= maks`); Bidang Pengumpulan, Pendis/Pendag (7 Kelompok Dana + L4 + L5/2), dan SAU (Hak Amil + Hibah/Saldo Awal -> L7) menyusun rincian kegiatan (`rkat_jenis_kegiatan` & `rkat_kegiatan_rencana`) dan pos pelengkap di modul masing-masing, lalu diverifikasi Kabag PKP (revisi Pengumpulan me-reset status Pendis/SAU ke menunggu tanpa menghapus data). PKP menggabungkan otomatis ke L2–L7 (100% read-only pada versi kolaboratif) dan menambah 9 pos L2 baru (`L2/2.8..2.13`, `L2/3.2`, `L2/5.3`, `L2/5.4`) tanpa merusak data historis 2022–2026 (`mode_penyusunan = 'manual'`). | `PosAnggaranAlurBaruSeeder`, `AlokasiRkatService`, `SinkronisasiNilaiRkatService`, menu `Perencanaan RKAT` per bidang. |
+| K18 | **Perencanaan Kinerja (8 Des 2026):** Pengembangan modul RENSTRA (`PRC-T05`) dan RENJA (`PRC-T06`) ditahan/ditunda; dokumen RENSTRA & RENJA yang sudah jadi diunggah melalui Arsip Dokumen PKP / Portal PPID (`/pkp/arsip`). `PRC-T07` (Laporan Kinerja tahunan & 5 tahunan) dibangun di `/pkp/kinerja` berbasis data transaksi ZIS & `v_realisasi_rkat` (RKAT vs Realisasi), editor narasi, alur Draft → Disahkan dengan Maker-Checker, snapshot data terkunci, cetak PDF resmi, dan terbit otomatis ke `dokumen_arsip` (tampil di Portal Pimpinan). | `LaporanKinerja`, `LaporanKinerjaService`, `SahkanLaporanKinerja`, `/pkp/kinerja`. |
+| K19 | **Umum / Aset & Perbaikan QR Menyeluruh (8 Des 2026):** `UMM-T01` menautkan `aset.penanggung_jawab_id -> users` (nullable) + `penanggung_jawab_nama` + `bidang_id` (nanti terhubung ke `amil` lewat `users.amil_id` di Fase 3); input & ubah kondisi/lokasi langsung oleh `admin_arsip`/`kabag_sau`/`admin`, sedangkan Hapus Buku wajib alasan + Maker-Checker (`kabag_sau`/`waka_4`/`ketua`/`admin`). `UMM-T02` mencetak stiker QR satuan & batch A4 yang mengarah ke halaman verifikasi publik non-sensitif tanpa nominal; seluruh QR aplikasi ditingkatkan ke standar ISO/IEC 18004 dan ukurannya diperbesar proporsional. `UMM-T03` menjalankan penyusutan garis lurus secara **manual per periode dari UI** (tanpa cron otomatis), mengikuti `periode_akuntansi` terbuka/tutup, dan bulan terakhir umur ekonomis menyerap sisa pembulatan rupiah agar nilai buku akhir tepat sama dengan nilai residu. | `QrCodeSvg`, `aset`, `periode_akuntansi`, `penyusutan_aset`. |
 
 ### 1.1 Daftar peran (K7)
 
@@ -193,9 +195,9 @@ Prioritas: **P-A** jalur kritis, **P-B** wajib sebelum go-live fase, **P-C** bol
 | PRC-T02 | Rancang jembatan pos L2-L7 ke `bidang`, `jenis_dana`, `sumber_dana`, `program` (= tabel kegiatan PRC-06); rencana tertulis dulu — **Selesai (24 Nov)** | XL | Claude Opus | P-A | F0-10, Q-12 |
 | PRC-T03 | Tabel `tahun_anggaran` (draft/berjalan/tutup) dikaitkan ke `rkat_versions.tahun` — **Selesai (24 Nov)** | M | Claude Sonnet | P-B | PRC-T02 |
 | PRC-T04 | View `v_realisasi_rkat` dari penerimaan dan penyaluran + halaman RKAT vs realisasi; rollup diuji terhadap penjumlahan sumber — **Selesai (24 Nov)** | L | Claude Opus | P-A | PRC-T02, PGM-T03, PDP-T08 |
-| PRC-T05 | Master `indikator` + RENSTRA (`renstra`, `renstra_sasaran`, `renstra_target`) | M | Claude Sonnet | P-B | - |
-| PRC-T06 | RENJA (`renja`, `renja_kegiatan`, `renja_target`) per tahun dan bidang | M | Claude Sonnet | P-B | PRC-T05 |
-| PRC-T07 | Laporan Kinerja tahunan dan 5 tahunan: capaian vs target, realisasi anggaran, narasi, PDF | L | Claude Opus | P-B | PRC-T04, PRC-T06, Q-17 |
+| PRC-T05 | Master `indikator` + RENSTRA (`renstra`, `renstra_sasaran`, `renstra_target`) — **Ditahan (K18 — unggah dokumen jadi via Arsip PKP / PPID)** | M | Claude Sonnet | P-B | - |
+| PRC-T06 | RENJA (`renja`, `renja_kegiatan`, `renja_target`) per tahun dan bidang — **Ditahan (K18 — unggah dokumen jadi via Arsip PKP / PPID)** | M | Claude Sonnet | P-B | PRC-T05 |
+| PRC-T07 | Laporan Kinerja tahunan dan 5 tahunan: capaian vs target, realisasi anggaran, narasi, PDF — **Selesai (8 Des)** | L | Claude Opus | P-B | PRC-T04, PRC-T06, Q-17 |
 | PRC-T08 | Putuskan nasib placeholder PK2-PK5 (realisasi manual, kinerja, keuangan, dashboard) — **Selesai (24 Nov)** | S | Gemini Flash | P-A | Q-12 |
 
 ### 6.2 Administrasi / Surat (ADM-01..03)
@@ -211,9 +213,9 @@ Prioritas: **P-A** jalur kritis, **P-B** wajib sebelum go-live fase, **P-C** bol
 
 | ID | Tugas | Kmplx | Model | Prio | Bergantung |
 |---|---|---|---|---|---|
-| UMM-T01 | `kategori_aset` (umur ekonomis, residu %), `kondisi_aset`, `aset` + nomor aset otomatis | M | Claude Sonnet | P-A | F0-13, Q-02 |
-| UMM-T02 | Cetak label aset QR (stiker) | M | Claude Sonnet | P-B | UMM-T01, F0-22 |
-| UMM-T03 | `periode_akuntansi` + penyusutan garis lurus bulanan (scheduler) + view nilai buku; uji pembulatan rupiah | L | Claude Opus | P-B | UMM-T01, Q-18 |
+| UMM-T01 | `kategori_aset` (umur ekonomis, residu %), `kondisi_aset`, `aset` + nomor aset otomatis — **Selesai (8 Des)** | M | Claude Sonnet | P-A | F0-13, Q-02 |
+| UMM-T02 | Cetak label aset QR (stiker) — **Selesai (8 Des)** | M | Claude Sonnet | P-B | UMM-T01, F0-22 |
+| UMM-T03 | `periode_akuntansi` + penyusutan garis lurus bulanan (manual per periode) + view nilai buku; uji pembulatan rupiah — **Selesai (8 Des)** | L | Claude Opus | P-B | UMM-T01, Q-18 |
 
 **Selesai bila:** Laporan Kinerja dihasilkan dari data transaksi.
 

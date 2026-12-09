@@ -42,7 +42,7 @@ class VerifikasiTahapBidangRkat extends RkatBidangAction
                 $this->gagal('tahap', 'Rincian Penyaluran belum sesuai pagu kelompok dana.');
             }
             if ($bidang === 'umum' && (! $ringkasan['umum']['terbuka'] || ! $ringkasan['umum']['terpenuhi'])) {
-                $this->gagal('tahap', 'Rincian Operasional SAU belum sesuai pagu operasional.');
+                $this->gagal('tahap', 'Rincian Operasional Bidang SDM, Administrasi dan Umum belum sesuai pagu operasional.');
             }
 
             $tahap->update([
@@ -67,7 +67,7 @@ class VerifikasiTahapBidangRkat extends RkatBidangAction
                     'kabag_pengumpulan',
                     'rkat_bidang_terverifikasi',
                     "RKAT Pengumpulan {$versi->tahun} Terverifikasi",
-                    "Rincian RKAT Pengumpulan {$versi->tahun} ({$versi->label()}) telah diverifikasi oleh Kepala Bagian PKP.",
+                    "Rincian RKAT Pengumpulan {$versi->tahun} ({$versi->label()}) telah diverifikasi oleh Kepala Bagian Perencanaan, Keuangan dan Pelaporan.",
                     route('pengumpulan.rkat.index', ['versi' => $versi->id], false),
                     RkatVersion::class,
                     $versi->id,
@@ -77,7 +77,7 @@ class VerifikasiTahapBidangRkat extends RkatBidangAction
                     'kabag_pendis_pendag',
                     'rkat_pagu_terbuka',
                     "Pagu Penyaluran RKAT {$versi->tahun} Terbuka",
-                    'Target pengumpulan telah diverifikasi Kabag PKP. Total pagu penyaluran sebesar Rp '.number_format($ringkasan['pengumpulan']['total_alokasi_penyaluran'], 0, ',', '.').' siap dirinci.',
+                    'Target pengumpulan telah diverifikasi Kepala Bagian Perencanaan, Keuangan dan Pelaporan. Total pagu penyaluran sebesar Rp '.number_format($ringkasan['pengumpulan']['total_alokasi_penyaluran'], 0, ',', '.').' siap dirinci.',
                     route('distribusi.rkat.index', ['versi' => $versi->id], false),
                     RkatVersion::class,
                     $versi->id,
@@ -86,8 +86,8 @@ class VerifikasiTahapBidangRkat extends RkatBidangAction
                 $notif->kirimKePeran(
                     'kabag_sau',
                     'rkat_pagu_terbuka',
-                    "Pagu Operasional SAU RKAT {$versi->tahun} Terbuka",
-                    'Target pengumpulan telah diverifikasi Kabag PKP. Pagu Hak Amil sebesar Rp '.number_format($ringkasan['pengumpulan']['total_hak_amil'], 0, ',', '.').' siap dirinci.',
+                    "Pagu Operasional Bidang SDM, Administrasi dan Umum RKAT {$versi->tahun} Terbuka",
+                    'Target pengumpulan telah diverifikasi Kepala Bagian Perencanaan, Keuangan dan Pelaporan. Pagu Hak Amil sebesar Rp '.number_format($ringkasan['pengumpulan']['total_hak_amil'], 0, ',', '.').' siap dirinci.',
                     route('umum.rkat.index', ['versi' => $versi->id], false),
                     RkatVersion::class,
                     $versi->id,
@@ -103,7 +103,7 @@ class VerifikasiTahapBidangRkat extends RkatBidangAction
                     $peranTujuan,
                     'rkat_bidang_terverifikasi',
                     "RKAT {$labelBidang} {$versi->tahun} Terverifikasi",
-                    "Rincian RKAT {$labelBidang} {$versi->tahun} ({$versi->label()}) telah diverifikasi oleh Kepala Bagian PKP.",
+                    "Rincian RKAT {$labelBidang} {$versi->tahun} ({$versi->label()}) telah diverifikasi oleh Kepala Bagian Perencanaan, Keuangan dan Pelaporan.",
                     route($ruteTujuan, ['versi' => $versi->id], false),
                     RkatVersion::class,
                     $versi->id,

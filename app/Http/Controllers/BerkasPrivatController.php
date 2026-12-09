@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\BerkasPrivat;
 use App\Services\BerkasPrivatService;
+use App\Services\Umum\AksesAsetService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 use Symfony\Component\HttpFoundation\Response;
@@ -24,6 +25,12 @@ class BerkasPrivatController extends Controller
                     $berkas->upz_id !== null && $berkas->upz_id === $user->upz_id,
                     403,
                     'Anda hanya dapat mengakses berkas UPZ Anda sendiri.',
+                );
+            } elseif ($berkas->kelompok === 'aset') {
+                abort_unless(
+                    app(AksesAsetService::class)->bolehLihat($user),
+                    403,
+                    'Anda tidak memiliki akses ke berkas aset.',
                 );
             } elseif ($berkas->bidang_kode !== null) {
                 abort_unless(

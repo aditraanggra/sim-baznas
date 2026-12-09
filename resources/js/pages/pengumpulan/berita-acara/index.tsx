@@ -103,7 +103,7 @@ export default function BeritaAcaraPenerimaanIndex({
                               ? 'Digantikan Revisi'
                               : r.status === 'batal'
                                 ? 'Dibatalkan'
-                                : 'Draft'
+                                : 'Draf'
                     }
                 />
             ),
@@ -163,7 +163,7 @@ export default function BeritaAcaraPenerimaanIndex({
 
                 {bisa_kelola && (
                     <form onSubmit={buatDraft} className="bg-card border-border flex flex-wrap items-end gap-3 rounded-xl border p-4">
-                        <div className="space-y-1.5">
+                        <div className="flex flex-col gap-1.5">
                             <Label htmlFor="ba-tanggal">Tanggal Penerimaan (wajib)</Label>
                             <DatePicker
                                 id="ba-tanggal"
@@ -175,7 +175,7 @@ export default function BeritaAcaraPenerimaanIndex({
                             {form.errors.tanggal && <p className="text-destructive text-xs">{form.errors.tanggal}</p>}
                         </div>
 
-                        <div className="min-w-[220px] flex-1 space-y-1.5">
+                        <div className="flex min-w-[220px] flex-1 flex-col gap-1.5">
                             <Label htmlFor="ba-catatan">Catatan Berita Acara</Label>
                             <Input
                                 id="ba-catatan"
@@ -188,7 +188,7 @@ export default function BeritaAcaraPenerimaanIndex({
 
                         <Button type="submit" disabled={form.processing} className="h-9 gap-1.5">
                             <Plus className="h-4 w-4" aria-hidden="true" />
-                            <span>Buat Draft BA Harian</span>
+                            <span>Buat Draf Berita Acara Harian</span>
                         </Button>
                     </form>
                 )}

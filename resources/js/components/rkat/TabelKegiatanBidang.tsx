@@ -15,6 +15,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { formatAngka, formatRupiah } from '@/lib/format';
+import { bersihkanKodePos } from '@/lib/rkat-label';
 import { router, useForm } from '@inertiajs/react';
 import { Archive, Pencil, Plus } from 'lucide-react';
 import * as React from 'react';
@@ -51,7 +52,7 @@ export function TabelKegiatanBidang({
         pos_anggaran_id: '',
         pos_program_id: '',
         jumlah: 1,
-        satuan: bidangKode === 'pengumpulan' ? 'muzakki' : bidangKode === 'distribusi' ? 'mustahik' : 'unit',
+        satuan: bidangKode === 'pengumpulan' ? 'muzakki' : bidangKode === 'distribusi' ? 'orang' : 'unit',
         frekuensi: 1,
         besaran: 0,
         keterangan: '',
@@ -68,7 +69,7 @@ export function TabelKegiatanBidang({
             pos_anggaran_id: jenisAwal ? String(jenisAwal.pos_anggaran_id) : String(opsiPos[0]?.id ?? ''),
             pos_program_id: jenisAwal?.pos_program_id ? String(jenisAwal.pos_program_id) : String(opsiProgram[0]?.id ?? ''),
             jumlah: 1,
-            satuan: jenisAwal?.satuan_default ?? (bidangKode === 'pengumpulan' ? 'muzakki' : bidangKode === 'distribusi' ? 'mustahik' : 'unit'),
+            satuan: jenisAwal?.satuan_default ?? (bidangKode === 'pengumpulan' ? 'muzakki' : bidangKode === 'distribusi' ? 'orang' : 'unit'),
             frekuensi: 1,
             besaran: 0,
             keterangan: '',
@@ -133,7 +134,7 @@ export function TabelKegiatanBidang({
 
     const pratinjauTotal = Math.max(0, Number(form.data.jumlah) || 0) * Math.max(0, Number(form.data.frekuensi) || 0) * Math.max(0, Number(form.data.besaran) || 0);
     const totalSemua = kegiatan.reduce((acc, item) => acc + item.total, 0);
-    const labelKolomJumlah = bidangKode === 'pengumpulan' ? 'Muzakki / Vol' : bidangKode === 'distribusi' ? 'Mustahik' : 'Volume';
+    const labelKolomJumlah = bidangKode === 'pengumpulan' ? 'Muzakki / Vol' : bidangKode === 'distribusi' ? 'Mustahik (Orang)' : 'Volume';
 
     return (
         <section className="bg-card border-border rounded-xl border shadow-xs">
@@ -141,7 +142,7 @@ export function TabelKegiatanBidang({
                 <div>
                     <h2 className="text-foreground text-base font-semibold">Daftar Rincian Anggaran Kegiatan</h2>
                     <p className="text-muted-foreground text-xs">
-                        Setiap baris terhubung ke akun RKAT PKP dan otomatis memperbarui total konsolidasi.
+                        Setiap baris terhubung ke akun RKAT konsolidasi dan otomatis memperbarui total anggaran.
                     </p>
                 </div>
                 {bolehEdit && (
@@ -164,7 +165,7 @@ export function TabelKegiatanBidang({
                         title="Belum ada rincian kegiatan"
                         description={
                             jenisAktif.length === 0
-                                ? 'Buat minimal satu Master Jenis Kegiatan terlebih dahulu, lalu tambahkan rincian kegiatan untuk versi RKAT ini.'
+                                ? 'Buat minimal satu Jenis Kegiatan terlebih dahulu pada tab Daftar Jenis Kegiatan, lalu tambahkan rincian kegiatan untuk versi RKAT ini.'
                                 : 'Tambahkan rincian kegiatan sesuai target atau pagu yang tersedia.'
                         }
                         actionLabel={bolehEdit ? (jenisAktif.length === 0 ? 'Tambah Jenis Kegiatan' : 'Tambah Kegiatan') : undefined}
@@ -178,9 +179,9 @@ export function TabelKegiatanBidang({
                             <tr>
                                 <th className="px-4 py-3">Kegiatan</th>
                                 <th className="px-4 py-3">Akun RKAT</th>
-                                {bidangKode === 'distribusi' && <th className="px-4 py-3">Program L4</th>}
+                                {bidangKode === 'distribusi' && <th className="px-4 py-3">Program Penyaluran</th>}
                                 <th className="px-4 py-3 text-right">{labelKolomJumlah}</th>
-                                <th className="px-4 py-3 text-right">Frek / Thn</th>
+                                <th className="px-4 py-3 text-right">Frek. / Thn</th>
                                 <th className="px-4 py-3 text-right">Besaran</th>
                                 <th className="px-4 py-3 text-right">Total</th>
                                 {bolehEdit && <th className="px-4 py-3 text-right">Aksi</th>}
@@ -195,13 +196,13 @@ export function TabelKegiatanBidang({
                                     </td>
                                     <td className="px-4 py-3">
                                         <span className="bg-surface-subtle text-foreground inline-block rounded px-1.5 py-0.5 font-mono text-xs">
-                                            {item.pos_kode}
+                                            {bersihkanKodePos(item.pos_kode)}
                                         </span>
                                         <div className="text-muted-foreground mt-0.5 text-xs">{item.pos_nama}</div>
                                     </td>
                                     {bidangKode === 'distribusi' && (
                                         <td className="px-4 py-3 text-xs">
-                                            <span className="font-mono">{item.program_kode}</span> · {item.program_nama}
+                                            <span className="font-mono">{bersihkanKodePos(item.program_kode)}</span> · {item.program_nama}
                                         </td>
                                     )}
                                     <td className="px-4 py-3 text-right tabular-nums">
@@ -277,7 +278,7 @@ export function TabelKegiatanBidang({
                                 <SelectContent>
                                     {jenisAktif.map((j) => (
                                         <SelectItem key={j.id} value={String(j.id)}>
-                                            {j.nama} ({j.pos_kode})
+                                            {j.nama} ({bersihkanKodePos(j.pos_kode)})
                                         </SelectItem>
                                     ))}
                                 </SelectContent>
@@ -309,7 +310,7 @@ export function TabelKegiatanBidang({
                                     <SelectContent>
                                         {opsiPos.map((p) => (
                                             <SelectItem key={p.id} value={String(p.id)}>
-                                                {p.kode} — {p.nama}
+                                                {bersihkanKodePos(p.kode)} - {p.nama}
                                             </SelectItem>
                                         ))}
                                     </SelectContent>
@@ -319,15 +320,15 @@ export function TabelKegiatanBidang({
 
                             {bidangKode === 'distribusi' && (
                                 <div className="space-y-1.5">
-                                    <Label>Program L4</Label>
+                                    <Label>Program Penyaluran</Label>
                                     <Select value={form.data.pos_program_id} onValueChange={(v) => form.setData('pos_program_id', v)}>
                                         <SelectTrigger className="h-9">
-                                            <SelectValue placeholder="Pilih program L4" />
+                                            <SelectValue placeholder="Pilih program penyaluran" />
                                         </SelectTrigger>
                                         <SelectContent>
                                             {opsiProgram.map((p) => (
                                                 <SelectItem key={p.id} value={String(p.id)}>
-                                                    {p.kode} — {p.nama}
+                                                    {bersihkanKodePos(p.kode)} - {p.nama}
                                                 </SelectItem>
                                             ))}
                                         </SelectContent>

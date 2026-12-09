@@ -40,7 +40,7 @@ abstract class RkatBidangAction extends Action
     public const LABEL_BIDANG = [
         'pengumpulan' => 'Pengumpulan',
         'distribusi' => 'Pendistribusian dan Pendayagunaan',
-        'umum' => 'SDM, Administrasi dan Umum (SAU)',
+        'umum' => 'SDM, Administrasi dan Umum',
     ];
 
     protected function pastikanPenulisBidang(string $bidang): void
@@ -59,7 +59,7 @@ abstract class RkatBidangAction extends Action
     protected function pastikanVerifikatorPkp(): void
     {
         if (! Auth::user()?->hasAnyRole(['kabag_pkp', 'admin'])) {
-            throw new AuthorizationException('Hanya Kepala Bagian PKP atau Admin yang dapat memverifikasi atau mengembalikan tahap bidang RKAT.');
+            throw new AuthorizationException('Hanya Kepala Bagian Perencanaan, Keuangan dan Pelaporan atau Admin yang dapat memverifikasi atau mengembalikan tahap bidang RKAT.');
         }
     }
 
@@ -75,7 +75,7 @@ abstract class RkatBidangAction extends Action
         }
 
         if ($versi->terkunci()) {
-            $this->gagal('versi', "Versi berstatus {$versi->status} terkunci; perubahan hanya melalui versi Perubahan baru (BR-02).");
+            $this->gagal('versi', "Versi berstatus {$versi->status} terkunci. Perubahan hanya dapat dilakukan melalui versi Perubahan baru.");
         }
     }
 
@@ -91,7 +91,7 @@ abstract class RkatBidangAction extends Action
     protected function pastikanTahapDraft(RkatTahapBidang $tahap): void
     {
         if ($tahap->status === RkatTahapBidang::STATUS_MENUNGGU) {
-            $this->gagal('tahap', 'Tahap bidang ini menunggu verifikasi tahap Pengumpulan oleh Kepala Bagian PKP.');
+            $this->gagal('tahap', 'Tahap bidang ini menunggu verifikasi tahap Pengumpulan oleh Kepala Bagian Perencanaan, Keuangan dan Pelaporan.');
         }
 
         if ($tahap->status !== RkatTahapBidang::STATUS_DRAFT) {

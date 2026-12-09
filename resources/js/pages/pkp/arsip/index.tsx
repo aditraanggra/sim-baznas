@@ -23,8 +23,8 @@ import { CheckCircle2, Download, Eye, FileText, GitBranch, Pencil, Printer, Shie
 import * as React from 'react';
 
 const breadcrumbs: BreadcrumbItem[] = [
-    { title: 'PKP', href: '/pkp' },
-    { title: 'Arsip Dokumen PKP', href: '/pkp/arsip' },
+    { title: 'Perencanaan, Keuangan & Pelaporan', href: '/pkp' },
+    { title: 'Arsip Dokumen', href: '/pkp/arsip' },
 ];
 
 interface DokumenArsipItem {
@@ -256,12 +256,12 @@ export default function ArsipDokumenPkp({ filter, daftar_kategori, daftar_bidang
 
     return (
         <AppLayout breadcrumbs={breadcrumbs}>
-            <Head title="Arsip Dokumen PKP" />
+            <Head title="Arsip Dokumen" />
 
             <div className="mx-auto flex w-full max-w-[1440px] flex-1 flex-col gap-5 p-4 sm:p-6">
                 <PageHeader
-                    title="Arsip Dokumen PKP (Portal PPID)"
-                    description="Penyimpanan dokumen perencanaan, laporan kinerja, laporan keuangan, dan SOP resmi yang disahkan untuk Pimpinan & Kabag."
+                    title="Arsip Dokumen (Portal PPID)"
+                    description="Penyimpanan dokumen perencanaan, laporan kinerja, laporan keuangan, dan SOP resmi yang disahkan untuk Pimpinan dan Kepala Bagian."
                     breadcrumbs={breadcrumbs}
                     actions={
                         akses.boleh_tulis ? (
@@ -275,7 +275,7 @@ export default function ArsipDokumenPkp({ filter, daftar_kategori, daftar_bidang
 
                 {/* Bilah Pencarian & Filter */}
                 <form onSubmit={terapkanFilter} className="bg-card border-border grid gap-3 rounded-2xl border p-4 shadow-xs sm:grid-cols-12 sm:items-end">
-                    <div className="space-y-1 sm:col-span-4">
+                    <div className="flex flex-col gap-1.5 sm:col-span-4">
                         <Label htmlFor="arsip-cari" className="text-xs">
                             Pencarian
                         </Label>
@@ -288,7 +288,7 @@ export default function ArsipDokumenPkp({ filter, daftar_kategori, daftar_bidang
                         />
                     </div>
 
-                    <div className="space-y-1 sm:col-span-3">
+                    <div className="flex flex-col gap-1.5 sm:col-span-3">
                         <Label htmlFor="arsip-kategori" className="text-xs">
                             Kategori
                         </Label>
@@ -312,7 +312,7 @@ export default function ArsipDokumenPkp({ filter, daftar_kategori, daftar_bidang
                         </select>
                     </div>
 
-                    <div className="space-y-1 sm:col-span-2">
+                    <div className="flex flex-col gap-1.5 sm:col-span-2">
                         <Label htmlFor="arsip-tahun" className="text-xs">
                             Tahun
                         </Label>
@@ -336,7 +336,7 @@ export default function ArsipDokumenPkp({ filter, daftar_kategori, daftar_bidang
                         </select>
                     </div>
 
-                    <div className="space-y-1 sm:col-span-2">
+                    <div className="flex flex-col gap-1.5 sm:col-span-2">
                         <Label htmlFor="arsip-status" className="text-xs">
                             Status
                         </Label>
@@ -353,7 +353,7 @@ export default function ArsipDokumenPkp({ filter, daftar_kategori, daftar_bidang
                         >
                             <option value="semua">Semua Status</option>
                             <option value="disahkan">Disahkan (Tampil di Portal)</option>
-                            <option value="draft">Draft</option>
+                            <option value="draft">Draf</option>
                             <option value="dicabut">Dicabut</option>
                         </select>
                     </div>
@@ -368,8 +368,8 @@ export default function ArsipDokumenPkp({ filter, daftar_kategori, daftar_bidang
                 {/* Daftar Dokumen */}
                 {dokumen.length === 0 ? (
                     <EmptyState
-                        title="Belum Ada Dokumen Arsip PKP"
-                        description="Unggah dokumen PDF resmi (RKAT, RENJA, RENSTRA, Laporan Kinerja, Laporan Keuangan, atau SOP) untuk ditampilkan di Portal Arsip Pimpinan."
+                        title="Belum Ada Dokumen Arsip"
+                        description="Unggah dokumen PDF resmi (RKAT, Rencana Kerja, Rencana Strategis, Laporan Kinerja, Laporan Keuangan, atau SOP) untuk ditampilkan di Portal Arsip Pimpinan."
                         actionLabel={akses.boleh_tulis ? 'Unggah Dokumen Pertama' : undefined}
                         onAction={akses.boleh_tulis ? bukaDrawerBaru : undefined}
                     />
@@ -430,7 +430,7 @@ export default function ArsipDokumenPkp({ filter, daftar_kategori, daftar_bidang
                                             <StatusBadge
                                                 status={dok.status}
                                                 variant={dok.status === 'disahkan' ? 'final' : dok.status === 'dicabut' ? 'dibatalkan' : 'draft'}
-                                                label={dok.status === 'disahkan' ? 'Disahkan' : dok.status === 'dicabut' ? 'Dicabut' : 'Draft'}
+                                                label={dok.status === 'disahkan' ? 'Disahkan' : dok.status === 'dicabut' ? 'Dicabut' : 'Draf'}
                                             />
                                         </td>
 
@@ -532,7 +532,7 @@ export default function ArsipDokumenPkp({ filter, daftar_kategori, daftar_bidang
                     <section className="bg-card border-border rounded-2xl border p-5 shadow-xs">
                         <h2 className="text-foreground text-base font-semibold">Riwayat Akses Arsip Terbaru</h2>
                         <p className="text-muted-foreground mt-0.5 text-xs">
-                            Log aktivitas lihat, cetak, dan unduh dokumen arsip PKP (internal maupun lewat tautan khusus).
+                            Catatan aktivitas lihat, cetak, dan unduh dokumen arsip (internal maupun melalui tautan khusus).
                         </p>
 
                         <div className="mt-3 overflow-x-auto">
@@ -543,7 +543,7 @@ export default function ArsipDokumenPkp({ filter, daftar_kategori, daftar_bidang
                                         <th className="pb-2">Dokumen</th>
                                         <th className="pb-2">Aksi</th>
                                         <th className="pb-2">Pengakses</th>
-                                        <th className="pb-2">IP Address</th>
+                                        <th className="pb-2">Alamat IP</th>
                                     </tr>
                                 </thead>
                                 <tbody className="divide-border divide-y">
@@ -572,10 +572,10 @@ export default function ArsipDokumenPkp({ filter, daftar_kategori, daftar_bidang
                     <SheetHeader>
                         <SheetTitle>
                             {modeDrawer === 'edit'
-                                ? 'Ubah Draft Dokumen Arsip'
+                                ? 'Ubah Draf Dokumen Arsip'
                                 : modeDrawer === 'revisi'
                                   ? 'Buat Versi Revisi Baru'
-                                  : 'Unggah Dokumen Arsip PKP'}
+                                  : 'Unggah Dokumen Arsip'}
                         </SheetTitle>
                         <SheetDescription>
                             {modeDrawer === 'revisi'
@@ -615,6 +615,7 @@ export default function ArsipDokumenPkp({ filter, daftar_kategori, daftar_bidang
                                     max={2100}
                                     value={form.data.tahun}
                                     onChange={(e) => form.setData('tahun', e.target.value)}
+                                    className="h-9"
                                     required
                                 />
                                 {form.errors.tahun && <p className="text-destructive text-xs">{form.errors.tahun}</p>}
@@ -628,6 +629,7 @@ export default function ArsipDokumenPkp({ filter, daftar_kategori, daftar_bidang
                                 value={form.data.judul}
                                 onChange={(e) => form.setData('judul', e.target.value)}
                                 placeholder="Contoh: Laporan Kinerja Pengelolaan ZIS Tahun 2026"
+                                className="h-9"
                                 required
                             />
                             {form.errors.judul && <p className="text-destructive text-xs">{form.errors.judul}</p>}
@@ -641,6 +643,7 @@ export default function ArsipDokumenPkp({ filter, daftar_kategori, daftar_bidang
                                     value={form.data.nomor}
                                     onChange={(e) => form.setData('nomor', e.target.value)}
                                     placeholder="SK / Nomor resmi"
+                                    className="h-9"
                                 />
                                 {form.errors.nomor && <p className="text-destructive text-xs">{form.errors.nomor}</p>}
                             </div>
@@ -666,7 +669,7 @@ export default function ArsipDokumenPkp({ filter, daftar_kategori, daftar_bidang
                                 onChange={(e) => form.setData('bidang_id', e.target.value)}
                                 className="border-input bg-card text-foreground focus-visible:ring-ring flex h-9 w-full rounded-md border px-3 text-sm focus-visible:ring-2 focus-visible:outline-hidden"
                             >
-                                <option value="">Lintas Lembaga / Umum PKP</option>
+                                <option value="">Lintas Lembaga / Bidang Perencanaan</option>
                                 {daftar_bidang.map((b) => (
                                     <option key={b.id} value={b.id}>
                                         {b.nama}
@@ -730,7 +733,7 @@ export default function ArsipDokumenPkp({ filter, daftar_kategori, daftar_bidang
             <AlertDialog open={targetSahkan !== null} onOpenChange={(open) => !open && setTargetSahkan(null)}>
                 <AlertDialogContent>
                     <AlertDialogHeader>
-                        <AlertDialogTitle>Sahkan Dokumen Arsip PKP?</AlertDialogTitle>
+                        <AlertDialogTitle>Sahkan Dokumen Arsip?</AlertDialogTitle>
                         <AlertDialogDescription>
                             Dokumen <strong>{targetSahkan?.judul}</strong> akan dikunci sebagai dokumen resmi berstatus <strong>Disahkan</strong>{' '}
                             dan langsung tersedia di Portal Arsip Pimpinan (PPID).

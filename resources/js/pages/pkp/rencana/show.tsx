@@ -8,6 +8,7 @@ import {
 } from '@/components/rkat/types';
 import AppLayout from '@/layouts/app-layout';
 import { formatAngka, formatRupiah } from '@/lib/format';
+import { bersihkanKodePos, LABEL_BAGIAN_RKAT, LABEL_TAB_RKAT } from '@/lib/rkat-label';
 import { type BreadcrumbItem, type SharedData } from '@/types';
 import { Head, Link, router, usePage } from '@inertiajs/react';
 import { Archive, CheckCircle2, ChevronDown, ChevronRight, CircleDashed, Lock, Send, XCircle, type LucideIcon } from 'lucide-react';
@@ -120,26 +121,18 @@ interface Props {
 }
 
 const STATUS: Record<string, { teks: string; ikon: LucideIcon }> = {
-    draft: { teks: 'Draft', ikon: CircleDashed },
+    draft: { teks: 'Draf', ikon: CircleDashed },
     diajukan: { teks: 'Diajukan', ikon: Send },
     disahkan: { teks: 'Disahkan', ikon: CheckCircle2 },
     digantikan: { teks: 'Digantikan', ikon: Archive },
 };
 
 const LAMPIRAN = ['L2', 'L3', 'L4', 'L5', 'L6', 'L7'];
-const JUDUL: Record<string, string> = {
-    L2: 'Lampiran 2 · Penerimaan',
-    L3: 'Lampiran 3 · Penyaluran',
-    L4: 'Lampiran 4 · Program',
-    L5: 'Lampiran 5 · Muzakki dan Mustahik',
-    L6: 'Lampiran 6 · Penerimaan Dana Operasional',
-    L7: 'Lampiran 7 · Penggunaan Dana Operasional',
-};
 const JENIS_DANA: Record<string, string> = { zakat: 'Zakat', infak: 'Infak', csr: 'CSR', dskl: 'DSKL' };
 const JENIS_DOKUMEN: Record<string, string> = { surat_pengesahan: 'Surat pengesahan', lembar_penetapan: 'Lembar penetapan' };
 
 const persenTampil = (p: number | null) =>
-    p === null ? 'n/a' : `${new Intl.NumberFormat('id-ID', { minimumFractionDigits: 1, maximumFractionDigits: 1 }).format(p)}%`;
+    p === null ? '-' : `${new Intl.NumberFormat('id-ID', { minimumFractionDigits: 1, maximumFractionDigits: 1 }).format(p)}%`;
 const bpKePersen = (bp: number | null) => (bp === null ? '' : String(bp / 100).replace('.', ','));
 const persenKeBp = (teks: string) => {
     const n = parseFloat(teks.replace(',', '.'));
@@ -232,7 +225,7 @@ function Header({ versi }: { versi: Versi }) {
             <Lencana status={versi.status} />
             {versi.mode_penyusunan === 'kolaboratif' && (
                 <span className="bg-primary-soft text-primary rounded-full px-2.5 py-0.5 text-xs font-medium">
-                    Kolaboratif 3 Bidang (Read-Only)
+                    Kolaboratif 3 Bidang (Hanya Lihat)
                 </span>
             )}
             <span className="text-muted-foreground text-sm">Sumber: {versi.sumber === 'impor' ? 'Impor' : 'Manual'}</span>
@@ -264,7 +257,7 @@ function Header({ versi }: { versi: Versi }) {
 function PeringatanTakTerpetakan({ daftar }: { daftar: TakTerpetakan[] }) {
     return (
         <div className="rounded-md border border-amber-600/40 bg-amber-50 p-3 text-sm text-amber-900" role="alert">
-            <p className="font-medium">{daftar.length} pos tak terpetakan; tidak ikut total (BR-10).</p>
+            <p className="font-medium">{daftar.length} pos belum terpetakan dan tidak masuk ke perhitungan total.</p>
             <ul className="mt-1 list-disc pl-5">
                 {daftar.map((t) => (
                     <li key={`${t.kode_asal}|${t.tipe_nilai}`}>
@@ -373,19 +366,20 @@ function Grid({
                         role="tab"
                         aria-selected={tab === l}
                         onClick={() => setTab(l)}
+                        title={LABEL_BAGIAN_RKAT[l]}
                         className={`rounded-md px-3 py-1.5 text-sm ${tab === l ? 'bg-primary text-primary-foreground' : 'hover:bg-muted'}`}
                     >
-                        {JUDUL[l]}
+                        {LABEL_TAB_RKAT[l]}
                     </button>
                 ))}
                 <span className="ml-auto flex items-center gap-3 text-sm">
                     {versi.terkunci ? (
                         <span className="inline-flex items-center gap-1">
-                            <Lock className="size-4" aria-hidden /> Terkunci (BR-02)
+                            <Lock className="size-4" aria-hidden /> Terkunci
                         </span>
                     ) : isKolaboratif ? (
                         <span className="text-muted-foreground inline-flex items-center gap-1 text-xs">
-                            <Lock className="size-3.5" aria-hidden /> Konsolidasi Otomatis (Read-Only)
+                            <Lock className="size-3.5" aria-hidden /> Konsolidasi Otomatis (Hanya Lihat)
                         </span>
                     ) : !dapat_tulis ? (
                         <span>Hanya lihat</span>
@@ -407,7 +401,11 @@ function Grid({
             {tab === 'KEGIATAN' && isKolaboratif ? (
                 <TabKonsolidasiKegiatan kelompokBidang={kolaboratif.kegiatan_gabungan} />
             ) : (
-            <div className="max-h-[70vh] overflow-auto">
+            <div>
+                <div className="bg-surface-subtle/60 border-b px-4 py-2 text-xs font-medium text-muted-foreground">
+                    {LABEL_BAGIAN_RKAT[tab] ?? tab}
+                </div>
+                <div className="max-h-[70vh] overflow-auto">
                 <table className="w-full text-sm">
                     <thead className="bg-muted sticky top-0 z-10 text-left">
                         <tr>
@@ -435,7 +433,7 @@ function Grid({
                                         </tr>
                                     )}
                                     <tr className={`border-t ${induknya ? 'font-semibold' : ''}`}>
-                                        <td className="px-3 py-1.5 whitespace-nowrap">{p.kode}</td>
+                                        <td className="px-3 py-1.5 whitespace-nowrap">{bersihkanKodePos(p.kode)}</td>
                                         <td className="px-3 py-1.5" style={{ paddingLeft: `${0.75 + kedalaman(p) * 1.25}rem` }}>
                                             {induknya && (
                                                 <button
@@ -465,7 +463,7 @@ function Grid({
                                                         refs.current[p.id] = el;
                                                     }}
                                                     inputMode="numeric"
-                                                    aria-label={`Jumlah ${p.kode} ${p.nama}`}
+                                                    aria-label={`Jumlah ${bersihkanKodePos(p.kode)} ${p.nama}`}
                                                     className="w-44 rounded-md border px-2 py-1 text-right tabular-nums"
                                                     value={nilai === '' ? '' : formatAngka(Number(nilai))}
                                                     onChange={(e) => setDraft((d) => ({ ...d, [p.id]: e.target.value.replace(/[^\d]/g, '') }))}
@@ -495,6 +493,7 @@ function Grid({
                         })}
                     </tbody>
                 </table>
+                </div>
             </div>
             )}
         </section>
@@ -526,7 +525,7 @@ function DaftarValidasi({ validasi, sumber }: { validasi: Validasi[]; sumber: st
                             )}
                             <div>
                                 <p>
-                                    <strong>{v.id}</strong> · {v.lulus ? 'Lulus' : 'Gagal'} · {v.nama}
+                                    <strong>{v.lulus ? 'Lulus' : 'Belum Memenuhi'}</strong> · {v.nama}
                                 </p>
                                 <RincianVal v={v} />
                             </div>
@@ -560,7 +559,7 @@ function RincianVal({ v }: { v: Validasi }) {
                             <td className="text-right">{formatRupiah(x.penerimaan)}</td>
                             <td className="text-right">{formatRupiah(x.amil)}</td>
                             <td className="text-right">{persenTampil(x.rasio_persen)}</td>
-                            <td className="text-right">{x.batas_bp === null ? '—' : persenTampil(x.batas_bp / 100)}</td>
+                            <td className="text-right">{x.batas_bp === null ? '-' : persenTampil(x.batas_bp / 100)}</td>
                             <td>{x.keterangan ?? (x.lulus ? 'Lulus' : 'Gagal')}</td>
                         </tr>
                     ))}
@@ -613,7 +612,7 @@ function PanelStatus({ versi, siapAjukanKolaboratif = true }: { versi: Versi; si
                         </button>
                         {!siapAjukanKolaboratif && (
                             <p className="text-muted-foreground w-full text-xs">
-                                Menunggu ketiga bidang (Pengumpulan, Pendis/Pendag, SAU) diverifikasi oleh Kepala Bagian PKP.
+                                Menunggu rincian dari Bidang Pengumpulan, Pendistribusian &amp; Pendayagunaan, serta SDM, Administrasi &amp; Umum diverifikasi oleh Kepala Bagian Perencanaan, Keuangan &amp; Pelaporan.
                             </p>
                         )}
                     </>
@@ -622,19 +621,22 @@ function PanelStatus({ versi, siapAjukanKolaboratif = true }: { versi: Versi; si
                     <div className="grid w-full gap-3">
                         <div className="flex flex-wrap items-end gap-2">
                             <input
-                                className="rounded-md border px-2 py-1.5 text-sm"
+                                className="border-input bg-card h-9 rounded-md border px-3 text-sm"
                                 placeholder="Alasan (opsional)"
                                 value={alasan}
                                 onChange={(e) => setAlasan(e.target.value)}
                             />
-                            <button className={tombol} onClick={() => kirim('pkp.rencana.kembalikan', { alasan })}>
-                                Kembalikan ke Draft
+                            <button
+                                className="hover:bg-muted inline-flex h-9 items-center rounded-md border px-3 text-sm"
+                                onClick={() => kirim('pkp.rencana.kembalikan', { alasan })}
+                            >
+                                Kembalikan ke Draf
                             </button>
                         </div>
                         <div className="flex flex-wrap items-end gap-2">
                             <input
                                 aria-label="Nomor surat"
-                                className="rounded-md border px-2 py-1.5 text-sm"
+                                className="border-input bg-card h-9 rounded-md border px-3 text-sm"
                                 placeholder="Nomor surat"
                                 value={nomor}
                                 onChange={(e) => setNomor(e.target.value)}
@@ -647,7 +649,7 @@ function PanelStatus({ versi, siapAjukanKolaboratif = true }: { versi: Versi; si
                                 className="w-44"
                             />
                             <button
-                                className="bg-primary text-primary-foreground rounded-md px-3 py-1.5 text-sm disabled:opacity-50"
+                                className="bg-primary text-primary-foreground inline-flex h-9 items-center rounded-md px-3 text-sm disabled:opacity-50"
                                 disabled={!nomor || !tanggal}
                                 onClick={() => kirim('pkp.rencana.sahkan', { nomor_surat: nomor, tanggal_surat: tanggal })}
                             >
@@ -773,7 +775,7 @@ function FormCatatan({
                     Simpan catatan
                 </button>
             ) : (
-                <p className="text-muted-foreground mt-3 text-sm">Catatan hanya dapat diubah pada versi Draft.</p>
+                <p className="text-muted-foreground mt-3 text-sm">Catatan hanya dapat diubah pada versi Draf.</p>
             )}
         </section>
     );
@@ -868,8 +870,8 @@ function Riwayat({ riwayat, aktifId }: { riwayat: Riwayat[]; aktifId: number }) 
                                 <Lencana status={r.status} />
                             </td>
                             <td className="px-3 py-2">{r.sumber === 'impor' ? 'Impor' : 'Manual'}</td>
-                            <td className="px-3 py-2">{r.nomor_surat ?? '—'}</td>
-                            <td className="px-3 py-2">{r.disahkan_pada ? new Date(r.disahkan_pada).toLocaleDateString('id-ID') : '—'}</td>
+                            <td className="px-3 py-2">{r.nomor_surat ?? '-'}</td>
+                            <td className="px-3 py-2">{r.disahkan_pada ? new Date(r.disahkan_pada).toLocaleDateString('id-ID') : '-'}</td>
                         </tr>
                     ))}
                 </tbody>

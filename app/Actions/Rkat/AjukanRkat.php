@@ -24,7 +24,7 @@ class AjukanRkat extends RkatAction
         return DB::transaction(function () use ($data) {
             $versi = $this->versiTerkunci($data['rkat_version_id']);
             if ($versi->status !== 'draft') {
-                $this->gagal('versi', "Hanya versi Draft yang dapat diajukan (status saat ini: {$versi->status}).");
+                $this->gagal('versi', "Hanya versi Draf yang dapat diajukan (status saat ini: {$versi->status}).");
             }
 
             if ($versi->isKolaboratif()) {
@@ -34,18 +34,20 @@ class AjukanRkat extends RkatAction
                     ->count();
 
                 if ($terverifikasi < count(RkatTahapBidang::BIDANG)) {
-                    $this->gagal('tahap', 'Semua tahap bidang (Pengumpulan, Pendistribusian & Pendayagunaan, SAU) harus diverifikasi oleh Kepala Bagian PKP terlebih dahulu.');
+                    $this->gagal('tahap', 'Semua tahap bidang (Pengumpulan, Pendistribusian & Pendayagunaan, serta SDM, Administrasi & Umum) harus diverifikasi oleh Kepala Bagian Perencanaan, Keuangan dan Pelaporan terlebih dahulu.');
                 }
 
                 SinkronisasiNilaiRkatService::sinkronkan($versi);
             }
 
             $validasi = self::evaluasiVersi($versi);
-            $gagal = collect($validasi)->where('lulus', false)->pluck('id')->all();
+            $gagalItem = collect($validasi)->where('lulus', false)->values();
+            $gagal = $gagalItem->pluck('id')->all();
             $lewatImpor = $versi->sumber === 'impor' && $versi->jenis === 'awal';
 
             if ($gagal !== [] && ! $lewatImpor) {
-                $this->gagal('validasi', 'Pengajuan ditolak (BR-04), validasi gagal: '.implode(', ', $gagal).'.');
+                $ringkasanGagal = $gagalItem->map(fn (array $v): string => "{$v['nama']} ({$v['id']})")->implode('; ');
+                $this->gagal('validasi', 'Pengajuan ditolak karena validasi belum terpenuhi: '.$ringkasanGagal.'.');
             }
 
             $versi->update(['status' => 'diajukan']);

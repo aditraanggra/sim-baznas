@@ -44,20 +44,20 @@ final class ValidasiRkat
             $hasil[] = ['id' => $id, 'nama' => $nama, 'lulus' => $kiri === $kanan, 'kiri' => $kiri, 'kanan' => $kanan, 'selisih' => $kiri - $kanan, 'rincian' => $rincian];
         };
 
-        $tambah('VAL-1', 'Total penerimaan L2 = total penyaluran L3', $penerimaan, $penyaluran);
+        $tambah('VAL-1', 'Total rencana penerimaan ZIS sama dengan total rencana penyaluran', $penerimaan, $penyaluran);
 
-        $tambah('VAL-2', 'Pendistribusian + pendayagunaan L4 = penerimaan − hak amil', $s(['L4/1', 'L4/2']), $penerimaan - $hakAmil);
+        $tambah('VAL-2', 'Total penyaluran program sama dengan penerimaan dikurangi hak amil', $s(['L4/1', 'L4/2']), $penerimaan - $hakAmil);
 
-        $tambah('VAL-3', 'Bagian amil L6 = penyaluran untuk amil L3', $s(self::AMIL_L6), $hakAmil);
+        $tambah('VAL-3', 'Penerimaan hak amil di dana operasional sama dengan hak amil di penyaluran', $s(self::AMIL_L6), $hakAmil);
 
-        $tambah('VAL-4', 'Dana operasional L6 = hak amil + hibah operasional', $s(['L6/1']), $s(self::AMIL_L6) + $s(self::HIBAH_L6));
+        $tambah('VAL-4', 'Total penerimaan dana operasional sama dengan hak amil ditambah hibah operasional', $s(['L6/1']), $s(self::AMIL_L6) + $s(self::HIBAH_L6));
 
         $mustahik = $s(['L5/2']);
         $orang = $s(['L5/1']) - $s(['L5/1.2']);
         $v5a = $mustahik === $s(self::BIDANG_MUSTAHIK);
         $v5b = $orang === $s(self::ORANG_MUZAKKI);
         $hasil[] = [
-            'id' => 'VAL-5', 'nama' => 'Total mustahik = jumlah per bidang; total muzakki + munfiq + donatur = rincian',
+            'id' => 'VAL-5', 'nama' => 'Total target mustahik sama dengan jumlah per bidang; total muzakki, munfiq, dan donatur sama dengan rinciannya',
             'lulus' => $v5a && $v5b,
             'kiri' => $mustahik + $orang, 'kanan' => $s(self::BIDANG_MUSTAHIK) + $s(self::ORANG_MUZAKKI),
             'selisih' => ($mustahik - $s(self::BIDANG_MUSTAHIK)) + ($orang - $s(self::ORANG_MUZAKKI)),
@@ -82,7 +82,7 @@ final class ValidasiRkat
         }
         $gagal6 = count(array_filter($rincian6, fn ($r) => ! $r['lulus']));
         $hasil[] = [
-            'id' => 'VAL-6', 'nama' => 'Bagian amil per jenis dana tidak melebihi batas catatan pengesahan',
+            'id' => 'VAL-6', 'nama' => 'Bagian hak amil per jenis dana tidak melebihi batas pada catatan pengesahan',
             'lulus' => $gagal6 === 0, 'kiri' => $gagal6, 'kanan' => 0, 'selisih' => $gagal6, 'rincian' => $rincian6,
         ];
 

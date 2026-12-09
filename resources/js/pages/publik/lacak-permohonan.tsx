@@ -46,19 +46,19 @@ export default function LacakPermohonan({ kode_tracking, telepon_4, sudah_dicari
     return (
         <PublicLayout
             title="Lacak Status Permohonan Bantuan"
-            description="Portal publik pemohon untuk memantau status permohonan bantuan BAZNAS Kabupaten Cianjur menggunakan kode tracking dan 4 digit akhir nomor telepon."
+            description="Portal publik pemohon untuk memantau status permohonan bantuan BAZNAS Kabupaten Cianjur menggunakan kode pelacakan dan 4 digit akhir nomor telepon."
         >
-            <div className="space-y-6">
+            <div className="motion-enter space-y-6">
                 <div className="space-y-2">
                     <h1 className="font-display text-foreground text-2xl font-semibold">Lacak Permohonan Bantuan</h1>
                     <p className="text-muted-foreground text-sm">
-                        Masukkan Kode Tracking dari tanda terima serta 4 digit terakhir nomor telepon pemohon untuk melihat progres penanganan.
+                        Masukkan Kode Pelacakan dari tanda terima serta 4 digit terakhir nomor telepon pemohon untuk melihat progres penanganan.
                     </p>
                 </div>
 
                 <form onSubmit={cari} className="bg-card border-border grid gap-4 rounded-xl border p-4 sm:grid-cols-3 sm:items-end">
-                    <div className="space-y-1.5">
-                        <Label htmlFor="lacak-kode">Kode Tracking</Label>
+                    <div className="flex flex-col gap-1.5">
+                        <Label htmlFor="lacak-kode">Kode Pelacakan</Label>
                         <Input
                             id="lacak-kode"
                             value={kode}
@@ -67,7 +67,7 @@ export default function LacakPermohonan({ kode_tracking, telepon_4, sudah_dicari
                             required
                         />
                     </div>
-                    <div className="space-y-1.5">
+                    <div className="flex flex-col gap-1.5">
                         <Label htmlFor="lacak-telp">4 Digit Akhir Telepon</Label>
                         <Input
                             id="lacak-telp"
@@ -91,7 +91,7 @@ export default function LacakPermohonan({ kode_tracking, telepon_4, sudah_dicari
                         <section className="bg-card border-border rounded-xl border p-5">
                             <div className="flex flex-wrap items-start justify-between gap-3">
                                 <div>
-                                    <p className="text-muted-foreground text-xs">Kode Tracking {hasil.kode_tracking}</p>
+                                    <p className="text-muted-foreground text-xs">Kode Pelacakan {hasil.kode_tracking}</p>
                                     <h2 className="text-foreground text-lg font-semibold">{hasil.judul_status}</h2>
                                     <p className="text-muted-foreground text-sm">
                                         Pemohon: {hasil.pemohon_samaran ?? '-'}

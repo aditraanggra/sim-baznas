@@ -18,13 +18,14 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { useDebouncedValue } from '@/hooks/use-debounce';
 import AppLayout from '@/layouts/app-layout';
+import { bersihkanKodePos } from '@/lib/rkat-label';
 import { type BreadcrumbItem } from '@/types';
 import { Head, router, useForm } from '@inertiajs/react';
 import { Calendar, Pencil, Plus } from 'lucide-react';
 import * as React from 'react';
 
 const breadcrumbs: BreadcrumbItem[] = [
-    { title: 'PKP', href: '/pkp' },
+    { title: 'Perencanaan, Keuangan & Pelaporan', href: '/pkp' },
     { title: 'Tahun Anggaran & Kegiatan', href: '/pkp/kegiatan' },
 ];
 
@@ -104,7 +105,7 @@ const LABEL_SUMBER: Record<string, string> = {
 function badgeTahun(status: string) {
     if (status === 'berjalan') return <StatusBadge status="aktif" variant="aktif" label="Berjalan" />;
     if (status === 'tutup') return <StatusBadge status="tutup" variant="draft" label="Tutup" />;
-    return <StatusBadge status="draft" variant="warning" label="Draft" />;
+    return <StatusBadge status="draft" variant="warning" label="Draf" />;
 }
 
 export default function KegiatanIndex({
@@ -297,7 +298,7 @@ export default function KegiatanIndex({
         if (item.filter_via_upz === true) bagian.push('Via UPZ');
         if (item.filter_via_upz === false) bagian.push('Langsung');
         if (item.filter_jenis_muzakki) bagian.push(`Muzakki: ${item.filter_jenis_muzakki}`);
-        return bagian.length > 0 ? bagian.join(' · ') : '—';
+        return bagian.length > 0 ? bagian.join(' · ') : '-';
     };
 
     return (
@@ -307,7 +308,7 @@ export default function KegiatanIndex({
             <div className="mx-auto flex w-full max-w-[1440px] flex-1 flex-col gap-5 p-4 sm:p-6">
                 <PageHeader
                     title="Tahun Anggaran & Kegiatan Pos RKAT"
-                    description="Kelola siklus tahun anggaran serta jembatan pemetaan pos RKAT (L2–L7) ke transaksi bidang operasional (PRC-06)."
+                    description="Kelola siklus tahun anggaran serta pemetaan pos RKAT ke transaksi bidang operasional."
                     breadcrumbs={breadcrumbs}
                     actions={
                         <div className="flex flex-wrap items-center gap-2">
@@ -358,7 +359,7 @@ export default function KegiatanIndex({
                                             {ta.tanggal_selesai ? ta.tanggal_selesai.slice(0, 10) : '-'}
                                         </td>
                                         <td className="py-3 pr-3">{badgeTahun(ta.status)}</td>
-                                        <td className="text-muted-foreground max-w-md truncate py-3 pr-3 text-xs">{ta.catatan ?? '—'}</td>
+                                        <td className="text-muted-foreground max-w-md truncate py-3 pr-3 text-xs">{ta.catatan ?? '-'}</td>
                                         {(akses.boleh_buat_tahun || akses.boleh_status_tahun) && (
                                             <td className="py-3 text-right">
                                                 <div className="flex justify-end gap-1.5">
@@ -418,56 +419,60 @@ export default function KegiatanIndex({
                         <div>
                             <h2 className="text-foreground text-base font-semibold">Tabel Kegiatan & Pemetaan Pos RKAT</h2>
                             <p className="text-muted-foreground text-xs">
-                                Menampilkan {kegiatanTersaring.length} dari {kegiatan.length} pos daun yang dipetakan ke bidang dan sumber transaksi.
+                                Menampilkan {kegiatanTersaring.length} dari {kegiatan.length} pos rincian yang dipetakan ke bidang dan sumber transaksi.
                             </p>
                         </div>
 
                         <div className="flex flex-wrap items-end gap-2.5">
-                            <div className="w-44 space-y-1">
+                            <div className="flex w-44 flex-col gap-1.5">
                                 <Label htmlFor="filter-bidang-keg" className="text-xs">
                                     Bidang
                                 </Label>
-                                <Select
-                                    value={filter.bidang_id || 'semua'}
-                                    onValueChange={(v) => terapkanFilter(v === 'semua' ? '' : v, filter.sumber)}
-                                >
-                                    <SelectTrigger id="filter-bidang-keg" className="h-9">
-                                        <SelectValue />
-                                    </SelectTrigger>
-                                    <SelectContent>
-                                        <SelectItem value="semua">Semua Bidang</SelectItem>
-                                        {daftar_bidang.map((b) => (
-                                            <SelectItem key={b.id} value={String(b.id)}>
-                                                {b.nama}
-                                            </SelectItem>
-                                        ))}
-                                    </SelectContent>
-                                </Select>
+                                <div>
+                                    <Select
+                                        value={filter.bidang_id || 'semua'}
+                                        onValueChange={(v) => terapkanFilter(v === 'semua' ? '' : v, filter.sumber)}
+                                    >
+                                        <SelectTrigger id="filter-bidang-keg" className="h-9">
+                                            <SelectValue />
+                                        </SelectTrigger>
+                                        <SelectContent>
+                                            <SelectItem value="semua">Semua Bidang</SelectItem>
+                                            {daftar_bidang.map((b) => (
+                                                <SelectItem key={b.id} value={String(b.id)}>
+                                                    {b.nama}
+                                                </SelectItem>
+                                            ))}
+                                        </SelectContent>
+                                    </Select>
+                                </div>
                             </div>
 
-                            <div className="w-48 space-y-1">
+                            <div className="flex w-48 flex-col gap-1.5">
                                 <Label htmlFor="filter-sumber-keg" className="text-xs">
                                     Sumber Transaksi
                                 </Label>
-                                <Select
-                                    value={filter.sumber || 'semua'}
-                                    onValueChange={(v) => terapkanFilter(filter.bidang_id, v === 'semua' ? '' : v)}
-                                >
-                                    <SelectTrigger id="filter-sumber-keg" className="h-9">
-                                        <SelectValue />
-                                    </SelectTrigger>
-                                    <SelectContent>
-                                        <SelectItem value="semua">Semua Sumber</SelectItem>
-                                        {Object.entries(LABEL_SUMBER).map(([kode, label]) => (
-                                            <SelectItem key={kode} value={kode}>
-                                                {label}
-                                            </SelectItem>
-                                        ))}
-                                    </SelectContent>
-                                </Select>
+                                <div>
+                                    <Select
+                                        value={filter.sumber || 'semua'}
+                                        onValueChange={(v) => terapkanFilter(filter.bidang_id, v === 'semua' ? '' : v)}
+                                    >
+                                        <SelectTrigger id="filter-sumber-keg" className="h-9">
+                                            <SelectValue />
+                                        </SelectTrigger>
+                                        <SelectContent>
+                                            <SelectItem value="semua">Semua Sumber</SelectItem>
+                                            {Object.entries(LABEL_SUMBER).map(([kode, label]) => (
+                                                <SelectItem key={kode} value={kode}>
+                                                    {label}
+                                                </SelectItem>
+                                            ))}
+                                        </SelectContent>
+                                    </Select>
+                                </div>
                             </div>
 
-                            <div className="w-56 space-y-1">
+                            <div className="flex w-56 flex-col gap-1.5">
                                 <Label htmlFor="cari-kegiatan" className="text-xs">
                                     Cari Kode / Kegiatan
                                 </Label>
@@ -475,7 +480,7 @@ export default function KegiatanIndex({
                                     id="cari-kegiatan"
                                     value={kataCari}
                                     onChange={setKataCari}
-                                    placeholder="Contoh: L2/1.1 atau Fitrah"
+                                    placeholder="Contoh: 1.1 atau Zakat Fitrah"
                                 />
                             </div>
                         </div>
@@ -498,7 +503,7 @@ export default function KegiatanIndex({
                                 {kegiatanTersaring.map((item) => (
                                     <tr key={item.id} className="hover:bg-surface-subtle transition-colors">
                                         <td className="text-muted-foreground py-2.5 pr-3 font-mono text-xs whitespace-nowrap">
-                                            {item.pos_anggaran?.kode ?? '-'}
+                                            {bersihkanKodePos(item.pos_anggaran?.kode)}
                                         </td>
                                         <td className="py-2.5 pr-3 font-medium">{item.nama_kegiatan}</td>
                                         <td className="py-2.5 pr-3 text-xs">{item.bidang?.nama ?? '-'}</td>
@@ -575,7 +580,7 @@ export default function KegiatanIndex({
                                     <SelectValue />
                                 </SelectTrigger>
                                 <SelectContent>
-                                    <SelectItem value="draft">Draft</SelectItem>
+                                    <SelectItem value="draft">Draf</SelectItem>
                                     <SelectItem value="berjalan">Berjalan</SelectItem>
                                     <SelectItem value="tutup">Tutup</SelectItem>
                                 </SelectContent>
@@ -631,12 +636,12 @@ export default function KegiatanIndex({
                 <SheetContent className="w-full overflow-y-auto sm:max-w-[520px]">
                     <SheetHeader>
                         <SheetTitle>Pemetaan Pos RKAT ke Kegiatan</SheetTitle>
-                        <SheetDescription>Hubungkan pos daun RKAT ke bidang dan sumber transaksi otomatis atau manual.</SheetDescription>
+                        <SheetDescription>Hubungkan pos rincian RKAT ke bidang dan sumber transaksi otomatis atau manual.</SheetDescription>
                     </SheetHeader>
 
                     <form onSubmit={kirimPemetaan} className="mt-5 space-y-4">
                         <div className="space-y-1.5">
-                            <Label htmlFor="map-pos">Pos Anggaran (Daun)</Label>
+                            <Label htmlFor="map-pos">Pos Anggaran</Label>
                             <Select
                                 value={formPemetaan.data.pos_anggaran_id}
                                 onValueChange={(v) => {
@@ -654,7 +659,7 @@ export default function KegiatanIndex({
                                 <SelectContent>
                                     {daftar_pos.map((p) => (
                                         <SelectItem key={p.id} value={String(p.id)}>
-                                            {p.kode} — {p.nama} ({p.tipe_nilai})
+                                            {bersihkanKodePos(p.kode)} - {p.nama} ({p.tipe_nilai})
                                         </SelectItem>
                                     ))}
                                 </SelectContent>
@@ -751,7 +756,7 @@ export default function KegiatanIndex({
                                                 <SelectItem value="semua">Tidak difilter</SelectItem>
                                                 {daftar_sumber_dana.map((s) => (
                                                     <SelectItem key={s.id} value={String(s.id)}>
-                                                        {s.kode} — {s.nama}
+                                                        {s.kode} - {s.nama}
                                                     </SelectItem>
                                                 ))}
                                             </SelectContent>
@@ -888,7 +893,7 @@ export default function KegiatanIndex({
                         <AlertDialogDescription>
                             {targetStatusTahun?.statusBaru === 'tutup'
                                 ? 'Menutup tahun anggaran akan mengunci seluruh input dan perubahan realisasi manual pada tahun tersebut.'
-                                : 'Hanya satu tahun anggaran yang berstatus Berjalan; tahun berjalan sebelumnya akan kembali menjadi Draft.'}
+                                : 'Hanya satu tahun anggaran yang berstatus Berjalan; tahun berjalan sebelumnya akan kembali menjadi Draf.'}
                         </AlertDialogDescription>
                     </AlertDialogHeader>
                     <div className="space-y-1.5 py-2">

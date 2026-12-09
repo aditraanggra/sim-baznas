@@ -33,7 +33,7 @@ export default function MuzakkiImpor({ riwayat }: { riwayat: RiwayatImporItem[] 
 
                 <PanelImporEntitas
                     judulEntitas="Muzakki"
-                    deskripsiPanduan="Gunakan template resmi agar kolom NIK, NPWZ, dan wilayah Kabupaten Cianjur terbaca akurat."
+                    deskripsiPanduan="Gunakan templat resmi agar kolom NIK, NPWZ, dan wilayah Kabupaten Cianjur terbaca akurat."
                     kolomWajibRingkas="Kolom wajib: nama · Opsional: kode, npwz, jenis (perorangan/lembaga), jenis_kelamin (L/P), nik (16 digit), npwp, telepon, email, kecamatan, desa, alamat."
                     routeTemplate={route('pengumpulan.muzakki.impor.template')}
                     routePratinjau={route('pengumpulan.muzakki.impor.pratinjau')}

@@ -37,7 +37,7 @@ export default function LaporanSetoranUpz({
 
     const breadcrumbs: BreadcrumbItem[] = diPkp
         ? [
-              { title: 'PKP', href: '/pkp' },
+              { title: 'Perencanaan, Keuangan & Pelaporan', href: '/pkp' },
               { title: 'Laporan Setoran UPZ', href: '/pkp/laporan-setoran-upz' },
           ]
         : [
@@ -110,7 +110,7 @@ export default function LaporanSetoranUpz({
                             </Select>
                             <Button asChild variant="outline" className="h-9">
                                 <Link href={route(diPkp ? 'pkp.index' : 'umum.upz.index')}>
-                                    {diPkp ? 'Kembali ke Dasbor PKP' : 'Kembali ke Daftar UPZ'}
+                                    {diPkp ? 'Kembali ke Dasbor Perencanaan & Pelaporan' : 'Kembali ke Daftar UPZ'}
                                 </Link>
                             </Button>
                         </div>

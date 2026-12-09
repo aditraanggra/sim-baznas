@@ -23,7 +23,7 @@ class RealisasiRkatService
      *     total_realisasi: int,
      *     persen_total: ?float,
      *     persen_total_label: string,
-     *     ringkasan_lampiran: array<string, array{target_rkat: int, realisasi: int, selisih: int, persen: ?float, persen_label: string}>,
+     *     ringkasan_lampiran: array<string, array{target_rkat: int, realisasi: int, selisih: int, persen: ?float, persen_label: string, tipe_nilai: string}>,
      *     baris: list<array<string, mixed>>
      * }
      */
@@ -89,6 +89,7 @@ class RealisasiRkatService
                 'selisih' => $tGrup - $rGrup,
                 'persen' => $pGrup,
                 'persen_label' => HitungRkat::tampil($pGrup),
+                'tipe_nilai' => $punyaRupiah ? 'rupiah' : 'orang',
             ];
         }
 

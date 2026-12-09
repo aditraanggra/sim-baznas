@@ -12,7 +12,7 @@ class CabutDokumenArsip extends PerencanaanAction
 {
     public function jalankan(array $data): DokumenArsip
     {
-        $this->pastikanAksi('approve', 'Anda tidak memiliki izin untuk mencabut dokumen arsip PKP.');
+        $this->pastikanAksi('approve', 'Anda tidak memiliki izin untuk mencabut dokumen arsip Perencanaan, Keuangan dan Pelaporan.');
 
         $tervalidasi = validator($data, [
             'id' => ['required', 'integer', 'exists:dokumen_arsip,id'],

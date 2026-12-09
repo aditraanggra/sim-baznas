@@ -13,7 +13,7 @@
         <tr>
             <td class="label">Transaksi / Penerima Manfaat</td>
             <td class="titik">:</td>
-            <td>{{ number_format((int) $jumlah_transaksi, 0, ',', '.') }} transaksi / {{ number_format((int) $jumlah_mustahik, 0, ',', '.') }} penerima manfaat</td>
+            <td>{{ number_format((int) $jumlah_transaksi, 0, ',', '.') }} transaksi / {{ number_format((int) $jumlah_mustahik, 0, ',', '.') }} orang</td>
         </tr>
     </table>
 

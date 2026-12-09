@@ -58,7 +58,7 @@ export default function TwoFactorSettings({ aktif, wajib, secret, qr_data_uri, r
             <SettingsLayout>
                 <div className="space-y-6">
                     <HeadingSmall
-                        title="Autentikasi Dua Faktor (TOTP)"
+                        title="Autentikasi Dua Faktor (Aplikasi Autentikator)"
                         description="Amankan akun dengan kode verifikasi 6 digit dari aplikasi autentikator."
                     />
 
@@ -75,18 +75,18 @@ export default function TwoFactorSettings({ aktif, wajib, secret, qr_data_uri, r
                                     1. Pindai kode QR menggunakan Google Authenticator atau Authy
                                 </p>
                                 {qr_data_uri && (
-                                    <div className="bg-card border-border inline-block rounded-lg border p-3">
+                                    <div className="border-border inline-block rounded-lg border bg-white p-3">
                                         <img
                                             src={qr_data_uri}
                                             alt="QR Autentikasi Dua Faktor"
-                                            width={180}
-                                            height={180}
+                                            width={220}
+                                            height={220}
                                         />
                                     </div>
                                 )}
                                 {secret && (
                                     <p className="text-muted-foreground text-xs">
-                                        Kunci manual (Base32): <code className="bg-surface-subtle rounded px-1.5 py-0.5 font-mono text-foreground">{secret}</code>
+                                        Kunci manual (Kode Pengaturan): <code className="bg-surface-subtle rounded px-1.5 py-0.5 font-mono text-foreground">{secret}</code>
                                     </p>
                                 )}
                             </div>

@@ -48,7 +48,7 @@ class MakerChecker
 
         if ($pembuatId !== null && $pembuatId === (int) $penyetuju->id) {
             throw ValidationException::withMessages([
-                'maker_checker' => "Pembuat {$konteks} tidak boleh menyetujui {$konteks} yang dibuatnya sendiri (maker-checker).",
+                'maker_checker' => "Pembuat {$konteks} tidak boleh menyetujui {$konteks} yang dibuatnya sendiri sesuai prinsip persetujuan berjenjang.",
             ]);
         }
     }

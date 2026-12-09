@@ -1,4 +1,4 @@
-import { PageHeader, StatusBadge } from '@/components/app';
+import { NominalRupiah, PageHeader, StatusBadge } from '@/components/app';
 import {
     AlertDialog,
     AlertDialogAction,
@@ -16,6 +16,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import AppLayout from '@/layouts/app-layout';
 import { formatAngka, formatRupiah } from '@/lib/format';
+import { bersihkanKodePos, DAFTAR_BAGIAN_RKAT, labelBagianRkat, labelStatusUmum } from '@/lib/rkat-label';
 import { cn } from '@/lib/utils';
 import { type BreadcrumbItem } from '@/types';
 import { Head, router, useForm } from '@inertiajs/react';
@@ -23,7 +24,7 @@ import { Edit3, FileDown, FileSpreadsheet, Lock, Unlock } from 'lucide-react';
 import * as React from 'react';
 
 const breadcrumbs: BreadcrumbItem[] = [
-    { title: 'PKP', href: '/pkp' },
+    { title: 'Perencanaan, Keuangan & Pelaporan', href: '/pkp' },
     { title: 'RKAT vs Realisasi', href: '/pkp/realisasi' },
 ];
 
@@ -97,15 +98,9 @@ const NAMA_BULAN = [
     'Desember',
 ];
 
-const DAFTAR_LAMPIRAN = [
-    { kode: 'semua', label: 'Semua Lampiran (L2–L7)' },
-    { kode: 'L2', label: 'L2 — Rencana Penerimaan' },
-    { kode: 'L2/LN', label: 'L2/LN — Luar Neraca' },
-    { kode: 'L3', label: 'L3 — Rencana Penyaluran' },
-    { kode: 'L4', label: 'L4 — Program Penyaluran' },
-    { kode: 'L5', label: 'L5 — Muzakki & Mustahik' },
-    { kode: 'L6', label: 'L6 — Operasional Amil' },
-    { kode: 'L7', label: 'L7 — Pengembangan SDM & Umum' },
+const DAFTAR_BAGIAN = [
+    { kode: 'semua', label: 'Semua Bagian RKAT' },
+    ...DAFTAR_BAGIAN_RKAT.map((item) => ({ kode: item.kode, label: item.nama })),
 ];
 
 function formatNilaiPos(nilai: number, tipeNilai: string): string {
@@ -224,7 +219,7 @@ export default function RealisasiIndex({
             <div className="mx-auto flex w-full max-w-[1440px] flex-1 flex-col gap-5 p-4 sm:p-6">
                 <PageHeader
                     title={`RKAT vs Realisasi (${tahun_terpilih})`}
-                    description={`Acuan RKAT: ${hasil.versi_rkat ?? 'Belum ada versi disahkan'} · Nilai otomatis berasal dari view v_realisasi_rkat.`}
+                    description={`Acuan RKAT: ${hasil.versi_rkat ?? 'Belum ada versi disahkan'} · Nilai otomatis dihitung dari transaksi bidang dan data manual.`}
                     breadcrumbs={breadcrumbs}
                     actions={
                         <div className="flex flex-wrap items-center gap-2">
@@ -266,7 +261,7 @@ export default function RealisasiIndex({
 
                 {/* Bar Filter */}
                 <div className="bg-card border-border grid gap-3 rounded-2xl border p-4 shadow-sm sm:grid-cols-3">
-                    <div className="space-y-1">
+                    <div className="flex flex-col gap-1.5">
                         <Label htmlFor="realisasi-tahun" className="text-xs">
                             Tahun Anggaran
                         </Label>
@@ -280,14 +275,14 @@ export default function RealisasiIndex({
                             <SelectContent>
                                 {daftar_tahun.map((t) => (
                                     <SelectItem key={t.id} value={String(t.tahun)}>
-                                        {t.tahun} ({t.status.toUpperCase()})
+                                        {t.tahun} ({labelStatusUmum(t.status)})
                                     </SelectItem>
                                 ))}
                             </SelectContent>
                         </Select>
                     </div>
 
-                    <div className="space-y-1">
+                    <div className="flex flex-col gap-1.5">
                         <Label htmlFor="realisasi-bulan" className="text-xs">
                             Periode Kumulatif
                         </Label>
@@ -299,7 +294,7 @@ export default function RealisasiIndex({
                                 <SelectValue />
                             </SelectTrigger>
                             <SelectContent>
-                                <SelectItem value="semua">Setahun Penuh (Jan–Des)</SelectItem>
+                                <SelectItem value="semua">Setahun Penuh (Jan - Des)</SelectItem>
                                 {NAMA_BULAN.map((nama, idx) => (
                                     <SelectItem key={idx + 1} value={String(idx + 1)}>
                                         Kumulatif s.d. {nama}
@@ -309,19 +304,19 @@ export default function RealisasiIndex({
                         </Select>
                     </div>
 
-                    <div className="space-y-1">
+                    <div className="flex flex-col gap-1.5">
                         <Label htmlFor="realisasi-lampiran" className="text-xs">
-                            Lampiran RKAT
+                            Bagian RKAT
                         </Label>
                         <Select
                             value={lampiran_terpilih || 'semua'}
                             onValueChange={(v) => terapkanFilter(tahun_terpilih, bulan_terpilih, v === 'semua' ? null : v)}
                         >
                             <SelectTrigger id="realisasi-lampiran" className="h-9">
-                                <SelectValue placeholder="Semua Lampiran (L2–L7)" />
+                                <SelectValue placeholder="Semua Bagian RKAT" />
                             </SelectTrigger>
                             <SelectContent>
-                                {DAFTAR_LAMPIRAN.map((l) => (
+                                {DAFTAR_BAGIAN.map((l) => (
                                     <SelectItem key={l.kode} value={l.kode}>
                                         {l.label}
                                     </SelectItem>
@@ -332,36 +327,57 @@ export default function RealisasiIndex({
                 </div>
 
                 {/* 4 Kartu KPI */}
-                <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-                    <div className="bg-card border-border rounded-2xl border p-4 shadow-sm">
+                <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+                    <div className="bg-card border-border min-w-0 rounded-2xl border p-4 shadow-sm">
                         <p className="text-muted-foreground text-xs font-medium">
-                            Target RKAT ({lampiran_terpilih || 'L2 Dalam Neraca'})
+                            Target RKAT ({lampiran_terpilih ? labelBagianRkat(lampiran_terpilih) : labelBagianRkat('L2')})
                         </p>
-                        <p className="text-foreground mt-1.5 text-2xl font-semibold tabular-nums">
-                            {lampiran_terpilih === 'L5' ? formatAngka(ringkasanAktif.target_rkat) : formatRupiah(ringkasanAktif.target_rkat, true)}
-                        </p>
-                        <p className="text-muted-foreground mt-1 text-xs">Status tahun: {hasil.status_tahun.toUpperCase()}</p>
+                        <div className="text-foreground mt-1.5">
+                            {lampiran_terpilih === 'L5' ? (
+                                <span className="text-2xl font-semibold tabular-nums">
+                                    {formatAngka(ringkasanAktif.target_rkat)}
+                                    <span className="text-muted-foreground ml-1.5 text-sm font-medium">orang</span>
+                                </span>
+                            ) : (
+                                <NominalRupiah nilai={ringkasanAktif.target_rkat} />
+                            )}
+                        </div>
+                        <p className="text-muted-foreground mt-1 text-xs">Status tahun: {labelStatusUmum(hasil.status_tahun)}</p>
                     </div>
 
-                    <div className="bg-card border-border rounded-2xl border p-4 shadow-sm">
+                    <div className="bg-card border-border min-w-0 rounded-2xl border p-4 shadow-sm">
                         <p className="text-muted-foreground text-xs font-medium">Realisasi Aktual</p>
-                        <p className="text-success mt-1.5 text-2xl font-semibold tabular-nums">
-                            {lampiran_terpilih === 'L5' ? formatAngka(ringkasanAktif.realisasi) : formatRupiah(ringkasanAktif.realisasi, true)}
-                        </p>
+                        <div className="text-success mt-1.5">
+                            {lampiran_terpilih === 'L5' ? (
+                                <span className="text-2xl font-semibold tabular-nums">
+                                    {formatAngka(ringkasanAktif.realisasi)}
+                                    <span className="text-muted-foreground ml-1.5 text-sm font-medium">orang</span>
+                                </span>
+                            ) : (
+                                <NominalRupiah nilai={ringkasanAktif.realisasi} className="text-success" />
+                            )}
+                        </div>
                         <p className="text-muted-foreground mt-1 text-xs">
                             {bulan_terpilih ? `Kumulatif Jan–${NAMA_BULAN[bulan_terpilih - 1]}` : 'Akumulasi satu tahun'}
                         </p>
                     </div>
 
-                    <div className="bg-card border-border rounded-2xl border p-4 shadow-sm">
+                    <div className="bg-card border-border min-w-0 rounded-2xl border p-4 shadow-sm">
                         <p className="text-muted-foreground text-xs font-medium">Selisih Target</p>
-                        <p className="text-foreground mt-1.5 text-2xl font-semibold tabular-nums">
-                            {lampiran_terpilih === 'L5' ? formatAngka(ringkasanAktif.selisih) : formatRupiah(ringkasanAktif.selisih, true)}
-                        </p>
+                        <div className="text-foreground mt-1.5">
+                            {lampiran_terpilih === 'L5' ? (
+                                <span className="text-2xl font-semibold tabular-nums">
+                                    {formatAngka(ringkasanAktif.selisih)}
+                                    <span className="text-muted-foreground ml-1.5 text-sm font-medium">orang</span>
+                                </span>
+                            ) : (
+                                <NominalRupiah nilai={ringkasanAktif.selisih} />
+                            )}
+                        </div>
                         <p className="text-muted-foreground mt-1 text-xs">Target dikurangi realisasi</p>
                     </div>
 
-                    <div className="bg-card border-border rounded-2xl border p-4 shadow-sm">
+                    <div className="bg-card border-border min-w-0 rounded-2xl border p-4 shadow-sm">
                         <div className="flex items-center justify-between">
                             <p className="text-muted-foreground text-xs font-medium">Capaian Serapan</p>
                             {bulan_terpilih !== null && (
@@ -406,13 +422,13 @@ export default function RealisasiIndex({
                                                 isInduk ? 'bg-surface-subtle/80 font-semibold' : 'hover:bg-surface-subtle/50',
                                             )}
                                         >
-                                            <td className="text-muted-foreground px-4 py-2.5 font-mono text-xs whitespace-nowrap">{b.kode}</td>
+                                            <td className="text-muted-foreground px-4 py-2.5 font-mono text-xs whitespace-nowrap">{bersihkanKodePos(b.kode)}</td>
                                             <td className="px-4 py-2.5">
                                                 <div style={{ paddingLeft: `${Math.max(0, b.tingkat - 1) * 16}px` }}>{b.nama}</div>
                                             </td>
                                             <td className="px-4 py-2.5 text-xs">
                                                 {isInduk ? (
-                                                    <span className="text-muted-foreground">Rollup</span>
+                                                    <span className="text-muted-foreground">Jumlah Subpos</span>
                                                 ) : (
                                                     <span className="bg-surface-subtle text-ink-secondary inline-flex rounded-md border px-2 py-0.5 text-xs font-medium">
                                                         {b.sumber === 'manual' ? 'Manual' : `Otomatis (${b.sumber})`}
@@ -481,7 +497,7 @@ export default function RealisasiIndex({
                     <SheetHeader>
                         <SheetTitle>Input Realisasi Manual</SheetTitle>
                         <SheetDescription>
-                            {posDipilih ? `${posDipilih.kode} — ${posDipilih.nama}` : ''}
+                            {posDipilih ? `${bersihkanKodePos(posDipilih.kode)} - ${posDipilih.nama}` : ''}
                         </SheetDescription>
                     </SheetHeader>
 
@@ -523,7 +539,7 @@ export default function RealisasiIndex({
                                 <span className="text-foreground font-medium">
                                     {formatNilaiPos(Number.isNaN(nilaiNumerikForm) ? 0 : nilaiNumerikForm, posDipilih?.tipe_nilai ?? 'rupiah')}
                                 </span>
-                                {' · '}Gunakan nilai negatif hanya untuk koreksi (BR-05).
+                                {' · '}Gunakan nilai negatif hanya untuk koreksi dan sertakan alasan pada catatan.
                             </p>
                             {formManual.errors.nilai && <p className="text-destructive text-xs">{formManual.errors.nilai}</p>}
                             {formManual.errors.tahun && <p className="text-destructive text-xs">{formManual.errors.tahun}</p>}
@@ -567,7 +583,7 @@ export default function RealisasiIndex({
                         </AlertDialogTitle>
                         <AlertDialogDescription>
                             {status_kunci_bulan
-                                ? 'Membuka kunci mengizinkan perubahan kembali pada nilai realisasi manual bulan ini dan wajib menyertakan alasan untuk audit log.'
+                                ? 'Membuka kunci mengizinkan perubahan kembali pada nilai realisasi manual bulan ini dan wajib menyertakan alasan untuk riwayat aktivitas.'
                                 : 'Mengunci periode mencegah perubahan nilai realisasi manual pada bulan tersebut.'}
                         </AlertDialogDescription>
                     </AlertDialogHeader>

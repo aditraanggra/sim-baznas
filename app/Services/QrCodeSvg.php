@@ -2,90 +2,57 @@
 
 namespace App\Services;
 
+use chillerlan\QRCode\Common\EccLevel;
+use chillerlan\QRCode\Common\Mode;
+use chillerlan\QRCode\Common\Version;
+use chillerlan\QRCode\QRCode;
+use chillerlan\QRCode\QROptions;
+
 class QrCodeSvg
 {
-    public static function svg(string $payload, int $ukuranPx = 84): string
+    public static function svg(string $payload, int $ukuranPx = 180): string
     {
-        $ukuranGrid = 21;
-        $matriks = array_fill(0, $ukuranGrid, array_fill(0, $ukuranGrid, false));
-        $terkunci = array_fill(0, $ukuranGrid, array_fill(0, $ukuranGrid, false));
+        $isiPayload = trim($payload) !== '' ? $payload : 'BAZNAS-CIANJUR';
+        $ukuranPx = max(64, $ukuranPx);
 
-        self::pasangFinderPattern($matriks, $terkunci, 0, 0);
-        self::pasangFinderPattern($matriks, $terkunci, 0, 14);
-        self::pasangFinderPattern($matriks, $terkunci, 14, 0);
+        $opsi = new QROptions([
+            'version' => Version::AUTO,
+            'eccLevel' => EccLevel::M,
+            'addQuietzone' => true,
+            'quietzoneSize' => 2,
+        ]);
 
-        for ($i = 8; $i <= 12; $i++) {
-            $gelap = $i % 2 === 0;
-            $matriks[6][$i] = $gelap;
-            $matriks[$i][6] = $gelap;
-            $terkunci[6][$i] = true;
-            $terkunci[$i][6] = true;
-        }
-
-        $matriks[13][8] = true;
-        $terkunci[13][8] = true;
-
-        $digest = hash('sha256', $payload, true).hash('sha256', $payload.':1', true);
-        $indeksBit = 0;
-
-        for ($y = 0; $y < $ukuranGrid; $y++) {
-            for ($x = 0; $x < $ukuranGrid; $x++) {
-                if ($terkunci[$y][$x]) {
-                    continue;
-                }
-
-                $byte = ord($digest[intdiv($indeksBit, 8) % strlen($digest)]);
-                $bit = ($byte >> (7 - ($indeksBit % 8))) & 1;
-                $matriks[$y][$x] = $bit === 1;
-                $indeksBit++;
+        $qr = new QRCode($opsi);
+        foreach (Mode::INTERFACES as $dataInterface) {
+            if ($dataInterface::validateString($isiPayload)) {
+                $qr->addSegment(new $dataInterface($isiPayload));
+                break;
             }
         }
 
-        $rects = ['<rect x="0" y="0" width="25" height="25" fill="#ffffff"/>'];
-        for ($y = 0; $y < $ukuranGrid; $y++) {
-            for ($x = 0; $x < $ukuranGrid; $x++) {
-                if ($matriks[$y][$x]) {
-                    $rx = $x + 2;
-                    $ry = $y + 2;
-                    $rects[] = "<rect x=\"{$rx}\" y=\"{$ry}\" width=\"1\" height=\"1\" fill=\"#000000\"/>";
+        $matrix = $qr->getQRMatrix();
+        $jumlahModul = $matrix->getSize();
+        $skala = max(4, (int) ceil($ukuranPx / $jumlahModul));
+        $totalPx = $jumlahModul * $skala;
+
+        $segmen = [];
+        foreach ($matrix->getMatrix() as $y => $baris) {
+            foreach ($baris as $x => $tipe) {
+                if ($matrix->isDark($tipe)) {
+                    $px = $x * $skala;
+                    $py = $y * $skala;
+                    $segmen[] = "M{$px} {$py} h{$skala} v{$skala} h-{$skala}Z";
                 }
             }
         }
 
-        $isi = implode('', $rects);
+        $pathD = implode(' ', $segmen);
 
-        return "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"{$ukuranPx}\" height=\"{$ukuranPx}\" viewBox=\"0 0 25 25\" shape-rendering=\"crispEdges\">{$isi}</svg>";
+        return "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"{$totalPx}\" height=\"{$totalPx}\" viewBox=\"0 0 {$totalPx} {$totalPx}\" shape-rendering=\"crispEdges\"><rect x=\"0\" y=\"0\" width=\"{$totalPx}\" height=\"{$totalPx}\" fill=\"#ffffff\"/><path fill=\"#000000\" d=\"{$pathD}\"/></svg>";
     }
 
-    public static function dataUri(string $payload, int $ukuranPx = 84): string
+    public static function dataUri(string $payload, int $ukuranPx = 180): string
     {
         return 'data:image/svg+xml;base64,'.base64_encode(self::svg($payload, $ukuranPx));
-    }
-
-    /**
-     * @param  array<int, array<int, bool>>  $matriks
-     * @param  array<int, array<int, bool>>  $terkunci
-     */
-    private static function pasangFinderPattern(array &$matriks, array &$terkunci, int $barisAwal, int $kolomAwal): void
-    {
-        for ($dy = -1; $dy <= 7; $dy++) {
-            for ($dx = -1; $dx <= 7; $dx++) {
-                $y = $barisAwal + $dy;
-                $x = $kolomAwal + $dx;
-
-                if ($y < 0 || $y >= 21 || $x < 0 || $x >= 21) {
-                    continue;
-                }
-
-                $dalamBatasFinder = $dy >= 0 && $dy <= 6 && $dx >= 0 && $dx <= 6;
-                $gelap = $dalamBatasFinder && (
-                    $dy === 0 || $dy === 6 || $dx === 0 || $dx === 6 ||
-                    ($dy >= 2 && $dy <= 4 && $dx >= 2 && $dx <= 4)
-                );
-
-                $matriks[$y][$x] = $gelap;
-                $terkunci[$y][$x] = true;
-            }
-        }
     }
 }

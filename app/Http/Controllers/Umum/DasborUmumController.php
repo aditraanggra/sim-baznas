@@ -4,10 +4,12 @@ namespace App\Http\Controllers\Umum;
 
 use App\Http\Controllers\Controller;
 use App\Models\DisposisiSurat;
+use App\Models\PeriodeAkuntansi;
 use App\Models\SuratKeluar;
 use App\Models\SuratMasuk;
 use App\Models\Upz;
 use App\Services\Administrasi\AksesPersuratanService;
+use App\Services\Umum\AksesAsetService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Inertia\Inertia;
@@ -15,7 +17,7 @@ use Inertia\Response;
 
 class DasborUmumController extends Controller
 {
-    public function index(Request $request, AksesPersuratanService $akses): Response
+    public function index(Request $request, AksesPersuratanService $akses, AksesAsetService $aksesAset): Response
     {
         $user = $request->user();
         $adalahUpz = $user->adalahUpzEksternal();
@@ -38,12 +40,14 @@ class DasborUmumController extends Controller
                     'sk_sisa_hari' => $skStatus ? (int) $skStatus->sisa_hari : null,
                 ] : null,
                 'ringkasan' => null,
+                'ringkasan_aset' => null,
                 'disposisi_menunggu' => [],
                 'surat_keluar_menunggu' => [],
                 'sk_segera_habis' => [],
                 'akses' => [
                     'boleh_kelola_surat' => false,
                     'boleh_setujui_keluar' => false,
+                    'boleh_kelola_aset' => false,
                 ],
             ]);
         }
@@ -120,6 +124,36 @@ class DasborUmumController extends Controller
             ])
             ->all();
 
+        $ringkasanAset = null;
+        if ($aksesAset->bolehLihat($user)) {
+            $asetRingkas = DB::table('v_nilai_buku_aset')
+                ->selectRaw("COUNT(*) FILTER (WHERE status = 'aktif') AS total_aktif")
+                ->selectRaw("COALESCE(SUM(nilai_buku) FILTER (WHERE status = 'aktif'), 0)::bigint AS total_nilai_buku")
+                ->selectRaw("COUNT(*) FILTER (WHERE status = 'aktif' AND hapus_buku_status = 'menunggu') AS menunggu_hapus_buku")
+                ->first();
+
+            $periodeTerakhir = PeriodeAkuntansi::query()
+                ->orderByDesc('tahun')
+                ->orderByDesc('bulan')
+                ->first();
+
+            $totalSusutPeriodeTerakhir = $periodeTerakhir
+                ? (int) DB::table('penyusutan_aset')->where('periode_id', $periodeTerakhir->id)->sum('jumlah_susut')
+                : 0;
+
+            $ringkasanAset = [
+                'total_aktif' => (int) ($asetRingkas->total_aktif ?? 0),
+                'total_nilai_buku' => (int) ($asetRingkas->total_nilai_buku ?? 0),
+                'menunggu_hapus_buku' => (int) ($asetRingkas->menunggu_hapus_buku ?? 0),
+                'periode_terakhir' => $periodeTerakhir ? [
+                    'label' => $periodeTerakhir->labelPeriode(),
+                    'status' => $periodeTerakhir->status,
+                    'status_label' => $periodeTerakhir->status === PeriodeAkuntansi::STATUS_TUTUP ? 'Tutup' : 'Terbuka',
+                    'total_susut' => $totalSusutPeriodeTerakhir,
+                ] : null,
+            ];
+        }
+
         return Inertia::render('umum/dasbor', [
             'bidang' => config('sisfozis.bidang.umum'),
             'adalah_upz' => false,
@@ -130,12 +164,14 @@ class DasborUmumController extends Controller
                 'surat_keluar_proses' => $suratKeluarDraftAtauMenunggu,
                 'sk_upz_perlu_tindakan' => $skBermasalahCount,
             ],
+            'ringkasan_aset' => $ringkasanAset,
             'disposisi_menunggu' => $disposisiMenunggu,
             'surat_keluar_menunggu' => $suratKeluarMenunggu,
             'sk_segera_habis' => $skSegeraHabis,
             'akses' => [
                 'boleh_kelola_surat' => $akses->bolehKelolaSurat($user),
                 'boleh_setujui_keluar' => $akses->bolehSetujuiSuratKeluar($user),
+                'boleh_kelola_aset' => $aksesAset->bolehKelolaAset($user),
             ],
         ]);
     }

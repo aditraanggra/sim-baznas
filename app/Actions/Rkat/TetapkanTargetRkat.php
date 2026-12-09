@@ -49,7 +49,7 @@ class TetapkanTargetRkat extends RkatAction
             if ($tahapPengumpulan->status === RkatTahapBidang::STATUS_DIAJUKAN) {
                 $tahapPengumpulan->update([
                     'status' => RkatTahapBidang::STATUS_DRAFT,
-                    'catatan_verifikasi' => 'Target pengumpulan diperbarui oleh PKP; silakan sesuaikan rincian sebelum mengajukan ulang.',
+                    'catatan_verifikasi' => 'Target pengumpulan diperbarui oleh Bagian Perencanaan, Keuangan dan Pelaporan; silakan sesuaikan rincian sebelum mengajukan ulang.',
                 ]);
             }
 

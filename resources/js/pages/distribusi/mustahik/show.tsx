@@ -201,42 +201,50 @@ export default function MustahikShow({
                 <section className="bg-card border-border space-y-4 rounded-2xl border p-5">
                     <h2 className="text-foreground text-base font-semibold">Dokumen Pendukung Privat (KTP, KK, SKTM, Foto)</h2>
                     {bisa_kelola && (
-                        <form onSubmit={unggahDokumen} className="border-border grid gap-3 rounded-xl border p-3 sm:grid-cols-4 sm:items-end">
-                            <div className="space-y-1.5">
-                                <Label htmlFor="dok-jenis">Jenis Dokumen</Label>
-                                <Select value={formDokumen.data.jenis_dokumen_id} onValueChange={(v) => formDokumen.setData('jenis_dokumen_id', v)}>
-                                    <SelectTrigger id="dok-jenis">
-                                        <SelectValue />
-                                    </SelectTrigger>
-                                    <SelectContent>
-                                        {jenis_dokumen_list.map((j) => (
-                                            <SelectItem key={j.id} value={String(j.id)}>
-                                                {j.nama}
-                                            </SelectItem>
-                                        ))}
-                                    </SelectContent>
-                                </Select>
+                        <form onSubmit={unggahDokumen} className="border-border space-y-3 rounded-xl border p-4">
+                            <div className="grid gap-3 sm:grid-cols-2">
+                                <div className="flex flex-col gap-1.5">
+                                    <Label htmlFor="dok-jenis">Jenis Dokumen</Label>
+                                    <div>
+                                        <Select
+                                            value={formDokumen.data.jenis_dokumen_id}
+                                            onValueChange={(v) => formDokumen.setData('jenis_dokumen_id', v)}
+                                        >
+                                            <SelectTrigger id="dok-jenis" className="h-9">
+                                                <SelectValue />
+                                            </SelectTrigger>
+                                            <SelectContent>
+                                                {jenis_dokumen_list.map((j) => (
+                                                    <SelectItem key={j.id} value={String(j.id)}>
+                                                        {j.nama}
+                                                    </SelectItem>
+                                                ))}
+                                            </SelectContent>
+                                        </Select>
+                                    </div>
+                                </div>
+                                <div className="flex flex-col gap-1.5">
+                                    <Label htmlFor="dok-ket">Keterangan</Label>
+                                    <Input
+                                        id="dok-ket"
+                                        value={formDokumen.data.keterangan}
+                                        onChange={(e) => formDokumen.setData('keterangan', e.target.value)}
+                                        className="h-9"
+                                    />
+                                </div>
                             </div>
-                            <div className="space-y-1.5">
-                                <Label htmlFor="dok-file">Berkas (PDF/JPG/PNG)</Label>
-                                <UnggahBerkas
-                                    id="dok-file"
-                                    accept=".pdf,.jpg,.jpeg,.png"
-                                    value={formDokumen.data.berkas}
-                                    onChange={(file) => formDokumen.setData('berkas', file)}
-                                />
+                            <UnggahBerkas
+                                id="dok-file"
+                                label="Berkas (PDF/JPG/PNG)"
+                                accept=".pdf,.jpg,.jpeg,.png"
+                                value={formDokumen.data.berkas}
+                                onChange={(file) => formDokumen.setData('berkas', file)}
+                            />
+                            <div className="flex justify-end">
+                                <Button type="submit" className="h-9" disabled={formDokumen.processing || !formDokumen.data.berkas}>
+                                    Unggah Dokumen
+                                </Button>
                             </div>
-                            <div className="space-y-1.5">
-                                <Label htmlFor="dok-ket">Keterangan</Label>
-                                <Input
-                                    id="dok-ket"
-                                    value={formDokumen.data.keterangan}
-                                    onChange={(e) => formDokumen.setData('keterangan', e.target.value)}
-                                />
-                            </div>
-                            <Button type="submit" disabled={formDokumen.processing || !formDokumen.data.berkas}>
-                                Unggah Dokumen
-                            </Button>
                         </form>
                     )}
 

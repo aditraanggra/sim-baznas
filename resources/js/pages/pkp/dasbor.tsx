@@ -1,8 +1,9 @@
-import { EmptyState, PageHeader, StatusBadge } from '@/components/app';
+import { EmptyState, NominalRupiah, PageHeader, StatusBadge } from '@/components/app';
 import { Button } from '@/components/ui/button';
 import { BarComparisonChart, LineTrendChart, StackedBarChart, type ChartDatum } from '@/components/ui/chart';
 import AppLayout from '@/layouts/app-layout';
-import { formatAngka, formatRupiah } from '@/lib/format';
+import { formatAngka, formatOrang, formatRupiah } from '@/lib/format';
+import { bersihkanKodePos, DAFTAR_BAGIAN_RKAT, labelBagianRkat, labelStatusUmum } from '@/lib/rkat-label';
 import { type BreadcrumbItem } from '@/types';
 import { Head, Link, router } from '@inertiajs/react';
 import { BookOpen, Building2, Calendar, Coins, FileDown, FileSpreadsheet, FolderTree, HandHeart, Scale } from 'lucide-react';
@@ -16,6 +17,7 @@ interface RingkasanLampiranItem {
     selisih: number;
     persen: number | null;
     persen_label: string;
+    tipe_nilai?: string;
 }
 
 interface CuplikanPosItem {
@@ -82,17 +84,7 @@ interface Props {
     };
 }
 
-const DESKRIPSI_LAMPIRAN: { kode: string; nama: string; bidang: string }[] = [
-    { kode: 'L2', nama: 'Rencana Penerimaan ZIS', bidang: 'Pengumpulan & UPZ' },
-    { kode: 'L2/LN', nama: 'Penerimaan Luar Neraca', bidang: 'Pengumpulan / Keuangan' },
-    { kode: 'L3', nama: 'Rencana Penyaluran ZIS', bidang: 'Pendistribusian & Pendayagunaan' },
-    { kode: 'L4', nama: 'Program Penyaluran', bidang: 'Pendistribusian & Pendayagunaan' },
-    { kode: 'L5', nama: 'Sasaran Muzakki & Mustahik', bidang: 'Pelayanan & Pendataan' },
-    { kode: 'L6', nama: 'Biaya Operasional Amil', bidang: 'SAU & Keuangan' },
-    { kode: 'L7', nama: 'Pengembangan SDM & Umum', bidang: 'SAU & Umum' },
-];
-
-export default function DasborPkp({
+export default function PkpDasbor({
     tahun_terpilih,
     daftar_tahun = [],
     status_tahun = 'draft',
@@ -157,14 +149,15 @@ export default function DasborPkp({
     const totalSalurBidang = kinerja_distribusi.total_pendistribusian + kinerja_distribusi.total_pendayagunaan;
     const porsiPendagPersen =
         totalSalurBidang > 0 ? `${((kinerja_distribusi.total_pendayagunaan / totalSalurBidang) * 100).toFixed(1)}%` : '0,0%';
+    const formatLampiran = (nilai: number, kode: string, tipe?: string) => (tipe === 'orang' || kode === 'L5' ? formatOrang(nilai) : formatRupiah(nilai));
 
     return (
         <AppLayout breadcrumbs={breadcrumbs}>
-            <Head title="Dasbor PKP" />
+            <Head title="Dasbor Kinerja ZIS" />
 
             <div className="mx-auto flex w-full max-w-[1440px] flex-1 flex-col gap-5 p-4 sm:p-6">
                 <PageHeader
-                    title="Dasbor Kinerja Pengelolaan ZIS (PKP)"
+                    title="Dasbor Kinerja Pengelolaan ZIS"
                     description={`Rekapitulasi kinerja perencanaan RKAT, pengumpulan, jaringan UPZ, dan pendistribusian Tahun ${tahun_terpilih}.`}
                     breadcrumbs={breadcrumbs}
                     actions={
@@ -180,7 +173,7 @@ export default function DasborPkp({
                                 >
                                     {daftar_tahun.map((t) => (
                                         <option key={t.id} value={t.tahun}>
-                                            {t.tahun} ({t.status.toUpperCase()})
+                                            {t.tahun} ({labelStatusUmum(t.status)})
                                         </option>
                                     ))}
                                 </select>
@@ -218,54 +211,56 @@ export default function DasborPkp({
                 />
 
                 {/* 4 KPI Utama Lintas Elemen Pengelolaan ZIS */}
-                <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-                    <div className="bg-card border-border rounded-2xl border p-4 shadow-sm">
+                <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+                    <div className="bg-card border-border min-w-0 rounded-2xl border p-4 shadow-sm">
                         <div className="flex items-center justify-between">
-                            <span className="text-muted-foreground text-xs font-medium">Perencanaan (RKAT)</span>
+                            <span className="text-muted-foreground text-xs font-medium">Target Rencana Penerimaan ZIS</span>
                             <StatusBadge
                                 status={status_tahun}
                                 variant={status_tahun === 'berjalan' ? 'aktif' : status_tahun === 'tutup' ? 'draft' : 'warning'}
-                                label={status_tahun === 'berjalan' ? 'Berjalan' : status_tahun === 'tutup' ? 'Tutup' : 'Draft'}
+                                label={status_tahun === 'berjalan' ? 'Berjalan' : status_tahun === 'tutup' ? 'Tutup' : 'Draf'}
                             />
                         </div>
-                        <div className="text-foreground mt-1.5 text-2xl font-semibold tabular-nums">{formatRupiah(targetL2, true)}</div>
+                        <div className="text-foreground mt-1.5">
+                            <NominalRupiah nilai={targetL2} />
+                        </div>
                         <div className="text-muted-foreground mt-2 flex flex-wrap items-center justify-between gap-1 text-xs">
                             <span>Versi: {versi_rkat ?? 'Belum disahkan'}</span>
                             <span className="tabular-nums">{formatAngka(ringkasan.total_pos)} pos</span>
                         </div>
                     </div>
 
-                    <div className="bg-card border-border rounded-2xl border p-4 shadow-sm">
+                    <div className="bg-card border-border min-w-0 rounded-2xl border p-4 shadow-sm">
                         <div className="flex items-center justify-between">
                             <span className="text-muted-foreground text-xs font-medium">Pengumpulan ZIS</span>
                             <Coins className="text-success size-4" aria-hidden="true" />
                         </div>
-                        <div className="text-success mt-1.5 text-2xl font-semibold tabular-nums">
-                            {formatRupiah(kinerja_pengumpulan.total_penerimaan, true)}
+                        <div className="mt-1.5">
+                            <NominalRupiah nilai={kinerja_pengumpulan.total_penerimaan} className="text-success" />
                         </div>
                         <div className="text-muted-foreground mt-2 flex flex-wrap items-center justify-between gap-1 text-xs tabular-nums">
-                            <span>Capaian L2: {persenL2}</span>
-                            <span>{formatAngka(kinerja_pengumpulan.jumlah_transaksi)} trx</span>
+                            <span>Capaian target: {persenL2}</span>
+                            <span>{formatAngka(kinerja_pengumpulan.jumlah_transaksi)} transaksi</span>
                         </div>
                     </div>
 
-                    <div className="bg-card border-border rounded-2xl border p-4 shadow-sm">
+                    <div className="bg-card border-border min-w-0 rounded-2xl border p-4 shadow-sm">
                         <div className="flex items-center justify-between">
-                            <span className="text-muted-foreground text-xs font-medium">Pendistribusian & Pendayagunaan</span>
+                            <span className="text-muted-foreground text-xs font-medium">Pendistribusian &amp; Pendayagunaan</span>
                             <HandHeart className="text-primary size-4" aria-hidden="true" />
                         </div>
-                        <div className="text-foreground mt-1.5 text-2xl font-semibold tabular-nums">
-                            {formatRupiah(kinerja_distribusi.total_penyaluran, true)}
+                        <div className="text-foreground mt-1.5">
+                            <NominalRupiah nilai={kinerja_distribusi.total_penyaluran} />
                         </div>
                         <div className="text-muted-foreground mt-2 flex flex-wrap items-center justify-between gap-1 text-xs tabular-nums">
-                            <span>Capaian L3: {persenL3}</span>
-                            <span>{formatAngka(kinerja_distribusi.mustahik_terbantu)} mustahik</span>
+                            <span>Capaian target: {persenL3}</span>
+                            <span>{formatOrang(kinerja_distribusi.mustahik_terbantu)}</span>
                         </div>
                     </div>
 
-                    <div className="bg-card border-border rounded-2xl border p-4 shadow-sm">
+                    <div className="bg-card border-border min-w-0 rounded-2xl border p-4 shadow-sm">
                         <div className="flex items-center justify-between">
-                            <span className="text-muted-foreground text-xs font-medium">Rasio Penyaluran (ACR)</span>
+                            <span className="text-muted-foreground text-xs font-medium">Rasio Penyaluran</span>
                             <Scale className="text-muted-foreground size-4" aria-hidden="true" />
                         </div>
                         <div className="text-foreground mt-1.5 text-2xl font-semibold tabular-nums">
@@ -278,11 +273,11 @@ export default function DasborPkp({
                     </div>
                 </div>
 
-                {/* Bagian 1: Kinerja Perencanaan — Ringkasan RKAT per Lampiran (L2–L7) */}
+                {/* Bagian 1: Ringkasan Capaian RKAT dan Realisasi */}
                 <section className="border-border bg-card rounded-2xl border p-5 shadow-sm">
                     <div className="border-border flex flex-wrap items-center justify-between gap-3 border-b pb-3">
                         <div>
-                            <h2 className="text-foreground text-base font-semibold">1. Kinerja Perencanaan (RKAT L2–L7 vs Realisasi)</h2>
+                            <h2 className="text-foreground text-base font-semibold">1. Ringkasan Capaian RKAT dan Realisasi</h2>
                             <p className="text-muted-foreground text-xs">
                                 Perbandingan target versi {versi_rkat ?? 'aktif'} terhadap realisasi transaksi dan input operasional Tahun {tahun_terpilih}.
                             </p>
@@ -291,7 +286,7 @@ export default function DasborPkp({
                             <Button asChild variant="outline" size="sm" className="h-8">
                                 <Link href={route('pkp.kegiatan.index')}>
                                     <FolderTree className="mr-1.5 size-3.5" aria-hidden="true" />
-                                    <span>Tahun & Kegiatan</span>
+                                    <span>Tahun &amp; Kegiatan</span>
                                 </Link>
                             </Button>
                             <Button asChild variant="outline" size="sm" className="h-8">
@@ -304,8 +299,7 @@ export default function DasborPkp({
                         <table className="w-full text-left text-sm">
                             <thead>
                                 <tr className="border-border/80 text-muted-foreground border-b text-[11px] font-semibold tracking-wider uppercase">
-                                    <th className="pb-2">Lampiran</th>
-                                    <th className="pb-2">Elemen & Bidang</th>
+                                    <th className="pb-2">Bagian RKAT &amp; Bidang</th>
                                     <th className="pb-2 text-right">Target RKAT</th>
                                     <th className="pb-2 text-right">Realisasi</th>
                                     <th className="pb-2 text-right">Selisih</th>
@@ -313,7 +307,7 @@ export default function DasborPkp({
                                 </tr>
                             </thead>
                             <tbody className="divide-border/60 divide-y">
-                                {DESKRIPSI_LAMPIRAN.map((lamp) => {
+                                {DAFTAR_BAGIAN_RKAT.map((lamp) => {
                                     const data = ringkasan_lampiran[lamp.kode] ?? {
                                         target_rkat: 0,
                                         realisasi: 0,
@@ -323,7 +317,6 @@ export default function DasborPkp({
                                     };
                                     return (
                                         <tr key={lamp.kode} className="hover:bg-surface-subtle transition">
-                                            <td className="py-2.5 font-mono text-xs font-medium">{lamp.kode}</td>
                                             <td className="py-2.5">
                                                 <Link
                                                     href={route('pkp.realisasi', { tahun: tahun_terpilih, lampiran: lamp.kode })}
@@ -333,12 +326,14 @@ export default function DasborPkp({
                                                 </Link>
                                                 <div className="text-muted-foreground text-xs">{lamp.bidang}</div>
                                             </td>
-                                            <td className="py-2.5 text-right tabular-nums">{formatRupiah(data.target_rkat, true)}</td>
-                                            <td className="text-success py-2.5 text-right font-medium tabular-nums">
-                                                {formatRupiah(data.realisasi, true)}
+                                            <td className="py-2.5 text-right whitespace-nowrap tabular-nums">
+                                                {formatLampiran(data.target_rkat, lamp.kode, data.tipe_nilai)}
                                             </td>
-                                            <td className="text-muted-foreground py-2.5 text-right tabular-nums">
-                                                {formatRupiah(data.selisih, true)}
+                                            <td className="text-success py-2.5 text-right font-medium whitespace-nowrap tabular-nums">
+                                                {formatLampiran(data.realisasi, lamp.kode, data.tipe_nilai)}
+                                            </td>
+                                            <td className="text-muted-foreground py-2.5 text-right whitespace-nowrap tabular-nums">
+                                                {formatLampiran(data.selisih, lamp.kode, data.tipe_nilai)}
                                             </td>
                                             <td className="py-2.5 text-right tabular-nums">
                                                 <StatusBadge
@@ -377,29 +372,30 @@ export default function DasborPkp({
                         </Button>
                     </div>
 
-                    <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-                        <div className="bg-muted/30 border-border rounded-xl border p-3">
+                    <div className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+                        <div className="bg-muted/30 border-border min-w-0 rounded-xl border p-3">
                             <div className="text-muted-foreground text-xs">Penerimaan Langsung BAZNAS</div>
-                            <div className="text-foreground mt-1 text-base font-semibold tabular-nums">
-                                {formatRupiah(kinerja_pengumpulan.total_langsung, true)}
+                            <div className="text-foreground mt-1">
+                                <NominalRupiah nilai={kinerja_pengumpulan.total_langsung} varian="subkartu" />
                             </div>
                         </div>
-                        <div className="bg-muted/30 border-border rounded-xl border p-3">
+                        <div className="bg-muted/30 border-border min-w-0 rounded-xl border p-3">
                             <div className="text-muted-foreground text-xs">Setoran Melalui UPZ ({porsiUpzPersen})</div>
-                            <div className="text-foreground mt-1 text-base font-semibold tabular-nums">
-                                {formatRupiah(kinerja_pengumpulan.total_upz, true)}
+                            <div className="text-foreground mt-1">
+                                <NominalRupiah nilai={kinerja_pengumpulan.total_upz} varian="subkartu" />
                             </div>
                         </div>
-                        <div className="bg-muted/30 border-border rounded-xl border p-3">
+                        <div className="bg-muted/30 border-border min-w-0 rounded-xl border p-3">
                             <div className="text-muted-foreground text-xs">Muzakki Bertransaksi</div>
                             <div className="text-foreground mt-1 text-base font-semibold tabular-nums">
                                 {formatAngka(kinerja_pengumpulan.muzakki_menyetor)} / {formatAngka(kinerja_pengumpulan.total_muzakki_aktif)}
                             </div>
                         </div>
-                        <div className="bg-muted/30 border-border rounded-xl border p-3">
-                            <div className="text-muted-foreground text-xs">Realisasi vs Target L2</div>
-                            <div className="text-foreground mt-1 text-base font-semibold tabular-nums">
-                                {formatRupiah(realisasiL2, true)} ({persenL2})
+                        <div className="bg-muted/30 border-border min-w-0 rounded-xl border p-3">
+                            <div className="text-muted-foreground text-xs">Realisasi terhadap Target Penerimaan</div>
+                            <div className="text-foreground mt-1 flex flex-wrap items-baseline gap-1.5">
+                                <NominalRupiah nilai={realisasiL2} varian="subkartu" />
+                                <span className="text-muted-foreground text-xs font-medium tabular-nums">({persenL2})</span>
                             </div>
                         </div>
                     </div>
@@ -448,28 +444,28 @@ export default function DasborPkp({
                             </p>
                         </div>
                         <div className="text-muted-foreground text-xs tabular-nums">
-                            Target L3: <span className="text-foreground font-medium">{formatRupiah(targetL3, true)}</span> | Realisasi:{' '}
-                            <span className="text-foreground font-medium">{formatRupiah(realisasiL3, true)}</span> ({persenL3})
+                            Target Penyaluran: <span className="text-foreground font-medium whitespace-nowrap">{formatRupiah(targetL3)}</span> | Realisasi:{' '}
+                            <span className="text-foreground font-medium whitespace-nowrap">{formatRupiah(realisasiL3)}</span> ({persenL3})
                         </div>
                     </div>
 
-                    <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-                        <div className="bg-muted/30 border-border rounded-xl border p-3">
+                    <div className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+                        <div className="bg-muted/30 border-border min-w-0 rounded-xl border p-3">
                             <div className="text-muted-foreground text-xs">Sub-Bidang Pendistribusian</div>
-                            <div className="text-foreground mt-1 text-base font-semibold tabular-nums">
-                                {formatRupiah(kinerja_distribusi.total_pendistribusian, true)}
+                            <div className="text-foreground mt-1">
+                                <NominalRupiah nilai={kinerja_distribusi.total_pendistribusian} varian="subkartu" />
                             </div>
                         </div>
-                        <div className="bg-muted/30 border-border rounded-xl border p-3">
+                        <div className="bg-muted/30 border-border min-w-0 rounded-xl border p-3">
                             <div className="text-muted-foreground text-xs">Sub-Bidang Pendayagunaan ({porsiPendagPersen})</div>
-                            <div className="text-foreground mt-1 text-base font-semibold tabular-nums">
-                                {formatRupiah(kinerja_distribusi.total_pendayagunaan, true)}
+                            <div className="text-foreground mt-1">
+                                <NominalRupiah nilai={kinerja_distribusi.total_pendayagunaan} varian="subkartu" />
                             </div>
                         </div>
-                        <div className="bg-muted/30 border-border rounded-xl border p-3">
+                        <div className="bg-muted/30 border-border min-w-0 rounded-xl border p-3">
                             <div className="text-muted-foreground text-xs">Mustahik Terbantu</div>
                             <div className="text-foreground mt-1 text-base font-semibold tabular-nums">
-                                {formatAngka(kinerja_distribusi.mustahik_terbantu)} / {formatAngka(kinerja_distribusi.total_mustahik_terverifikasi)}
+                                {formatAngka(kinerja_distribusi.mustahik_terbantu)} / {formatAngka(kinerja_distribusi.total_mustahik_terverifikasi)} orang
                             </div>
                         </div>
                         <div className="bg-muted/30 border-border rounded-xl border p-3">
@@ -516,17 +512,15 @@ export default function DasborPkp({
                     </div>
                 </section>
 
-                {/* Ringkasan Pos Puncak L2 / L3 */}
+                {/* Ringkasan Pos Utama */}
                 <div className="border-border bg-card rounded-2xl border p-5 shadow-sm">
                     <div className="border-border flex flex-wrap items-center justify-between gap-3 border-b pb-3">
                         <div>
                             <h3 className="text-foreground font-semibold">
-                                Ringkasan Pos Puncak {tabPos} vs Realisasi ({tahun_terpilih})
+                                Ringkasan Pos Utama {labelBagianRkat(tabPos)} ({tahun_terpilih})
                             </h3>
                             <p className="text-muted-foreground text-xs">
-                                {tabPos === 'L2'
-                                    ? 'Pos tingkat 1 lampiran L2 Rencana Penerimaan ZIS (Dalam Neraca).'
-                                    : 'Pos tingkat 1 lampiran L3 Rencana Penyaluran ZIS (Dalam Neraca).'}
+                                Pos utama pada bagian {labelBagianRkat(tabPos)}.
                             </p>
                         </div>
                         <div className="flex items-center gap-2">
@@ -538,7 +532,7 @@ export default function DasborPkp({
                                         tabPos === 'L2' ? 'bg-card text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground'
                                     }`}
                                 >
-                                    Penerimaan (L2)
+                                    Penerimaan ZIS
                                 </button>
                                 <button
                                     type="button"
@@ -547,7 +541,7 @@ export default function DasborPkp({
                                         tabPos === 'L3' ? 'bg-card text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground'
                                     }`}
                                 >
-                                    Penyaluran (L3)
+                                    Penyaluran Asnaf
                                 </button>
                             </div>
                             <Button asChild variant="outline" className="h-9">
@@ -570,11 +564,11 @@ export default function DasborPkp({
                             <tbody className="divide-border/60 divide-y">
                                 {posAktif.map((pos) => (
                                     <tr key={pos.id} className="hover:bg-surface-subtle transition">
-                                        <td className="text-muted-foreground py-2.5 font-mono text-xs">{pos.kode}</td>
+                                        <td className="text-muted-foreground py-2.5 font-mono text-xs">{bersihkanKodePos(pos.kode)}</td>
                                         <td className="py-2.5 font-medium">{pos.nama}</td>
-                                        <td className="py-2.5 text-right tabular-nums">{formatRupiah(pos.target_rkat, true)}</td>
-                                        <td className="text-success py-2.5 text-right font-medium tabular-nums">
-                                            {formatRupiah(pos.realisasi, true)}
+                                        <td className="py-2.5 text-right whitespace-nowrap tabular-nums">{formatRupiah(pos.target_rkat)}</td>
+                                        <td className="text-success py-2.5 text-right font-medium whitespace-nowrap tabular-nums">
+                                            {formatRupiah(pos.realisasi)}
                                         </td>
                                         <td className="py-2.5 text-right tabular-nums">
                                             <StatusBadge

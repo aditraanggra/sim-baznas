@@ -19,7 +19,7 @@ class KembalikanRkat extends RkatAction
         return DB::transaction(function () use ($data) {
             $versi = $this->versiTerkunci($data['rkat_version_id']);
             if ($versi->status !== 'diajukan') {
-                $this->gagal('versi', 'Hanya versi Diajukan yang dapat dikembalikan ke Draft.');
+                $this->gagal('versi', 'Hanya versi berstatus Diajukan yang dapat dikembalikan ke Draf.');
             }
             $versi->update(['status' => 'draft']);
             $this->catatAudit('kembalikan', RkatVersion::class, $versi->id, ['status' => 'diajukan'], ['status' => 'draft'], $data['alasan'] ?? null);

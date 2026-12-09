@@ -270,32 +270,34 @@ export default function UpzIndex({ upz_list, jenis_upz, desa_list, filter, bisa_
                         triggerImmediate(cari);
                     }}
                 >
-                    <div className="min-w-[220px] flex-1 space-y-1.5">
+                    <div className="flex min-w-[220px] flex-1 flex-col gap-1.5">
                         <Label htmlFor="cari-upz">Cari Nama, Kode, atau Ketua UPZ</Label>
                         <InputCari id="cari-upz" value={cari} onChange={setCari} onClear={() => triggerImmediate('')} placeholder="Ketik nama UPZ..." />
                     </div>
 
-                    <div className="w-full space-y-1.5 sm:w-56">
+                    <div className="flex w-full flex-col gap-1.5 sm:w-56">
                         <Label htmlFor="filter-jenis-upz">Jenis UPZ</Label>
-                        <Select
-                            value={filter.jenis_upz_id ? String(filter.jenis_upz_id) : 'semua'}
-                            onValueChange={(v) => {
-                                markSynced(cari);
-                                jalankanFilter({ jenis_upz_id: v === 'semua' ? '' : v });
-                            }}
-                        >
-                            <SelectTrigger id="filter-jenis-upz" className="h-9">
-                                <SelectValue />
-                            </SelectTrigger>
-                            <SelectContent>
-                                <SelectItem value="semua">Semua Jenis UPZ</SelectItem>
-                                {jenis_upz.map((j) => (
-                                    <SelectItem key={j.id} value={String(j.id)}>
-                                        {j.nama}
-                                    </SelectItem>
-                                ))}
-                            </SelectContent>
-                        </Select>
+                        <div>
+                            <Select
+                                value={filter.jenis_upz_id ? String(filter.jenis_upz_id) : 'semua'}
+                                onValueChange={(v) => {
+                                    markSynced(cari);
+                                    jalankanFilter({ jenis_upz_id: v === 'semua' ? '' : v });
+                                }}
+                            >
+                                <SelectTrigger id="filter-jenis-upz" className="h-9">
+                                    <SelectValue />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    <SelectItem value="semua">Semua Jenis UPZ</SelectItem>
+                                    {jenis_upz.map((j) => (
+                                        <SelectItem key={j.id} value={String(j.id)}>
+                                            {j.nama}
+                                        </SelectItem>
+                                    ))}
+                                </SelectContent>
+                            </Select>
+                        </div>
                     </div>
 
                     <Button type="submit" variant="outline" className="h-9">

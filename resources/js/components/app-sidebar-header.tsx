@@ -80,8 +80,8 @@ export function AppSidebarHeader({ breadcrumbs = [] }: { breadcrumbs?: Breadcrum
 
                     <Link
                         href="/dashboard"
-                        aria-label="Kembali ke Launcher Modul"
-                        title="Kembali ke Launcher Modul"
+                        aria-label="Kembali ke Beranda Modul"
+                        title="Kembali ke Beranda Modul"
                         className="border-border bg-surface-subtle text-muted-foreground hover:text-foreground focus-visible:ring-ring inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-md border transition-colors focus-visible:ring-2 focus-visible:outline-hidden"
                     >
                         <LayoutGrid className="h-4 w-4" aria-hidden="true" />
@@ -224,14 +224,14 @@ export function AppSidebarHeader({ breadcrumbs = [] }: { breadcrumbs?: Breadcrum
 
                     <CommandGroup heading="Modul Bidang">
                         <CommandItem
-                            value="Launcher Utama 2x2"
+                            value="Beranda Modul Utama"
                             onSelect={() => {
                                 setPaletTerbuka(false);
                                 router.visit('/dashboard');
                             }}
                         >
                             <LayoutGrid className="text-muted-foreground h-4 w-4" aria-hidden="true" />
-                            <span>Launcher Modul</span>
+                            <span>Beranda Modul</span>
                         </CommandItem>
                         {kartuDiizinkan.map((kode) => {
                             const meta = BIDANG_META[kode];
@@ -253,13 +253,13 @@ export function AppSidebarHeader({ breadcrumbs = [] }: { breadcrumbs?: Breadcrum
                     </CommandGroup>
 
                     {kartuDiizinkan.includes('pkp') && (
-                        <CommandGroup heading="Menu PKP">
+                        <CommandGroup heading="Perencanaan, Keuangan & Pelaporan">
                             {navPerBidang.pkp
                                 .flatMap((g) => g.items)
                                 .map((item) => (
                                     <CommandItem
                                         key={item.url}
-                                        value={`${item.title} PKP`}
+                                        value={`${item.title} Perencanaan Keuangan Pelaporan PKP`}
                                         onSelect={() => {
                                             setPaletTerbuka(false);
                                             router.visit(item.url);

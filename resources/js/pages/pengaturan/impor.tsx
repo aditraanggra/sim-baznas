@@ -70,7 +70,7 @@ export default function Impor({ jobs }: { jobs: Job[] }) {
                                         href={route('pengaturan.impor.template', data.jenis)}
                                         className="border-input bg-background hover:bg-muted inline-flex h-9 items-center rounded-md border px-3 text-sm font-medium"
                                     >
-                                        Unduh Template Excel
+                                        Unduh Templat Excel
                                     </a>
                                 )}
                             </div>

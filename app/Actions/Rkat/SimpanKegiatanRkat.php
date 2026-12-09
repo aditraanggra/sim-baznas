@@ -89,11 +89,11 @@ class SimpanKegiatanRkat extends RkatBidangAction
             if ($bidang === 'distribusi') {
                 $programId = $tervalidasi['pos_program_id'] ?? $jenis->pos_program_id;
                 if (! $programId) {
-                    $this->gagal('pos_program_id', 'Program L4 wajib dipilih untuk kegiatan penyaluran.');
+                    $this->gagal('pos_program_id', 'Program penyaluran wajib dipilih untuk kegiatan penyaluran.');
                 }
                 $posProgram = PosAnggaran::findOrFail($programId);
                 if ($posProgram->lampiran !== 'L4' || $posProgram->agregasi !== 'input_langsung') {
-                    $this->gagal('pos_program_id', "Program RKAT {$posProgram->kode} harus pos program L4.");
+                    $this->gagal('pos_program_id', "Program RKAT {$posProgram->kode} harus berupa pos program penyaluran yang dapat diisi langsung.");
                 }
                 $posProgramId = $posProgram->id;
             }

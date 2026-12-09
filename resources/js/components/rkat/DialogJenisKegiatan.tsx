@@ -3,6 +3,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { bersihkanKodePos } from '@/lib/rkat-label';
 import { useForm } from '@inertiajs/react';
 import * as React from 'react';
 import { type JenisKegiatanItem, type KodeBidangRkat, type OpsiPosItem } from './types';
@@ -24,7 +25,7 @@ export function DialogJenisKegiatan({
     opsiProgram: OpsiPosItem[];
     onBerhasil?: () => void;
 }) {
-    const defaultSatuan = bidangKode === 'pengumpulan' ? 'muzakki' : bidangKode === 'distribusi' ? 'mustahik' : 'unit';
+    const defaultSatuan = bidangKode === 'pengumpulan' ? 'muzakki' : bidangKode === 'distribusi' ? 'orang' : 'unit';
 
     const form = useForm({
         id: itemEdit?.id ? String(itemEdit.id) : '',
@@ -66,9 +67,9 @@ export function DialogJenisKegiatan({
         <Dialog open={open} onOpenChange={onOpenChange}>
             <DialogContent className="sm:max-w-lg">
                 <DialogHeader>
-                    <DialogTitle>{itemEdit ? 'Ubah Jenis Kegiatan' : 'Tambah Master Jenis Kegiatan'}</DialogTitle>
+                    <DialogTitle>{itemEdit ? 'Ubah Jenis Kegiatan' : 'Tambah Jenis Kegiatan'}</DialogTitle>
                     <DialogDescription>
-                        Jenis kegiatan terhubung langsung ke akun RKAT di bagian PKP dan dapat digunakan ulang setiap tahun.
+                        Jenis kegiatan terhubung langsung ke akun RKAT konsolidasi dan dapat digunakan ulang setiap tahun.
                     </DialogDescription>
                 </DialogHeader>
 
@@ -100,7 +101,7 @@ export function DialogJenisKegiatan({
                     </div>
 
                     <div className="space-y-1.5">
-                        <Label>Akun / Pos RKAT PKP</Label>
+                        <Label>Akun / Pos RKAT</Label>
                         <Select value={form.data.pos_anggaran_id} onValueChange={(v) => form.setData('pos_anggaran_id', v)}>
                             <SelectTrigger className="h-9">
                                 <SelectValue placeholder="Pilih pos RKAT" />
@@ -108,7 +109,7 @@ export function DialogJenisKegiatan({
                             <SelectContent>
                                 {opsiPos.map((p) => (
                                     <SelectItem key={p.id} value={String(p.id)}>
-                                        {p.kode} — {p.nama}
+                                        {bersihkanKodePos(p.kode)} - {p.nama}
                                     </SelectItem>
                                 ))}
                             </SelectContent>
@@ -118,15 +119,15 @@ export function DialogJenisKegiatan({
 
                     {bidangKode === 'distribusi' && (
                         <div className="space-y-1.5">
-                            <Label>Program Bidang (L4)</Label>
+                            <Label>Program Penyaluran</Label>
                             <Select value={form.data.pos_program_id} onValueChange={(v) => form.setData('pos_program_id', v)}>
                                 <SelectTrigger className="h-9">
-                                    <SelectValue placeholder="Pilih program L4" />
+                                    <SelectValue placeholder="Pilih program penyaluran" />
                                 </SelectTrigger>
                                 <SelectContent>
                                     {opsiProgram.map((p) => (
                                         <SelectItem key={p.id} value={String(p.id)}>
-                                            {p.kode} — {p.nama}
+                                            {bersihkanKodePos(p.kode)} - {p.nama}
                                         </SelectItem>
                                     ))}
                                 </SelectContent>
@@ -137,12 +138,12 @@ export function DialogJenisKegiatan({
 
                     <div className="grid gap-3 sm:grid-cols-2">
                         <div className="space-y-1.5">
-                            <Label htmlFor="jk-satuan">Satuan Default</Label>
+                            <Label htmlFor="jk-satuan">Satuan Bawaan</Label>
                             <Input
                                 id="jk-satuan"
                                 className="h-9"
                                 required
-                                placeholder="muzakki / mustahik / unit"
+                                placeholder="orang / muzakki / unit"
                                 value={form.data.satuan_default}
                                 onChange={(e) => form.setData('satuan_default', e.target.value)}
                             />

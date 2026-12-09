@@ -1,5 +1,6 @@
-import { StatusBadge } from '@/components/app';
+import { NominalRupiah, StatusBadge } from '@/components/app';
 import { formatRupiah } from '@/lib/format';
+import { bersihkanKodePos } from '@/lib/rkat-label';
 import { ArrowDownRight, ArrowUpRight, CheckCircle2, Coins, Scale, Wallet } from 'lucide-react';
 import { type KodeBidangRkat, type RingkasanAlokasi } from './types';
 
@@ -37,12 +38,14 @@ function KpiTile({
     extra?: React.ReactNode;
 }) {
     return (
-        <div className="bg-card border-border rounded-xl border p-4 shadow-xs">
+        <div className="bg-card border-border min-w-0 rounded-xl border p-4 shadow-xs">
             <div className="flex items-center justify-between gap-2">
                 <span className="text-muted-foreground text-xs font-medium">{label}</span>
                 <span className="text-primary">{ikon}</span>
             </div>
-            <div className="text-foreground mt-2 text-2xl leading-8 font-semibold tracking-[-0.01em] tabular-nums">{formatRupiah(nilai)}</div>
+            <div className="text-foreground mt-2">
+                <NominalRupiah nilai={nilai} />
+            </div>
             <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
                 {subteks && <span className="text-muted-foreground text-xs">{subteks}</span>}
                 {extra}
@@ -60,20 +63,20 @@ export function KartuPaguBidang({ bidangKode, ringkasan }: { bidangKode: KodeBid
                     <KpiTile
                         label="Target Pengumpulan (RAKORNAS)"
                         nilai={p.target}
-                        subteks="Target L2 Neraca ditetapkan PKP"
+                        subteks="Target Rencana Penerimaan ZIS dari Bidang Perencanaan"
                         ikon={<Scale className="h-4 w-4" aria-hidden="true" />}
                     />
                     <KpiTile
-                        label="Total Rincian Neraca (L2)"
+                        label="Total Rencana Penerimaan ZIS"
                         nilai={p.total_neraca}
-                        subteks={`Luar Neraca (opsional): ${formatRupiah(p.total_luar_neraca)}`}
+                        subteks={`Penerimaan Luar Neraca (opsional): ${formatRupiah(p.total_luar_neraca)}`}
                         ikon={<Coins className="h-4 w-4" aria-hidden="true" />}
                         extra={<SelisihPill selisih={p.selisih} />}
                     />
                     <KpiTile
                         label="Estimasi Alokasi Penyaluran"
                         nilai={p.total_alokasi_penyaluran}
-                        subteks={`Hak Amil SAU: ${formatRupiah(p.total_hak_amil)}`}
+                        subteks={`Hak Amil Operasional: ${formatRupiah(p.total_hak_amil)}`}
                         ikon={<Wallet className="h-4 w-4" aria-hidden="true" />}
                     />
                 </div>
@@ -87,7 +90,7 @@ export function KartuPaguBidang({ bidangKode, ringkasan }: { bidangKode: KodeBid
             <div className="space-y-4">
                 <div className="grid gap-4 md:grid-cols-3">
                     <KpiTile
-                        label="Total Pagu Penyaluran (L3 Non-Amil)"
+                        label="Total Pagu Penyaluran (Non-Amil)"
                         nilai={d.total_pagu}
                         subteks="Sisa pengumpulan setelah potong Hak Amil"
                         ikon={<Wallet className="h-4 w-4" aria-hidden="true" />}
@@ -133,7 +136,7 @@ export function KartuPaguBidang({ bidangKode, ringkasan }: { bidangKode: KodeBid
                                     <tr key={k.kode} className="hover:bg-surface-subtle/60">
                                         <td className="px-4 py-3 font-medium">
                                             <div>{k.label}</div>
-                                            <div className="text-muted-foreground text-xs">Pos: {k.kode_pos_l3.join(', ')}</div>
+                                            <div className="text-muted-foreground text-xs">Pos: {k.kode_pos_l3.map(bersihkanKodePos).join(', ')}</div>
                                         </td>
                                         <td className="px-4 py-3 text-right tabular-nums">{formatRupiah(k.pagu)}</td>
                                         <td className="px-4 py-3 text-right font-medium tabular-nums">{formatRupiah(k.terpakai)}</td>
@@ -153,7 +156,7 @@ export function KartuPaguBidang({ bidangKode, ringkasan }: { bidangKode: KodeBid
 
     const u = ringkasan.umum;
     return (
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
             <KpiTile
                 label="Pagu Hak Amil"
                 nilai={u.pagu_hak_amil}
@@ -163,17 +166,17 @@ export function KartuPaguBidang({ bidangKode, ringkasan }: { bidangKode: KodeBid
             <KpiTile
                 label="Hibah APBN/APBD & Saldo Awal"
                 nilai={u.tambahan_hibah_saldo}
-                subteks="Diinput pada tab Pos Pelengkap (L6)"
+                subteks="Diinput pada tab Pos Pelengkap RKAT"
                 ikon={<Wallet className="h-4 w-4" aria-hidden="true" />}
             />
             <KpiTile
-                label="Total Pagu Operasional SAU"
+                label="Total Pagu Operasional"
                 nilai={u.total_pagu}
                 subteks="Hak Amil + Hibah + Saldo Awal"
                 ikon={<Scale className="h-4 w-4" aria-hidden="true" />}
             />
             <KpiTile
-                label="Total Rincian Belanja (L7)"
+                label="Total Rincian Belanja Operasional"
                 nilai={u.terpakai}
                 subteks="Wajib sama dengan Total Pagu Operasional"
                 ikon={<CheckCircle2 className="h-4 w-4" aria-hidden="true" />}

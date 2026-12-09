@@ -15,14 +15,35 @@ it('F0-22: Terbilang mengonversi angka dan rupiah Indonesia dengan akurat', func
         ->and(Terbilang::angka(1_000_000_000_000))->toBe('satu triliun');
 });
 
-it('F0-22: QrCodeSvg menghasilkan SVG deterministik dan data URI valid', function () {
+it('F0-22: QrCodeSvg menghasilkan SVG standar ISO/IEC 18004 deterministik, berskala penuh untuk DomPDF, dan data URI valid', function () {
     $svg1 = QrCodeSvg::svg('KW/BAZNAS-CJR/2026/XI/00001');
     $svg2 = QrCodeSvg::svg('KW/BAZNAS-CJR/2026/XI/00001');
+    $svgBeda = QrCodeSvg::svg('KW/BAZNAS-CJR/2026/XI/00002');
     $dataUri = QrCodeSvg::dataUri('KW/BAZNAS-CJR/2026/XI/00001');
 
     expect($svg1)->toContain('<svg')
+        ->and($svg1)->toContain('<path fill="#000000"')
+        ->and($svg1)->toContain('fill="#ffffff"')
         ->and($svg1)->toBe($svg2)
+        ->and($svg1)->not->toBe($svgBeda)
         ->and($dataUri)->toStartWith('data:image/svg+xml;base64,');
+
+    preg_match('/width="(\d+)" height="(\d+)" viewBox="0 0 (\d+) (\d+)"/', $svg1, $cocok);
+    expect($cocok)->not->toBeEmpty()
+        ->and((int) $cocok[1])->toBeGreaterThanOrEqual(180)
+        ->and($cocok[1])->toBe($cocok[2])
+        ->and($cocok[1])->toBe($cocok[3])
+        ->and($cocok[1])->toBe($cocok[4]);
+
+    $layoutHtml = app(DokumenPdfService::class)->html('pdf.dokumen-standar', [
+        'judul' => 'Uji Layout QR',
+        'nomor' => 'LKP/BAZNAS-CJR/2026/001',
+    ], [
+        'qr_payload' => 'https://sim.baznaskabcianjur.com/publik/verifikasi-kinerja/123',
+        'qr_label' => 'Verifikasi QR',
+    ]);
+
+    expect($layoutHtml)->toContain('88pt');
 });
 
 it('F0-22: DokumenPdfService merender kop, terbilang, QR, tanda tangan, watermark DRAFT, dan label CETAK ULANG', function () {

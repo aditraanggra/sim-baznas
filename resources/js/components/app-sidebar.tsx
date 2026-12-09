@@ -13,6 +13,20 @@ import { Link, usePage } from '@inertiajs/react';
 import AppLogo from './app-logo';
 
 const PERAN_PENUH_SURAT = new Set(['admin', 'admin_arsip', 'kabag_sau', 'ketua', 'waka_1', 'waka_2', 'waka_3', 'waka_4']);
+const PERAN_LIHAT_ASET = new Set([
+    'admin',
+    'ketua',
+    'waka_1',
+    'waka_2',
+    'waka_3',
+    'waka_4',
+    'kabag_sau',
+    'kabag_pengumpulan',
+    'kabag_pendis_pendag',
+    'kabag_pkp',
+    'admin_arsip',
+    'keuangan',
+]);
 
 export function AppSidebar() {
     const page = usePage<SharedData>();
@@ -21,6 +35,7 @@ export function AppSidebar() {
     const isAdmin = peran.includes('admin');
     const adalahUpzEksternal = peran.includes('upz') && peran.every((p) => p === 'upz');
     const bolehLihatTemplate = peran.some((p) => PERAN_PENUH_SURAT.has(p));
+    const bolehLihatAset = !adalahUpzEksternal && peran.some((p) => PERAN_LIHAT_ASET.has(p));
     const bolehLihatRkatSaldo = bolehLihatRkatDanSaldo(peran);
     const bidangAktif = deteksiBidangAktif(page.url);
 
@@ -51,7 +66,11 @@ export function AppSidebar() {
             .filter((g) => g.items.length > 0);
     } else if (bidangAktif.kode === 'umum') {
         groups = groups
-            .filter((g) => !(adalahUpzEksternal && g.title === 'Administrasi & Persuratan'))
+            .filter(
+                (g) =>
+                    !(adalahUpzEksternal && g.title === 'Administrasi & Persuratan') &&
+                    !(g.title === 'Aset & Inventaris' && !bolehLihatAset),
+            )
             .map((g) => ({
                 ...g,
                 items: g.items.filter(

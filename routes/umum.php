@@ -3,10 +3,13 @@
 use App\Actions\Rkat\RkatBidangAction;
 use App\Http\Controllers\RkatBidangController;
 use App\Http\Controllers\Umum\ArsipSuratController;
+use App\Http\Controllers\Umum\AsetController;
+use App\Http\Controllers\Umum\PenyusutanAsetController;
 use App\Http\Controllers\Umum\SuratKeluarController;
 use App\Http\Controllers\Umum\SuratMasukController;
 use App\Http\Controllers\Umum\TemplateSuratController;
 use App\Http\Controllers\Umum\UpzController;
+use App\Services\Umum\AksesAsetService;
 use Illuminate\Support\Facades\Route;
 
 Route::middleware(['auth', 'bidang:umum,view'])
@@ -102,4 +105,69 @@ Route::middleware(['auth', 'bidang:umum,view'])
             Route::get('arsip/excel', [ArsipSuratController::class, 'exportExcel'])->name('arsip.excel');
             Route::get('arsip/pdf', [ArsipSuratController::class, 'exportPdf'])->name('arsip.pdf');
         });
+
+        Route::prefix('aset')
+            ->name('aset.')
+            ->middleware('peran:'.implode(',', AksesAsetService::PERAN_LIHAT_ASET))
+            ->group(function () {
+                Route::get('/', [AsetController::class, 'index'])->name('index');
+                Route::post('/', [AsetController::class, 'store'])
+                    ->middleware('bidang:umum,create')
+                    ->name('store');
+                Route::get('stiker-batch-pdf', [AsetController::class, 'stikerBatchPdf'])->name('stiker-batch-pdf');
+                Route::get('ekspor-excel', [AsetController::class, 'exportExcel'])->name('ekspor-excel');
+                Route::get('ekspor-pdf', [AsetController::class, 'exportPdf'])->name('ekspor-pdf');
+
+                Route::post('kategori', [AsetController::class, 'simpanKategori'])
+                    ->middleware('bidang:umum,create')
+                    ->name('kategori.simpan');
+                Route::post('kategori/toggle-aktif', [AsetController::class, 'toggleKategori'])
+                    ->middleware('bidang:umum,update')
+                    ->name('kategori.toggle');
+                Route::post('kondisi', [AsetController::class, 'simpanKondisi'])
+                    ->middleware('bidang:umum,create')
+                    ->name('kondisi.simpan');
+                Route::post('kondisi/toggle-aktif', [AsetController::class, 'toggleKondisi'])
+                    ->middleware('bidang:umum,update')
+                    ->name('kondisi.toggle');
+
+                Route::prefix('penyusutan')->name('penyusutan.')->group(function () {
+                    Route::get('/', [PenyusutanAsetController::class, 'index'])->name('index');
+                    Route::post('periode', [PenyusutanAsetController::class, 'buatPeriode'])->name('periode.store');
+                    Route::post('{periode}/jalankan', [PenyusutanAsetController::class, 'jalankan'])
+                        ->whereNumber('periode')
+                        ->name('jalankan');
+                    Route::post('{periode}/tutup', [PenyusutanAsetController::class, 'tutup'])
+                        ->whereNumber('periode')
+                        ->name('tutup');
+                    Route::post('{periode}/buka-kembali', [PenyusutanAsetController::class, 'bukaKembali'])
+                        ->whereNumber('periode')
+                        ->name('buka-kembali');
+                    Route::get('{periode}/ekspor-excel', [PenyusutanAsetController::class, 'exportExcel'])
+                        ->whereNumber('periode')
+                        ->name('ekspor-excel');
+                    Route::get('{periode}/ekspor-pdf', [PenyusutanAsetController::class, 'exportPdf'])
+                        ->whereNumber('periode')
+                        ->name('ekspor-pdf');
+                });
+
+                Route::get('{aset}', [AsetController::class, 'show'])
+                    ->whereNumber('aset')
+                    ->name('show');
+                Route::match(['put', 'post'], '{aset}', [AsetController::class, 'update'])
+                    ->whereNumber('aset')
+                    ->middleware('bidang:umum,update')
+                    ->name('update');
+                Route::post('{aset}/hapus-buku/ajukan', [AsetController::class, 'ajukanHapusBuku'])
+                    ->whereNumber('aset')
+                    ->middleware('bidang:umum,update')
+                    ->name('hapus-buku.ajukan');
+                Route::post('{aset}/hapus-buku/putuskan', [AsetController::class, 'putuskanHapusBuku'])
+                    ->whereNumber('aset')
+                    ->middleware('bidang:umum,approve')
+                    ->name('hapus-buku.putuskan');
+                Route::get('{aset}/stiker-pdf', [AsetController::class, 'stikerSatuanPdf'])
+                    ->whereNumber('aset')
+                    ->name('stiker-pdf');
+            });
     });

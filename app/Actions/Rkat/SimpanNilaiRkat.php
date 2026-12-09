@@ -28,7 +28,7 @@ class SimpanNilaiRkat extends RkatAction
             $this->pastikanDraft($versi);
 
             if ($versi->isKolaboratif()) {
-                $this->gagal('versi', 'Versi RKAT kolaboratif bersifat konsolidasi (read-only); perubahan angka dilakukan melalui menu Perencanaan RKAT masing-masing bidang.');
+                $this->gagal('versi', 'Versi RKAT kolaboratif hanya dapat dilihat di sini; perubahan angka dilakukan melalui menu Perencanaan RKAT masing-masing bidang.');
             }
 
             $pos = PosAnggaran::whereIn('id', array_keys($data['nilai']))->get()->keyBy('id');
@@ -38,7 +38,7 @@ class SimpanNilaiRkat extends RkatAction
                     $this->gagal("nilai.$id", 'Pos tidak ditemukan.');
                 }
                 if ($p->agregasi !== 'input_langsung') {
-                    $this->gagal("nilai.$id", "Pos {$p->kode} dihitung sistem, tidak dapat diinput (BR-03).");
+                    $this->gagal("nilai.$id", "Pos {$p->kode} dihitung sistem dan tidak dapat diisi manual.");
                 }
             }
 

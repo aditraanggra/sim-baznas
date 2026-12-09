@@ -98,7 +98,7 @@ class PenerimaManfaatService
             $riwayat->push([
                 'id' => $py->id,
                 'sumber' => 'penyaluran',
-                'nomor' => $py->nomor ?? '(Draft)',
+                'nomor' => $py->nomor ?? '(Draf)',
                 'tanggal' => $py->tanggal?->format('d/m/Y'),
                 'tanggal_urut' => $py->tanggal?->format('Y-m-d') ?? '',
                 'program' => $py->program?->nama ?? '-',

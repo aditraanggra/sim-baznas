@@ -125,7 +125,7 @@ export default function PenerimaanIndex({ penerimaan, filter, bisa_kelola }: Pro
                         triggerImmediate(cari);
                     }}
                 >
-                    <div className="min-w-[220px] flex-1 space-y-1.5">
+                    <div className="flex min-w-[220px] flex-1 flex-col gap-1.5">
                         <Label htmlFor="cari-penerimaan">Cari Nomor Kwitansi atau Nama Muzakki</Label>
                         <InputCari
                             id="cari-penerimaan"
@@ -136,25 +136,27 @@ export default function PenerimaanIndex({ penerimaan, filter, bisa_kelola }: Pro
                         />
                     </div>
 
-                    <div className="w-full space-y-1.5 sm:w-44">
+                    <div className="flex w-full flex-col gap-1.5 sm:w-44">
                         <Label htmlFor="filter-status-penerimaan">Status</Label>
-                        <Select
-                            value={filter.status || 'semua'}
-                            onValueChange={(v) => {
-                                markSynced(cari);
-                                jalankanFilter({ status: v === 'semua' ? '' : v });
-                            }}
-                        >
-                            <SelectTrigger id="filter-status-penerimaan" className="h-9">
-                                <SelectValue />
-                            </SelectTrigger>
-                            <SelectContent>
-                                <SelectItem value="semua">Semua Status</SelectItem>
-                                <SelectItem value="draft">Draft</SelectItem>
-                                <SelectItem value="final">Final</SelectItem>
-                                <SelectItem value="batal">Dibatalkan</SelectItem>
-                            </SelectContent>
-                        </Select>
+                        <div>
+                            <Select
+                                value={filter.status || 'semua'}
+                                onValueChange={(v) => {
+                                    markSynced(cari);
+                                    jalankanFilter({ status: v === 'semua' ? '' : v });
+                                }}
+                            >
+                                <SelectTrigger id="filter-status-penerimaan" className="h-9">
+                                    <SelectValue />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    <SelectItem value="semua">Semua Status</SelectItem>
+                                    <SelectItem value="draft">Draf</SelectItem>
+                                    <SelectItem value="final">Final</SelectItem>
+                                    <SelectItem value="batal">Dibatalkan</SelectItem>
+                                </SelectContent>
+                            </Select>
+                        </div>
                     </div>
 
                     <Button type="submit" variant="outline" className="h-9">

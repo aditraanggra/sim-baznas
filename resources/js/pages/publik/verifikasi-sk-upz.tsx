@@ -31,7 +31,7 @@ export default function VerifikasiSkUpz({ q, hasil }: { q: string; hasil: HasilS
             title="Verifikasi SK UPZ BAZNAS Cianjur"
             description="Periksa keabsahan dan masa berlaku Surat Keputusan Unit Pengumpul Zakat (UPZ) resmi BAZNAS Kabupaten Cianjur."
         >
-            <div className="space-y-6">
+            <div className="motion-enter space-y-6">
                 <div className="space-y-2">
                     <h1 className="font-display text-foreground text-2xl font-semibold">Verifikasi SK Unit Pengumpul Zakat (UPZ)</h1>
                     <p className="text-muted-foreground text-sm">
@@ -40,7 +40,7 @@ export default function VerifikasiSkUpz({ q, hasil }: { q: string; hasil: HasilS
                 </div>
 
                 <form onSubmit={cari} className="bg-card border-border flex flex-col gap-3 rounded-xl border p-4 sm:flex-row sm:items-end">
-                    <div className="flex-1 space-y-1.5">
+                    <div className="flex flex-1 flex-col gap-1.5">
                         <Label htmlFor="cari-sk-upz">Nama UPZ, Desa, atau Nomor SK</Label>
                         <div className="relative">
                             <Search className="text-muted-foreground absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2" aria-hidden="true" />

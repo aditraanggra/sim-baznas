@@ -97,12 +97,15 @@
             line-height: 1.3;
         }
         .qr-sel {
-            width: 68pt;
+            width: 96pt;
             text-align: right;
+            vertical-align: middle;
         }
         .qr-sel img {
-            width: 60pt;
-            height: 60pt;
+            width: 88pt;
+            height: 88pt;
+            display: block;
+            margin-left: auto;
         }
         table.tabel-info {
             width: 100%;

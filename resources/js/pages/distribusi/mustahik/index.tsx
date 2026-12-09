@@ -211,7 +211,7 @@ export default function MustahikIndex({
                 />
 
                 <form onSubmit={terapkanFilter} className="bg-card border-border grid gap-3 rounded-2xl border p-4 sm:grid-cols-4 sm:items-end">
-                    <div className="space-y-1.5 sm:col-span-2">
+                    <div className="flex flex-col gap-1.5 sm:col-span-2">
                         <Label htmlFor="cari-mustahik">Cari Nama, Kode, atau Telepon</Label>
                         <InputCari
                             id="cari-mustahik"
@@ -221,26 +221,28 @@ export default function MustahikIndex({
                             placeholder="Nama penerima manfaat atau kode..."
                         />
                     </div>
-                    <div className="space-y-1.5">
+                    <div className="flex flex-col gap-1.5">
                         <Label htmlFor="filter-verifikasi">Status Verifikasi</Label>
-                        <Select
-                            value={verifikasi}
-                            onValueChange={(v) => {
-                                setVerifikasi(v);
-                                markSynced(cari);
-                                jalankanFilter({ verifikasi: v });
-                            }}
-                        >
-                            <SelectTrigger id="filter-verifikasi" className="h-9">
-                                <SelectValue />
-                            </SelectTrigger>
-                            <SelectContent>
-                                <SelectItem value="semua">Semua Status</SelectItem>
-                                <SelectItem value="menunggu">Menunggu</SelectItem>
-                                <SelectItem value="terverifikasi">Terverifikasi</SelectItem>
-                                <SelectItem value="ditolak">Ditolak</SelectItem>
-                            </SelectContent>
-                        </Select>
+                        <div>
+                            <Select
+                                value={verifikasi}
+                                onValueChange={(v) => {
+                                    setVerifikasi(v);
+                                    markSynced(cari);
+                                    jalankanFilter({ verifikasi: v });
+                                }}
+                            >
+                                <SelectTrigger id="filter-verifikasi" className="h-9">
+                                    <SelectValue />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    <SelectItem value="semua">Semua Status</SelectItem>
+                                    <SelectItem value="menunggu">Menunggu</SelectItem>
+                                    <SelectItem value="terverifikasi">Terverifikasi</SelectItem>
+                                    <SelectItem value="ditolak">Ditolak</SelectItem>
+                                </SelectContent>
+                            </Select>
+                        </div>
                     </div>
                     <Button type="submit" variant="outline" className="h-9">
                         Terapkan
@@ -265,7 +267,7 @@ export default function MustahikIndex({
                                 <div className="space-y-1.5">
                                     <Label htmlFor="m-jenis">Jenis Penerima Manfaat</Label>
                                     <Select value={form.data.jenis} onValueChange={(v) => form.setData('jenis', v)}>
-                                        <SelectTrigger id="m-jenis">
+                                        <SelectTrigger id="m-jenis" className="h-9">
                                             <SelectValue />
                                         </SelectTrigger>
                                         <SelectContent>
@@ -280,6 +282,7 @@ export default function MustahikIndex({
                                         id="m-nama"
                                         value={form.data.nama}
                                         onChange={(e) => form.setData('nama', e.target.value)}
+                                        className="h-9"
                                         required
                                     />
                                     {form.errors.nama && <p className="text-destructive text-xs">{form.errors.nama}</p>}
@@ -287,18 +290,16 @@ export default function MustahikIndex({
                             </div>
 
                             <div className="grid gap-3 sm:grid-cols-2">
-                                <div className="space-y-1.5">
-                                    <Label htmlFor="m-nik">NIK (16 Digit, Opsional Lembaga)</Label>
-                                    <InputNIK
-                                        id="m-nik"
-                                        value={form.data.nik}
-                                        onChange={(val) => {
-                                            form.setData('nik', val);
-                                            if (val.length === 16) void cekDuplikat(val);
-                                        }}
-                                    />
-                                    {form.errors.nik && <p className="text-destructive text-xs">{form.errors.nik}</p>}
-                                </div>
+                                <InputNIK
+                                    id="m-nik"
+                                    label="NIK (16 Digit, Opsional Lembaga)"
+                                    value={form.data.nik}
+                                    onChange={(val) => {
+                                        form.setData('nik', val);
+                                        if (val.length === 16) void cekDuplikat(val);
+                                    }}
+                                    error={form.errors.nik}
+                                />
                                 <div className="space-y-1.5">
                                     <Label htmlFor="m-telepon">Nomor Telepon / HP</Label>
                                     <Input
@@ -307,6 +308,7 @@ export default function MustahikIndex({
                                         onChange={(e) => form.setData('telepon', e.target.value)}
                                         onBlur={() => void cekDuplikat()}
                                         placeholder="08..."
+                                        className="h-9"
                                     />
                                 </div>
                             </div>
@@ -331,6 +333,7 @@ export default function MustahikIndex({
                                         id="m-pj"
                                         value={form.data.penanggung_jawab}
                                         onChange={(e) => form.setData('penanggung_jawab', e.target.value)}
+                                        className="h-9"
                                     />
                                 </div>
                             )}
@@ -350,7 +353,12 @@ export default function MustahikIndex({
 
                             <div className="space-y-1.5">
                                 <Label htmlFor="m-alamat">Alamat Lengkap</Label>
-                                <Input id="m-alamat" value={form.data.alamat} onChange={(e) => form.setData('alamat', e.target.value)} />
+                                <Input
+                                    id="m-alamat"
+                                    value={form.data.alamat}
+                                    onChange={(e) => form.setData('alamat', e.target.value)}
+                                    className="h-9"
+                                />
                             </div>
 
                             <div className="grid gap-3 sm:grid-cols-2">

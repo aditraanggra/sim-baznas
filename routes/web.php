@@ -39,7 +39,6 @@ Route::middleware(['auth'])->group(function () {
         ->name('umum.index');
 
     foreach ([
-        'kinerja' => ['Kinerja', 'Modul RENSTRA, RENJA & Laporan Kinerja — dijadwalkan pada Gelombang 2 Fase 1B (PRC-T05 s.d. PRC-T07).'],
         'keuangan' => ['Keuangan', 'Modul Keuangan & PSAK 109 — dijadwalkan pada Fase 2 (KEU-T01 s.d. KEU-T06).'],
     ] as $slug => [$judul, $keterangan]) {
         Route::get("pkp/{$slug}", fn () => Inertia::render('pkp/placeholder', ['judul' => $judul, 'keterangan' => $keterangan]))->name("pkp.{$slug}");

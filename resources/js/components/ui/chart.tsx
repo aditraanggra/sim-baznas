@@ -7,19 +7,6 @@ export interface ChartDatum {
     nilai: number;
 }
 
-function formatRingkasSumbu(nilai: number): string {
-    if (Math.abs(nilai) >= 1_000_000_000) {
-        return `${(nilai / 1_000_000_000).toFixed(1).replace('.', ',')}M`;
-    }
-    if (Math.abs(nilai) >= 1_000_000) {
-        return `${(nilai / 1_000_000).toFixed(1).replace('.', ',')}Jt`;
-    }
-    if (Math.abs(nilai) >= 1_000) {
-        return `${Math.round(nilai / 1_000)}Rb`;
-    }
-    return String(nilai);
-}
-
 export interface LineTrendChartProps {
     title: string;
     data: ChartDatum[];
@@ -41,16 +28,20 @@ export function LineTrendChart({ title, data, isCurrency = false, height = 220, 
         );
     }
 
-    const lebar = 560;
+    const maksNilai = Math.max(...data.map((d) => d.nilai), 1);
+    const fraksiSumbu = [0, 0.5, 1];
+    const ticksSumbu = fraksiSumbu.map((fraksi) => Math.round(maksNilai * fraksi));
+    const panjangMaks = Math.max(...ticksSumbu.map((t) => formatAngka(t).length), 3);
+
+    const lebar = 580;
     const tinggi = height;
-    const padKiri = 46;
+    const padKiri = Math.min(132, Math.max(52, Math.round(panjangMaks * 6.4) + 14));
     const padKanan = 16;
     const padAtas = 20;
     const padBawah = 28;
     const areaLebar = lebar - padKiri - padKanan;
     const areaTinggi = tinggi - padAtas - padBawah;
 
-    const maksNilai = Math.max(...data.map((d) => d.nilai), 1);
     const titik = data.map((d, idx) => {
         const x = data.length === 1 ? padKiri + areaLebar / 2 : padKiri + (idx / (data.length - 1)) * areaLebar;
         const y = padAtas + areaTinggi - (d.nilai / maksNilai) * areaTinggi;
@@ -64,10 +55,12 @@ export function LineTrendChart({ title, data, isCurrency = false, height = 220, 
         <div className={cn('bg-card border-border rounded-xl border p-4', className)}>
             <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
                 <h3 className="text-foreground text-sm font-semibold">{title}</h3>
-                {aktifIdx !== null && titik[aktifIdx] && (
+                {aktifIdx !== null && titik[aktifIdx] ? (
                     <span className="bg-surface-subtle text-foreground rounded-md px-2 py-0.5 text-xs font-medium tabular-nums">
                         {titik[aktifIdx].label}: {isCurrency ? formatRupiah(titik[aktifIdx].nilai) : formatAngka(titik[aktifIdx].nilai)}
                     </span>
+                ) : (
+                    isCurrency && <span className="text-muted-foreground text-xs">dalam Rupiah (Rp)</span>
                 )}
             </div>
 
@@ -79,14 +72,21 @@ export function LineTrendChart({ title, data, isCurrency = false, height = 220, 
                     </linearGradient>
                 </defs>
 
-                {[0, 0.5, 1].map((fraksi) => {
+                {fraksiSumbu.map((fraksi, idx) => {
                     const y = padAtas + areaTinggi * (1 - fraksi);
-                    const nilaiGaris = Math.round(maksNilai * fraksi);
+                    const nilaiGaris = ticksSumbu[idx];
                     return (
                         <g key={fraksi}>
                             <line x1={padKiri} y1={y} x2={lebar - padKanan} y2={y} stroke="var(--border)" strokeWidth="1" />
-                            <text x={padKiri - 8} y={y + 4} textAnchor="end" fontSize="11" fill="var(--muted-foreground)">
-                                {formatRingkasSumbu(nilaiGaris)}
+                            <text
+                                x={padKiri - 8}
+                                y={y + 4}
+                                textAnchor="end"
+                                fontSize="10.5"
+                                fill="var(--muted-foreground)"
+                                style={{ fontVariantNumeric: 'tabular-nums' }}
+                            >
+                                {formatAngka(nilaiGaris)}
                             </text>
                         </g>
                     );
@@ -132,7 +132,7 @@ export interface BarComparisonChartProps {
     className?: string;
 }
 
-export function BarComparisonChart({ title, data, isCurrency = false, height = 210, className }: BarComparisonChartProps) {
+export function BarComparisonChart({ title, data, isCurrency = false, className }: BarComparisonChartProps) {
     if (data.length === 0) {
         return (
             <div className={cn('bg-card border-border rounded-xl border p-4', className)}>
@@ -146,22 +146,27 @@ export function BarComparisonChart({ title, data, isCurrency = false, height = 2
 
     return (
         <div className={cn('bg-card border-border rounded-xl border p-4', className)}>
-            <h3 className="text-foreground mb-4 text-sm font-semibold">{title}</h3>
-            <div className="flex items-end gap-2.5" style={{ height }}>
+            <div className="mb-4 flex flex-wrap items-baseline justify-between gap-2">
+                <h3 className="text-foreground text-sm font-semibold">{title}</h3>
+            </div>
+            <div className="space-y-3">
                 {data.map((item) => {
-                    const persenTinggi = Math.max(4, Math.round((item.nilai / maksNilai) * 100));
+                    const persenLebar = item.nilai <= 0 ? 0 : Math.max(2, Math.round((item.nilai / maksNilai) * 100));
                     const tertinggi = item.nilai === maksNilai && item.nilai > 0;
+                    const nilaiTeks = isCurrency ? formatRupiah(item.nilai) : formatAngka(item.nilai);
                     return (
-                        <div key={item.label} className="flex h-full flex-1 flex-col items-center justify-end gap-1.5">
-                            <span className="text-muted-foreground text-[11px] font-medium tabular-nums">
-                                {isCurrency ? formatRingkasSumbu(item.nilai) : formatAngka(item.nilai)}
-                            </span>
-                            <div
-                                className={cn('w-full max-w-[40px] rounded-t-md', tertinggi ? 'bg-primary' : 'bg-chart-bar-idle')}
-                                style={{ height: `${persenTinggi}%` }}
-                                title={`${item.label}: ${isCurrency ? formatRupiah(item.nilai) : formatAngka(item.nilai)}`}
-                            />
-                            <span className="text-muted-foreground truncate text-xs">{item.label}</span>
+                        <div key={item.label}>
+                            <div className="flex items-baseline justify-between gap-3 text-xs">
+                                <span className="text-foreground min-w-0 truncate font-medium" title={item.label}>
+                                    {item.label}
+                                </span>
+                                <span className={cn('shrink-0 whitespace-nowrap tabular-nums', tertinggi ? 'text-primary font-semibold' : 'text-foreground font-medium')}>
+                                    {nilaiTeks}
+                                </span>
+                            </div>
+                            <div className="bg-surface-subtle mt-1.5 h-2.5 w-full overflow-hidden rounded-full" title={`${item.label}: ${nilaiTeks}`}>
+                                <div className={cn('h-full rounded-full transition-all', tertinggi ? 'bg-primary' : 'bg-chart-bar-idle')} style={{ width: `${persenLebar}%` }} />
+                            </div>
                         </div>
                     );
                 })}
@@ -192,7 +197,7 @@ export function StackedBarChart({ title, segments, isCurrency = true, className 
         <div className={cn('bg-card border-border rounded-xl border p-4', className)}>
             <div className="mb-3 flex items-center justify-between gap-2">
                 <h3 className="text-foreground text-sm font-semibold">{title}</h3>
-                <span className="text-foreground text-sm font-semibold tabular-nums">
+                <span className="text-foreground text-sm font-semibold whitespace-nowrap tabular-nums">
                     {isCurrency ? formatRupiah(total) : formatAngka(total)}
                 </span>
             </div>
@@ -219,12 +224,12 @@ export function StackedBarChart({ title, segments, isCurrency = true, className 
 
                     <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
                         {segmenTerbatas.map((seg) => (
-                            <div key={seg.kode} className="flex items-center justify-between text-xs">
-                                <span className="text-muted-foreground flex items-center gap-2">
-                                    <span className="h-2.5 w-2.5 rounded-xs" style={{ backgroundColor: seg.warna }} aria-hidden="true" />
-                                    <span>{seg.label}</span>
+                            <div key={seg.kode} className="flex items-center justify-between gap-2 text-xs">
+                                <span className="text-muted-foreground flex min-w-0 items-center gap-2">
+                                    <span className="h-2.5 w-2.5 shrink-0 rounded-xs" style={{ backgroundColor: seg.warna }} aria-hidden="true" />
+                                    <span className="truncate">{seg.label}</span>
                                 </span>
-                                <span className="text-foreground font-medium tabular-nums">
+                                <span className="text-foreground shrink-0 font-medium whitespace-nowrap tabular-nums">
                                     {isCurrency ? formatRupiah(seg.nilai) : formatAngka(seg.nilai)}
                                 </span>
                             </div>

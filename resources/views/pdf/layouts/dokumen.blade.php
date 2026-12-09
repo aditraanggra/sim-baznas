@@ -173,17 +173,19 @@
             border-collapse: collapse;
         }
         td.qr-gambar {
-            width: 68pt;
+            width: 96pt;
             vertical-align: middle;
         }
         td.qr-gambar img {
-            width: 60pt;
-            height: 60pt;
+            width: 88pt;
+            height: 88pt;
+            display: block;
         }
         td.qr-keterangan {
             vertical-align: middle;
-            font-size: 8pt;
-            padding-left: 6pt;
+            font-size: 8.5pt;
+            padding-left: 10pt;
+            line-height: 1.4;
         }
     </style>
     @stack('gaya')

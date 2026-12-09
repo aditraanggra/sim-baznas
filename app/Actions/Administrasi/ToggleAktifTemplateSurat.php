@@ -19,7 +19,7 @@ class ToggleAktifTemplateSurat extends Action
     {
         $user = Auth::user();
         if (! $user || ! $this->akses->bolehKelolaSurat($user)) {
-            throw new AuthorizationException('Anda tidak memiliki wewenang mengubah status template surat.');
+            throw new AuthorizationException('Anda tidak memiliki wewenang mengubah status templat surat.');
         }
 
         $tervalidasi = validator($data, [

@@ -18,9 +18,9 @@ import { type KodeBidangRkat, type TahapStatusInfo } from './types';
 
 const LABEL_STATUS: Record<string, { label: string; varian: StatusVariant }> = {
     menunggu: { label: 'Menunggu Verifikasi Pengumpulan', varian: 'warning' },
-    draft: { label: 'Draft Penyusunan', varian: 'draft' },
-    diajukan: { label: 'Menunggu Verifikasi Kabag PKP', varian: 'diproses' },
-    terverifikasi: { label: 'Terverifikasi PKP', varian: 'final' },
+    draft: { label: 'Draf Penyusunan', varian: 'draft' },
+    diajukan: { label: 'Menunggu Verifikasi Bidang Perencanaan', varian: 'diproses' },
+    terverifikasi: { label: 'Terverifikasi', varian: 'final' },
 };
 
 export function BannerStatusTahap({
@@ -75,15 +75,15 @@ export function BannerStatusTahap({
                     </div>
                     <p className="text-muted-foreground text-sm">
                         {tahap.status === 'menunggu' &&
-                            'Pagu bidang ini baru terbuka setelah rincian Pengumpulan diverifikasi oleh Kepala Bagian PKP.'}
+                            'Pagu bidang ini baru terbuka setelah rincian Pengumpulan diverifikasi oleh Kepala Bagian Perencanaan, Keuangan & Pelaporan.'}
                         {tahap.status === 'draft' &&
                             (terpenuhi
-                                ? 'Seluruh target atau pagu telah terpenuhi tepat (selisih Rp 0). Rincian siap diajukan ke Kepala Bagian PKP.'
+                                ? 'Seluruh target atau pagu telah terpenuhi tepat (selisih Rp 0). Rincian siap diajukan untuk verifikasi.'
                                 : pesanBelumTerpenuhi)}
                         {tahap.status === 'diajukan' &&
-                            'Rincian bidang telah diajukan dan sedang menunggu verifikasi dari Kepala Bagian PKP.'}
+                            'Rincian bidang telah diajukan dan sedang menunggu verifikasi dari Kepala Bagian Perencanaan, Keuangan & Pelaporan.'}
                         {tahap.status === 'terverifikasi' &&
-                            'Rincian bidang telah diverifikasi oleh Kepala Bagian PKP dan terkunci untuk konsolidasi.'}
+                            'Rincian bidang telah diverifikasi oleh Kepala Bagian Perencanaan, Keuangan & Pelaporan dan terkunci untuk konsolidasi.'}
                     </p>
                 </div>
 
@@ -98,15 +98,15 @@ export function BannerStatusTahap({
                             <AlertDialogTrigger asChild>
                                 <Button type="button" className="h-9" disabled={!terpenuhi}>
                                     <Send className="h-4 w-4" aria-hidden="true" />
-                                    Ajukan ke Kabag PKP
+                                    Ajukan untuk Verifikasi
                                 </Button>
                             </AlertDialogTrigger>
                             <AlertDialogContent>
                                 <AlertDialogHeader>
                                     <AlertDialogTitle>Ajukan Rincian RKAT Bidang?</AlertDialogTitle>
                                     <AlertDialogDescription>
-                                        Rincian RKAT {versiTahun} ({versiLabel}) akan dikirim ke Kepala Bagian PKP untuk diverifikasi dan sementara
-                                        terkunci dari perubahan.
+                                        Rincian RKAT {versiTahun} ({versiLabel}) akan dikirim ke Kepala Bagian Perencanaan, Keuangan &amp; Pelaporan untuk
+                                        diverifikasi dan sementara terkunci dari perubahan.
                                     </AlertDialogDescription>
                                 </AlertDialogHeader>
                                 <AlertDialogFooter>
@@ -126,7 +126,7 @@ export function BannerStatusTahap({
                 >
                     <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
                     <div>
-                        <p className="font-medium">Catatan dari Kepala Bagian PKP:</p>
+                        <p className="font-medium">Catatan dari Kepala Bagian Perencanaan, Keuangan &amp; Pelaporan:</p>
                         <p>{tahap.catatan_verifikasi}</p>
                     </div>
                 </div>

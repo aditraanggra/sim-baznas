@@ -285,7 +285,7 @@ export default function Pengguna({
                     <SheetHeader>
                         <SheetTitle>{form.data.id ? 'Ubah Pengguna' : 'Tambah Pengguna Baru'}</SheetTitle>
                         <SheetDescription>
-                            Pengguna internal otomatis mendapat peran dasar Amil. Perubahan peran tercatat di audit log.
+                            Pengguna internal otomatis mendapat peran dasar Amil. Perubahan peran tercatat di riwayat aktivitas.
                         </SheetDescription>
                     </SheetHeader>
 
@@ -304,19 +304,19 @@ export default function Pengguna({
 
                         <div className="grid gap-3 sm:grid-cols-2">
                             <div className="space-y-1.5">
-                                <Label htmlFor="pengguna-username">Username</Label>
+                                <Label htmlFor="pengguna-username">Nama Pengguna</Label>
                                 <Input
                                     id="pengguna-username"
                                     value={form.data.username}
                                     onChange={(e) => form.setData('username', e.target.value)}
-                                    placeholder="otomatis dari email"
+                                    placeholder="otomatis dari alamat surel"
                                     className="h-9"
                                 />
                                 {form.errors.username && <p className="text-destructive text-xs">{form.errors.username}</p>}
                             </div>
 
                             <div className="space-y-1.5">
-                                <Label htmlFor="pengguna-email">Alamat Email (wajib)</Label>
+                                <Label htmlFor="pengguna-email">Alamat Surel (wajib)</Label>
                                 <Input
                                     id="pengguna-email"
                                     type="email"

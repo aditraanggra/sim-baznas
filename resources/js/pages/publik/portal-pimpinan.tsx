@@ -137,14 +137,14 @@ export default function PortalPimpinan({ token, tautan, tab_aktif, kinerja, arsi
         <div className="space-y-5">
             <section className="bg-card border-border rounded-2xl border p-4 shadow-xs">
                 <div className="mb-3">
-                    <h2 className="text-foreground text-base font-semibold">Portal Arsip Dokumen PKP (PPID)</h2>
+                    <h2 className="text-foreground text-base font-semibold">Portal Arsip Dokumen Resmi</h2>
                     <p className="text-muted-foreground mt-0.5 text-xs">
-                        Dokumen perencanaan, pelaporan kinerja, laporan keuangan, dan SOP resmi yang telah disahkan dan siap cetak/unduh dalam format PDF.
+                        Dokumen perencanaan, pelaporan kinerja, laporan keuangan, dan prosedur operasional resmi yang telah disahkan dan siap dicetak atau diunduh dalam format PDF.
                     </p>
                 </div>
 
                 <form onSubmit={terapkanFilterArsip} className="grid gap-3 sm:grid-cols-12 sm:items-end">
-                    <div className="space-y-1 sm:col-span-5">
+                    <div className="flex flex-col gap-1.5 sm:col-span-5">
                         <Label htmlFor="cari-arsip-pimpinan" className="text-xs">
                             Kata Kunci (Judul / Nomor)
                         </Label>
@@ -153,11 +153,11 @@ export default function PortalPimpinan({ token, tautan, tab_aktif, kinerja, arsi
                             value={q}
                             onChange={setQ}
                             onClear={() => triggerImmediate('')}
-                            placeholder="Cari RKAT, RENSTRA, Laporan Keuangan..."
+                            placeholder="Cari RKAT, rencana strategis, laporan keuangan..."
                         />
                     </div>
 
-                    <div className="space-y-1 sm:col-span-3">
+                    <div className="flex flex-col gap-1.5 sm:col-span-3">
                         <Label htmlFor="filter-kategori-pimpinan" className="text-xs">
                             Kategori Dokumen
                         </Label>
@@ -181,7 +181,7 @@ export default function PortalPimpinan({ token, tautan, tab_aktif, kinerja, arsi
                         </select>
                     </div>
 
-                    <div className="space-y-1 sm:col-span-2">
+                    <div className="flex flex-col gap-1.5 sm:col-span-2">
                         <Label htmlFor="filter-tahun-pimpinan" className="text-xs">
                             Tahun
                         </Label>
@@ -216,7 +216,7 @@ export default function PortalPimpinan({ token, tautan, tab_aktif, kinerja, arsi
             {arsip.dokumen.length === 0 ? (
                 <EmptyState
                     title="Belum Ada Dokumen Sesuai Filter"
-                    description="Tidak ditemukan dokumen arsip PKP berstatus disahkan untuk kata kunci atau filter yang dipilih."
+                    description="Tidak ditemukan dokumen arsip berstatus disahkan untuk kata kunci atau filter yang dipilih."
                 />
             ) : (
                 <div className="space-y-3">
@@ -288,8 +288,8 @@ export default function PortalPimpinan({ token, tautan, tab_aktif, kinerja, arsi
 
     return (
         <PublicLayout
-            title={`${tautan.label} — Portal Pimpinan BAZNAS Cianjur`}
-            description="Portal khusus Pimpinan dan Kepala Bagian BAZNAS Kabupaten Cianjur untuk melihat Laporan Kinerja Pengelolaan ZIS dan Arsip Dokumen PKP."
+            title={`${tautan.label} - Portal Pimpinan BAZNAS Cianjur`}
+            description="Portal khusus Pimpinan dan Kepala Bagian BAZNAS Kabupaten Cianjur untuk melihat Laporan Kinerja Pengelolaan ZIS dan Arsip Dokumen Resmi."
             noindex={true}
             lebar="dasbor"
             tampilkanNavPublik={false}
@@ -317,7 +317,7 @@ export default function PortalPimpinan({ token, tautan, tab_aktif, kinerja, arsi
                             </TabsTrigger>
                             <TabsTrigger value="arsip" className="gap-2">
                                 <Archive className="h-4 w-4" aria-hidden="true" />
-                                <span>Arsip Dokumen PKP (PPID)</span>
+                                <span>Arsip Dokumen Resmi</span>
                             </TabsTrigger>
                         </TabsList>
 

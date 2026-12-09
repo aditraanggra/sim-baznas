@@ -59,7 +59,7 @@ export default function DisposisiSaya({ antrean }: { antrean: AntreanItem[] }) {
                                         <StatusBadge status={item.status_kode} label={`Tahap ${item.langkah_sekarang}: ${item.status_label}`} />
                                     </div>
                                     <p className="text-foreground text-sm">
-                                        {item.pemohon_nama ?? item.penerima_manfaat ?? '-'} ({item.jumlah_pm} PM) · {item.program ?? '-'}
+                                        {item.pemohon_nama ?? item.penerima_manfaat ?? '-'} ({item.jumlah_pm} orang) · {item.program ?? '-'}
                                         {item.sumber_dana ? ` · ${item.sumber_dana}` : ''}
                                     </p>
                                     <p className="text-muted-foreground text-xs">

@@ -21,7 +21,7 @@ class SimpanDokumenArsip extends PerencanaanAction
         $id = isset($data['id']) && $data['id'] !== '' ? (int) $data['id'] : null;
         $this->pastikanAksi(
             $id ? 'update' : 'create',
-            $id ? 'Anda tidak memiliki izin untuk mengubah dokumen arsip PKP.' : 'Anda tidak memiliki izin untuk mengunggah dokumen arsip PKP.',
+            $id ? 'Anda tidak memiliki izin untuk mengubah dokumen arsip Perencanaan, Keuangan dan Pelaporan.' : 'Anda tidak memiliki izin untuk mengunggah dokumen arsip Perencanaan, Keuangan dan Pelaporan.',
         );
 
         $tervalidasi = validator($data, [
@@ -42,7 +42,7 @@ class SimpanDokumenArsip extends PerencanaanAction
             ],
             'sahkan_langsung' => ['nullable', 'boolean'],
         ], [
-            'berkas.mimetypes' => 'Berkas arsip PKP harus berformat PDF.',
+            'berkas.mimetypes' => 'Berkas arsip harus berformat PDF.',
             'berkas.max' => 'Ukuran berkas PDF maksimal 20 MB.',
         ])->validate();
 

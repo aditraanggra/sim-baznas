@@ -68,7 +68,7 @@ export function InputNIK({
                     {label}
                     {required && <span className="text-muted-foreground ml-1 font-normal">(wajib)</span>}
                 </Label>
-                <span className="text-muted-foreground text-xs tabular-nums">{digitSaatIni.length}/16 digit</span>
+                <span className="text-muted-foreground text-xs leading-none tabular-nums">{digitSaatIni.length}/16 digit</span>
             </div>
 
             <Input

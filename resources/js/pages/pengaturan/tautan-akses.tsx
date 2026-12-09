@@ -127,7 +127,7 @@ export default function TautanAksesPengaturan({ daftar_tautan, daftar_jenis, log
             <div className="mx-auto flex w-full max-w-[1440px] flex-1 flex-col gap-5 p-4 sm:p-6">
                 <PageHeader
                     title="Tautan Akses Khusus Pimpinan &amp; Kabag"
-                    description="Kelola token akses tanpa login (noindex, hash SHA-256) untuk Portal Kinerja ZIS dan Portal Arsip PKP (PPID)."
+                    description="Kelola tautan akses khusus tanpa masuk untuk Portal Kinerja ZIS dan Portal Arsip Perencanaan, Keuangan dan Pelaporan."
                     breadcrumbs={breadcrumbs}
                     actions={
                         <Button type="button" onClick={() => setDrawerTerbuka(true)} className="h-9 gap-1.5">
@@ -153,7 +153,7 @@ export default function TautanAksesPengaturan({ daftar_tautan, daftar_jenis, log
                         </div>
 
                         <div className="mt-3 flex flex-col gap-2 sm:flex-row sm:items-center">
-                            <Input value={tautanBaru.url} readOnly className="bg-card font-mono text-xs" />
+                            <Input value={tautanBaru.url} readOnly className="bg-card h-9 font-mono text-xs" />
                             <div className="flex shrink-0 items-center gap-2">
                                 <Button type="button" variant="outline" size="sm" onClick={() => salinUrl(tautanBaru.url)} className="h-9 gap-1.5">
                                     {tersalin ? <Check className="h-4 w-4" aria-hidden="true" /> : <Copy className="h-4 w-4" aria-hidden="true" />}
@@ -174,7 +174,7 @@ export default function TautanAksesPengaturan({ daftar_tautan, daftar_jenis, log
                 {daftar_tautan.length === 0 ? (
                     <EmptyState
                         title="Belum Ada Tautan Akses Khusus"
-                        description="Buat tautan khusus bertoken untuk memberikan akses baca langsung (tanpa login) ke Portal Kinerja & Arsip PKP bagi Pimpinan dan Kepala Bagian."
+                        description="Buat tautan khusus bertoken untuk memberikan akses baca langsung (tanpa masuk) ke Portal Kinerja dan Arsip Perencanaan, Keuangan dan Pelaporan bagi Pimpinan dan Kepala Bagian."
                         actionLabel="Buat Tautan Pertama"
                         onAction={() => setDrawerTerbuka(true)}
                     />
@@ -261,7 +261,7 @@ export default function TautanAksesPengaturan({ daftar_tautan, daftar_jenis, log
                     <section className="bg-card border-border rounded-2xl border p-5 shadow-xs">
                         <h2 className="text-foreground text-base font-semibold">Log Akses Portal &amp; Dokumen Terbaru</h2>
                         <p className="text-muted-foreground mt-0.5 text-xs">
-                            Rekam jejak pembukaan Laporan Kinerja maupun pratinjau, cetak, dan unduh Arsip Dokumen PKP.
+                            Rekam jejak pembukaan Laporan Kinerja maupun pratinjau, cetak, dan unduh Arsip Dokumen Perencanaan, Keuangan dan Pelaporan.
                         </p>
 
                         <div className="mt-3 overflow-x-auto">
@@ -273,7 +273,7 @@ export default function TautanAksesPengaturan({ daftar_tautan, daftar_jenis, log
                                         <th className="pb-2">Konteks</th>
                                         <th className="pb-2">Aksi</th>
                                         <th className="pb-2">Objek / Filter</th>
-                                        <th className="pb-2">IP Address</th>
+                                        <th className="pb-2">Alamat IP</th>
                                     </tr>
                                 </thead>
                                 <tbody className="divide-border divide-y">

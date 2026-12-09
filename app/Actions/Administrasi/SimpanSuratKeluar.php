@@ -28,7 +28,7 @@ class SimpanSuratKeluar extends Action
     {
         $user = Auth::user();
         if (! $user || ! $this->akses->bolehKelolaSurat($user)) {
-            throw new AuthorizationException('Anda tidak memiliki wewenang membuat atau mengubah draft surat keluar.');
+            throw new AuthorizationException('Anda tidak memiliki wewenang membuat atau mengubah draf surat keluar.');
         }
 
         $id = ! empty($data['id']) ? (int) $data['id'] : null;
@@ -76,7 +76,7 @@ class SimpanSuratKeluar extends Action
 
                 if ($surat->status_kode !== 'draft') {
                     throw ValidationException::withMessages([
-                        'status' => 'Hanya surat keluar berstatus Draft yang dapat disunting.',
+                        'status' => 'Hanya surat keluar berstatus Draf yang dapat disunting.',
                     ]);
                 }
 

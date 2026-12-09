@@ -382,9 +382,9 @@ export default function PermohonanShow({
         const urlPublik = `${window.location.origin}/publik/lacak-permohonan?kode_tracking=${encodeURIComponent(permohonan.kode_tracking)}`;
         try {
             await navigator.clipboard.writeText(`${permohonan.kode_tracking} (${urlPublik})`);
-            toast.success(`Kode lacak ${permohonan.kode_tracking} disalin.`);
+            toast.success(`Kode pelacakan ${permohonan.kode_tracking} disalin.`);
         } catch {
-            toast.info(`Kode lacak: ${permohonan.kode_tracking}`);
+            toast.info(`Kode pelacakan: ${permohonan.kode_tracking}`);
         }
     };
 
@@ -395,14 +395,14 @@ export default function PermohonanShow({
             <div className="mx-auto flex w-full max-w-[1440px] flex-1 flex-col gap-5 p-4 sm:p-6">
                 <PageHeader
                     title={`Permohonan ${permohonan.nomor}`}
-                    description={`Kode Lacak: ${permohonan.kode_tracking} · ${permohonan.status_label}`}
+                    description={`Kode Pelacakan: ${permohonan.kode_tracking} · ${permohonan.status_label}`}
                     breadcrumbs={breadcrumbs}
                     actions={
                         <div className="flex flex-wrap gap-2">
                             <Button asChild variant="outline" className="h-9 gap-1.5">
                                 <a href={route('distribusi.permohonan.tanda-terima', permohonan.id)} target="_blank" rel="noreferrer">
                                     <QrCode className="h-4 w-4" aria-hidden="true" />
-                                    <span>Bukti Kode Lacak</span>
+                                    <span>Bukti Kode Pelacakan</span>
                                 </a>
                             </Button>
                             <Button asChild variant="outline" className="h-9 gap-1.5">
@@ -518,7 +518,7 @@ export default function PermohonanShow({
                                     )}
                                 </div>
                                 <div>
-                                    <dt className="text-muted-foreground text-xs">Penerima Manfaat ({permohonan.jumlah_pm} PM)</dt>
+                                    <dt className="text-muted-foreground text-xs">Penerima Manfaat ({permohonan.jumlah_pm} orang)</dt>
                                     <dd className="text-foreground mt-0.5 font-medium">
                                         <Link href={route('distribusi.mustahik.show', permohonan.mustahik_id)} className="text-primary hover:underline">
                                             {permohonan.mustahik ?? '-'}
@@ -640,8 +640,8 @@ export default function PermohonanShow({
 
                         <div className="border-border bg-surface-subtle flex flex-wrap items-center justify-between gap-2 rounded-xl border p-3 text-xs">
                             <div>
-                                <p className="text-foreground font-semibold">Kode Lacak Publik: {permohonan.kode_tracking}</p>
-                                <p className="text-muted-foreground">Pemohon dapat memantau status di portal publik memakai kode lacak dan 4 digit akhir HP.</p>
+                                <p className="text-foreground font-semibold">Kode Pelacakan Publik: {permohonan.kode_tracking}</p>
+                                <p className="text-muted-foreground">Pemohon dapat memantau status di portal publik memakai kode pelacakan dan 4 digit akhir nomor telepon.</p>
                             </div>
                             <div className="flex flex-wrap gap-2">
                                 <Button type="button" variant="outline" size="sm" className="h-8 gap-1" onClick={salinKodeLacak}>
@@ -664,7 +664,7 @@ export default function PermohonanShow({
                         {penyaluran && (
                             <div className="border-success/30 bg-success-soft text-success flex items-center justify-between rounded-xl border p-3 text-xs">
                                 <span>
-                                    Tercatat di penyaluran otomatis: <strong>{penyaluran.nomor ?? 'Draft'}</strong> ({penyaluran.status})
+                                    Tercatat di penyaluran otomatis: <strong>{penyaluran.nomor ?? 'Draf'}</strong> ({penyaluran.status})
                                 </span>
                                 <Link href={route('distribusi.berita-acara.index')} className="font-semibold underline">
                                     Berita Acara Harian
@@ -695,10 +695,10 @@ export default function PermohonanShow({
                                     Tahap ini ditangani oleh{' '}
                                     {permohonan.status_kode === 'revisi_pelayanan' && 'Pelayanan Mustahik (perbaikan data dan pengajuan ulang).'}
                                     {permohonan.status_kode === 'diajukan' && 'Kepala Bagian Pendistribusian & Pendayagunaan.'}
-                                    {permohonan.status_kode === 'asesmen' && 'Staff Pendistribusian / Pendayagunaan (Asesmen).'}
+                                    {permohonan.status_kode === 'asesmen' && 'Staf Pendistribusian & Pendayagunaan (Asesmen).'}
                                     {permohonan.status_kode === 'disposisi_waka' && `${LABEL_WAKA[permohonan.waka_tujuan_peran] ?? 'Wakil Ketua'}.`}
                                     {permohonan.status_kode === 'acc_ketua' && 'Ketua BAZNAS.'}
-                                    {permohonan.status_kode === 'proses_staf' && 'Staff Pendistribusian / Pendayagunaan.'}
+                                    {permohonan.status_kode === 'proses_staf' && 'Staf Pendistribusian & Pendayagunaan.'}
                                     {permohonan.status_kode === 'dana_tersedia' && 'Pelayanan Mustahik.'}
                                 </p>
                             </div>
@@ -737,6 +737,7 @@ export default function PermohonanShow({
                                                 value={formLangkah.data.catatan}
                                                 onChange={(e) => formLangkah.setData('catatan', e.target.value)}
                                                 placeholder="Contoh: Berkas fisik sudah dilengkapi di Pelayanan..."
+                                                className="h-9"
                                             />
                                         </div>
                                     </div>
@@ -758,7 +759,7 @@ export default function PermohonanShow({
                                                         }))
                                                     }
                                                 >
-                                                    <SelectTrigger id="k-sumber">
+                                                    <SelectTrigger id="k-sumber" className="h-9">
                                                         <SelectValue placeholder="Pilih sumber dana..." />
                                                     </SelectTrigger>
                                                     <SelectContent>
@@ -801,7 +802,7 @@ export default function PermohonanShow({
                                                         value={formLangkah.data.asnaf_id || 'kosong'}
                                                         onValueChange={(v) => formLangkah.setData('asnaf_id', v === 'kosong' ? '' : v)}
                                                     >
-                                                        <SelectTrigger id="k-asnaf">
+                                                        <SelectTrigger id="k-asnaf" className="h-9">
                                                             <SelectValue placeholder="Pilih asnaf..." />
                                                         </SelectTrigger>
                                                         <SelectContent>
@@ -839,7 +840,7 @@ export default function PermohonanShow({
                                                         }))
                                                     }
                                                 >
-                                                    <SelectTrigger id="k-program">
+                                                    <SelectTrigger id="k-program" className="h-9">
                                                         <SelectValue />
                                                     </SelectTrigger>
                                                     <SelectContent>
@@ -857,7 +858,7 @@ export default function PermohonanShow({
                                                     value={formLangkah.data.kegiatan_id || 'kosong'}
                                                     onValueChange={(v) => formLangkah.setData('kegiatan_id', v === 'kosong' ? '' : v)}
                                                 >
-                                                    <SelectTrigger id="k-kegiatan">
+                                                    <SelectTrigger id="k-kegiatan" className="h-9">
                                                         <SelectValue />
                                                     </SelectTrigger>
                                                     <SelectContent>
@@ -879,11 +880,11 @@ export default function PermohonanShow({
                                                     value={formLangkah.data.petugas_lapangan_id || 'semua'}
                                                     onValueChange={(v) => formLangkah.setData('petugas_lapangan_id', v === 'semua' ? '' : v)}
                                                 >
-                                                    <SelectTrigger id="k-staf-asesmen">
-                                                        <SelectValue placeholder="Pilih staff asesmen" />
+                                                    <SelectTrigger id="k-staf-asesmen" className="h-9">
+                                                        <SelectValue placeholder="Pilih staf asesmen" />
                                                     </SelectTrigger>
                                                     <SelectContent>
-                                                        <SelectItem value="semua">Semua Staff Pendis/Pendag</SelectItem>
+                                                        <SelectItem value="semua">Semua Staf Pendistribusian &amp; Pendayagunaan</SelectItem>
                                                         {staf_list.map((s) => (
                                                             <SelectItem key={s.id} value={String(s.id)}>
                                                                 {s.name}
@@ -899,11 +900,11 @@ export default function PermohonanShow({
                                                     value={formLangkah.data.waka_tujuan_peran}
                                                     onValueChange={(v) => formLangkah.setData('waka_tujuan_peran', v)}
                                                 >
-                                                    <SelectTrigger id="k-waka">
+                                                    <SelectTrigger id="k-waka" className="h-9">
                                                         <SelectValue />
                                                     </SelectTrigger>
                                                     <SelectContent>
-                                                        <SelectItem value="waka_2">Wakil Ketua II (Default Pendistribusian)</SelectItem>
+                                                        <SelectItem value="waka_2">Wakil Ketua II (Utama Pendistribusian)</SelectItem>
                                                         <SelectItem value="waka_1">Wakil Ketua I (Pengganti)</SelectItem>
                                                         <SelectItem value="waka_3">Wakil Ketua III (Pengganti)</SelectItem>
                                                         <SelectItem value="waka_4">Wakil Ketua IV (Pengganti)</SelectItem>
@@ -919,6 +920,7 @@ export default function PermohonanShow({
                                                 value={formLangkah.data.instruksi}
                                                 onChange={(e) => formLangkah.setData('instruksi', e.target.value)}
                                                 placeholder="Fokus verifikasi lapangan atau cek kelayakan..."
+                                                className="h-9"
                                             />
                                         </div>
                                     </>
@@ -1023,6 +1025,7 @@ export default function PermohonanShow({
                                                 value={formLangkah.data.instruksi}
                                                 onChange={(e) => formLangkah.setData('instruksi', e.target.value)}
                                                 placeholder="Mohon persetujuan Ketua..."
+                                                className="h-9"
                                             />
                                         </div>
                                     </>
@@ -1041,16 +1044,16 @@ export default function PermohonanShow({
                                                 />
                                             </div>
                                             <div className="space-y-1.5">
-                                                <Label htmlFor="c-staf">Tugaskan Staff (Opsional)</Label>
+                                                <Label htmlFor="c-staf">Tugaskan Staf (Opsional)</Label>
                                                 <Select
                                                     value={formLangkah.data.petugas_lapangan_id || 'semua'}
                                                     onValueChange={(v) => formLangkah.setData('petugas_lapangan_id', v === 'semua' ? '' : v)}
                                                 >
-                                                    <SelectTrigger id="c-staf">
+                                                    <SelectTrigger id="c-staf" className="h-9">
                                                         <SelectValue placeholder="Sesuai sub-bidang program" />
                                                     </SelectTrigger>
                                                     <SelectContent>
-                                                        <SelectItem value="semua">Semua Staff Pendis/Pendag</SelectItem>
+                                                        <SelectItem value="semua">Semua Staf Pendistribusian &amp; Pendayagunaan</SelectItem>
                                                         {staf_list.map((s) => (
                                                             <SelectItem key={s.id} value={String(s.id)}>
                                                                 {s.name}
@@ -1067,12 +1070,13 @@ export default function PermohonanShow({
                                                 value={formLangkah.data.instruksi}
                                                 onChange={(e) => formLangkah.setData('instruksi', e.target.value)}
                                                 placeholder="Disetujui untuk segera diproses..."
+                                                className="h-9"
                                             />
                                         </div>
                                     </>
                                 )}
 
-                                {/* Tahap 6: Staff Pendis/Pendag */}
+                                {/* Tahap 6: Staf Pendistribusian & Pendayagunaan */}
                                 {permohonan.status_kode === 'proses_staf' && (
                                     <div className="space-y-3">
                                         <div className="border-border bg-surface-subtle rounded-xl border p-3 text-xs">
@@ -1088,6 +1092,7 @@ export default function PermohonanShow({
                                                 value={formLangkah.data.catatan}
                                                 onChange={(e) => formLangkah.setData('catatan', e.target.value)}
                                                 placeholder="Contoh: Dana sudah dicairkan dari kas Keuangan..."
+                                                className="h-9"
                                             />
                                         </div>
                                     </div>
@@ -1130,7 +1135,7 @@ export default function PermohonanShow({
                                                     formLangkah.setData('penerima_bantuan_tipe', v)
                                                 }
                                             >
-                                                <SelectTrigger id="r-tipe">
+                                                <SelectTrigger id="r-tipe" className="h-9">
                                                     <SelectValue />
                                                 </SelectTrigger>
                                                 <SelectContent>
@@ -1154,6 +1159,7 @@ export default function PermohonanShow({
                                                         value={formLangkah.data.penerima_bantuan_nama}
                                                         onChange={(e) => formLangkah.setData('penerima_bantuan_nama', e.target.value)}
                                                         placeholder="Nama lengkap penerima..."
+                                                        className="h-9"
                                                         required
                                                     />
                                                 </div>
@@ -1164,6 +1170,7 @@ export default function PermohonanShow({
                                                         value={formLangkah.data.penerima_bantuan_hubungan}
                                                         onChange={(e) => formLangkah.setData('penerima_bantuan_hubungan', e.target.value)}
                                                         placeholder="Anak kandung / kuasa..."
+                                                        className="h-9"
                                                     />
                                                 </div>
                                             </div>
@@ -1180,7 +1187,7 @@ export default function PermohonanShow({
                                                     }
                                                 }}
                                             >
-                                                <SelectTrigger id="r-metode">
+                                                <SelectTrigger id="r-metode" className="h-9">
                                                     <SelectValue />
                                                 </SelectTrigger>
                                                 <SelectContent>
@@ -1264,6 +1271,7 @@ export default function PermohonanShow({
                                                 value={formLangkah.data.catatan}
                                                 onChange={(e) => formLangkah.setData('catatan', e.target.value)}
                                                 placeholder="Opsional..."
+                                                className="h-9"
                                             />
                                         </div>
                                     </div>
@@ -1452,7 +1460,7 @@ export default function PermohonanShow({
                                     value={formRollback.data.status_tujuan}
                                     onValueChange={(v) => formRollback.setData('status_tujuan', v)}
                                 >
-                                    <SelectTrigger id="rb-tujuan">
+                                    <SelectTrigger id="rb-tujuan" className="h-9">
                                         <SelectValue placeholder="Pilih tahap tujuan..." />
                                     </SelectTrigger>
                                     <SelectContent>
@@ -1522,6 +1530,7 @@ export default function PermohonanShow({
                                     id="alasan-tolak"
                                     value={formTolak.data.alasan_tolak}
                                     onChange={(e) => formTolak.setData('alasan_tolak', e.target.value)}
+                                    className="h-9"
                                     required
                                 />
                                 {formTolak.errors.alasan_tolak && <p className="text-destructive text-xs">{formTolak.errors.alasan_tolak}</p>}

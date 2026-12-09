@@ -268,7 +268,7 @@ export default function MuzakkiIndex({ muzakki, kecamatan_list, desa_list, filte
                         triggerImmediate(cari);
                     }}
                 >
-                    <div className="min-w-[220px] flex-1 space-y-1.5">
+                    <div className="flex min-w-[220px] flex-1 flex-col gap-1.5">
                         <Label htmlFor="cari-muzakki">Cari Nama, Kode, Telepon, atau 16 Digit NIK</Label>
                         <InputCari
                             id="cari-muzakki"
@@ -279,47 +279,51 @@ export default function MuzakkiIndex({ muzakki, kecamatan_list, desa_list, filte
                         />
                     </div>
 
-                    <div className="w-full space-y-1.5 sm:w-44">
+                    <div className="flex w-full flex-col gap-1.5 sm:w-44">
                         <Label htmlFor="filter-jenis-muzakki">Jenis</Label>
-                        <Select
-                            value={filter.jenis || 'semua'}
-                            onValueChange={(v) => {
-                                markSynced(cari);
-                                jalankanFilter({ jenis: v === 'semua' ? '' : v });
-                            }}
-                        >
-                            <SelectTrigger id="filter-jenis-muzakki" className="h-9">
-                                <SelectValue />
-                            </SelectTrigger>
-                            <SelectContent>
-                                <SelectItem value="semua">Semua Jenis</SelectItem>
-                                <SelectItem value="perorangan">Perorangan</SelectItem>
-                                <SelectItem value="lembaga">Lembaga</SelectItem>
-                            </SelectContent>
-                        </Select>
+                        <div>
+                            <Select
+                                value={filter.jenis || 'semua'}
+                                onValueChange={(v) => {
+                                    markSynced(cari);
+                                    jalankanFilter({ jenis: v === 'semua' ? '' : v });
+                                }}
+                            >
+                                <SelectTrigger id="filter-jenis-muzakki" className="h-9">
+                                    <SelectValue />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    <SelectItem value="semua">Semua Jenis</SelectItem>
+                                    <SelectItem value="perorangan">Perorangan</SelectItem>
+                                    <SelectItem value="lembaga">Lembaga</SelectItem>
+                                </SelectContent>
+                            </Select>
+                        </div>
                     </div>
 
-                    <div className="w-full space-y-1.5 sm:w-52">
+                    <div className="flex w-full flex-col gap-1.5 sm:w-52">
                         <Label htmlFor="filter-kecamatan">Kecamatan</Label>
-                        <Select
-                            value={filter.kecamatan_id ? String(filter.kecamatan_id) : 'semua'}
-                            onValueChange={(v) => {
-                                markSynced(cari);
-                                jalankanFilter({ kecamatan_id: v === 'semua' ? '' : v });
-                            }}
-                        >
-                            <SelectTrigger id="filter-kecamatan" className="h-9">
-                                <SelectValue />
-                            </SelectTrigger>
-                            <SelectContent>
-                                <SelectItem value="semua">Semua Kecamatan</SelectItem>
-                                {kecamatan_list.map((k) => (
-                                    <SelectItem key={k.id} value={String(k.id)}>
-                                        {k.nama}
-                                    </SelectItem>
-                                ))}
-                            </SelectContent>
-                        </Select>
+                        <div>
+                            <Select
+                                value={filter.kecamatan_id ? String(filter.kecamatan_id) : 'semua'}
+                                onValueChange={(v) => {
+                                    markSynced(cari);
+                                    jalankanFilter({ kecamatan_id: v === 'semua' ? '' : v });
+                                }}
+                            >
+                                <SelectTrigger id="filter-kecamatan" className="h-9">
+                                    <SelectValue />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    <SelectItem value="semua">Semua Kecamatan</SelectItem>
+                                    {kecamatan_list.map((k) => (
+                                        <SelectItem key={k.id} value={String(k.id)}>
+                                            {k.nama}
+                                        </SelectItem>
+                                    ))}
+                                </SelectContent>
+                            </Select>
+                        </div>
                     </div>
 
                     <Button type="submit" variant="outline" className="h-9">

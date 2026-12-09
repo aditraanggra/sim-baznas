@@ -26,6 +26,7 @@ use App\Models\RkatVersion;
 use App\Models\SumberDana;
 use App\Models\TahunAnggaran;
 use App\Models\User;
+use App\Services\Pdf\DokumenPdfService;
 use App\Services\Perencanaan\RealisasiRkatService;
 use Database\Seeders\BidangSeeder;
 use Database\Seeders\MasterDanaSeeder;
@@ -415,4 +416,57 @@ it('Halaman PKP, ekspor PDF/Excel, dan penegakan RBAC berjalan sesuai matriks pe
     $this->actingAs($muzakki)->get(route('pkp.kegiatan.index'))->assertForbidden();
     $this->actingAs($muzakki)->get(route('pkp.laporan-setoran-upz'))->assertForbidden();
     $this->actingAs($muzakki)->post(route('pkp.realisasi.manual'), [])->assertForbidden();
+});
+
+it('Ringkasan L5 bertipe orang dan PDF RKAT vs Realisasi L5 menampilkan satuan orang bukan Rp', function () {
+    $perencanaan = User::factory()->create()->assignRole(['perencanaan', 'amil']);
+    $this->actingAs($perencanaan);
+
+    $posL5 = PosAnggaran::where('kode', 'L5/2.1')->firstOrFail();
+    $ta = TahunAnggaran::where('tahun', 2026)->firstOrFail();
+
+    $rkat = RkatVersion::create([
+        'tahun' => 2026,
+        'tahun_anggaran_id' => $ta->id,
+        'jenis' => 'awal',
+        'nomor_perubahan' => 0,
+        'status' => 'disahkan',
+        'sumber' => 'manual',
+        'dibuat_oleh' => $perencanaan->id,
+    ]);
+
+    RkatValue::create([
+        'rkat_version_id' => $rkat->id,
+        'pos_anggaran_id' => $posL5->id,
+        'kode_asal' => $posL5->kode,
+        'tipe_nilai' => $posL5->tipe_nilai,
+        'nilai' => 250,
+    ]);
+
+    app(SimpanRealisasiManual::class)->jalankan([
+        'tahun' => 2026,
+        'bulan' => 5,
+        'pos_anggaran_id' => $posL5->id,
+        'nilai' => 125,
+    ]);
+
+    $hasil = app(RealisasiRkatService::class)->hitung(2026, null, 'L5');
+
+    expect($hasil['ringkasan_lampiran']['L5']['tipe_nilai'])->toBe('orang')
+        ->and($hasil['ringkasan_lampiran']['L2']['tipe_nilai'])->toBe('rupiah')
+        ->and($hasil['ringkasan_lampiran']['L5']['target_rkat'])->toBe(250)
+        ->and($hasil['ringkasan_lampiran']['L5']['realisasi'])->toBe(125);
+
+    $htmlPdf = app(DokumenPdfService::class)->html('pdf.realisasi-rkat', [
+        'judul' => 'LAPORAN RKAT VS REALISASI',
+        'tahun' => 2026,
+        'periode' => 'Tahun Anggaran 2026 (Januari – Desember)',
+        'lampiran' => 'L5',
+        'hasil' => $hasil,
+    ]);
+
+    expect($htmlPdf)->toContain('250 orang')
+        ->and($htmlPdf)->toContain('125 orang')
+        ->and($htmlPdf)->not->toContain('Rp 250')
+        ->and($htmlPdf)->not->toContain('Rp 125');
 });

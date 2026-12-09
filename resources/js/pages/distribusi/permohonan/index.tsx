@@ -101,7 +101,7 @@ export default function PermohonanIndex({ permohonan, filter, bisa_kelola }: Pro
                 <div>
                     <p className="text-foreground font-medium">
                         {r.pemohon_nama ?? r.mustahik ?? '-'}
-                        {r.jumlah_pm > 1 && <span className="text-muted-foreground ml-1.5 text-xs">({r.jumlah_pm} PM)</span>}
+                        {r.jumlah_pm > 1 && <span className="text-muted-foreground ml-1.5 text-xs">({r.jumlah_pm} orang)</span>}
                     </p>
                     <p className="text-muted-foreground text-xs">
                         {r.jenis_pemohon === 'lembaga' ? 'Lembaga' : 'Perorangan'}
@@ -179,7 +179,7 @@ export default function PermohonanIndex({ permohonan, filter, bisa_kelola }: Pro
             <div className="mx-auto flex w-full max-w-[1440px] flex-1 flex-col gap-5 p-4 sm:p-6">
                 <PageHeader
                     title="Permohonan & Penyaluran Bantuan"
-                    description="Satu jalur pengajuan hingga pencairan melalui 7 tahap: Pelayanan, Kepala Bagian, Asesmen, Wakil Ketua, ACC Ketua, Staff, dan Pencairan."
+                    description="Satu jalur pengajuan hingga pencairan melalui 7 tahap: Pelayanan, Kepala Bagian, Asesmen, Wakil Ketua, ACC Ketua, Staf, dan Pencairan."
                     breadcrumbs={breadcrumbs}
                     actions={
                         bisa_kelola && (
@@ -194,42 +194,44 @@ export default function PermohonanIndex({ permohonan, filter, bisa_kelola }: Pro
                 />
 
                 <form onSubmit={terapkanFilter} className="bg-card border-border grid gap-3 rounded-2xl border p-4 sm:grid-cols-4 sm:items-end">
-                    <div className="space-y-1.5 sm:col-span-2">
-                        <Label htmlFor="cari-permohonan">Cari Nomor Agenda, Kode Lacak, Pemohon, atau Penerima Manfaat</Label>
+                    <div className="flex flex-col gap-1.5 sm:col-span-2">
+                        <Label htmlFor="cari-permohonan">Cari Nomor Agenda, Kode Pelacakan, Pemohon, atau Penerima Manfaat</Label>
                         <InputCari
                             id="cari-permohonan"
                             value={cari}
                             onChange={setCari}
                             onClear={() => triggerImmediate('')}
-                            placeholder="No. agenda, kode tracking, atau nama..."
+                            placeholder="No. agenda, kode pelacakan, atau nama..."
                         />
                     </div>
-                    <div className="space-y-1.5">
+                    <div className="flex flex-col gap-1.5">
                         <Label htmlFor="filter-status">Tahap / Status</Label>
-                        <Select
-                            value={status}
-                            onValueChange={(v) => {
-                                setStatus(v);
-                                markSynced(cari);
-                                jalankanFilter({ status: v });
-                            }}
-                        >
-                            <SelectTrigger id="filter-status" className="h-9">
-                                <SelectValue />
-                            </SelectTrigger>
-                            <SelectContent>
-                                <SelectItem value="semua">Semua Tahap</SelectItem>
-                                <SelectItem value="revisi_pelayanan">1. Revisi Pelayanan Mustahik</SelectItem>
-                                <SelectItem value="diajukan">2. Diajukan (Menunggu Kabag)</SelectItem>
-                                <SelectItem value="asesmen">3. Proses Asesmen</SelectItem>
-                                <SelectItem value="disposisi_waka">4. Disposisi Wakil Ketua</SelectItem>
-                                <SelectItem value="acc_ketua">5. Menunggu ACC Ketua</SelectItem>
-                                <SelectItem value="proses_staf">6. Proses Staff &amp; Keuangan</SelectItem>
-                                <SelectItem value="dana_tersedia">7. Dana Tersedia</SelectItem>
-                                <SelectItem value="dicairkan">Dicairkan</SelectItem>
-                                <SelectItem value="ditolak">Ditolak</SelectItem>
-                            </SelectContent>
-                        </Select>
+                        <div>
+                            <Select
+                                value={status}
+                                onValueChange={(v) => {
+                                    setStatus(v);
+                                    markSynced(cari);
+                                    jalankanFilter({ status: v });
+                                }}
+                            >
+                                <SelectTrigger id="filter-status" className="h-9">
+                                    <SelectValue />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    <SelectItem value="semua">Semua Tahap</SelectItem>
+                                    <SelectItem value="revisi_pelayanan">1. Revisi Pelayanan Mustahik</SelectItem>
+                                    <SelectItem value="diajukan">2. Diajukan (Menunggu Kabag)</SelectItem>
+                                    <SelectItem value="asesmen">3. Proses Asesmen</SelectItem>
+                                    <SelectItem value="disposisi_waka">4. Disposisi Wakil Ketua</SelectItem>
+                                    <SelectItem value="acc_ketua">5. Menunggu ACC Ketua</SelectItem>
+                                    <SelectItem value="proses_staf">6. Proses Staf &amp; Keuangan</SelectItem>
+                                    <SelectItem value="dana_tersedia">7. Dana Tersedia</SelectItem>
+                                    <SelectItem value="dicairkan">Dicairkan</SelectItem>
+                                    <SelectItem value="ditolak">Ditolak</SelectItem>
+                                </SelectContent>
+                            </Select>
+                        </div>
                     </div>
                     <Button type="submit" variant="outline" className="h-9">
                         Terapkan

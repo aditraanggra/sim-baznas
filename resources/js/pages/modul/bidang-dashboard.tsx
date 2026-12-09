@@ -15,7 +15,7 @@ interface RingkasanPkp {
 export default function BidangDashboard({ bidang, ringkasan }: { bidang: BidangInfo; ringkasan: RingkasanPkp | null }) {
     const { tahun_aktif } = usePage<SharedData>().props;
     const breadcrumbs: BreadcrumbItem[] = [
-        { title: 'Launcher', href: '/dashboard' },
+        { title: 'Beranda Modul', href: '/dashboard' },
         { title: bidang.nama, href: `/${bidang.kode}` },
     ];
 
@@ -35,7 +35,7 @@ export default function BidangDashboard({ bidang, ringkasan }: { bidang: BidangI
                             </Button>
                         ) : (
                             <Button asChild variant="outline" className="h-9">
-                                <Link href="/dashboard">Kembali ke Launcher</Link>
+                                <Link href="/dashboard">Kembali ke Beranda Modul</Link>
                             </Button>
                         )
                     }
@@ -64,19 +64,19 @@ export default function BidangDashboard({ bidang, ringkasan }: { bidang: BidangI
                         <div className="bg-card border-border rounded-2xl border p-5 text-sm">
                             <p className="text-foreground font-semibold">Modul Perencanaan, Keuangan dan Pelaporan</p>
                             <p className="text-muted-foreground mt-1">
-                                Penyusunan RKAT dan revisi tersedia melalui menu RKAT di sidebar. Pencatatan realisasi otomatis dan laporan PSAK 109 akan terhubung setelah modul transaksi Fase 1A aktif.
+                                Penyusunan RKAT dan revisi tersedia melalui menu RKAT di bilah samping. Pencatatan realisasi dan laporan keuangan akan terhubung otomatis dengan catatan transaksi harian.
                             </p>
                             <p className="text-muted-foreground mt-3 text-xs">
-                                Audit terakhir:{' '}
-                                {ringkasan.audit_terakhir ? new Date(ringkasan.audit_terakhir).toLocaleString('id-ID') : 'Belum ada catatan audit'}
+                                Pencatatan terakhir:{' '}
+                                {ringkasan.audit_terakhir ? new Date(ringkasan.audit_terakhir).toLocaleString('id-ID') : 'Belum ada riwayat aktivitas'}
                             </p>
                         </div>
                     </div>
                 ) : (
                     <EmptyState
-                        title={`Kerangka Modul ${bidang.nama} Siap`}
-                        description={`Fondasi otorisasi peran, master data, penomoran, dan berkas privat untuk bidang ${bidang.nama} sudah aktif. Layar operasional transaksi dibangun pada Fase 1A dan Fase 1B.`}
-                        actionLabel="Kembali ke Launcher"
+                        title={`Layanan Bidang ${bidang.nama} Sedang Disiapkan`}
+                        description={`Akses dasar dan struktur data untuk bidang ${bidang.nama} sudah aktif. Gunakan Beranda Modul untuk membuka bidang lain sesuai kewenangan Anda.`}
+                        actionLabel="Kembali ke Beranda Modul"
                         actionHref="/dashboard"
                     />
                 )}

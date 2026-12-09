@@ -20,9 +20,9 @@
 <body>
 @foreach ($bagian as $i => $b)
     <div @class(['pisah' => ! $loop->last])>
-        <h1>{{ $b['judul'] }}</h1>
+        <h1>{{ $b['judul_tampil'] ?? $b['judul'] }}</h1>
         @foreach (array_slice($b['kepala'], 1) as $k)
-            <p>{{ $k }}</p>
+            <p>{{ preg_replace('/ - Draft$/', ' - Draf', $k) }}</p>
         @endforeach
         <table>
             <thead>
@@ -57,7 +57,7 @@
     <div class="pisah"></div>
     <div>
         <h1>Konsolidasi Rincian Kegiatan 3 Bidang</h1>
-        <p>RKAT {{ $versi->tahun }} - {{ $versi->label() }} - {{ ucfirst($versi->status) }}</p>
+        <p>RKAT {{ $versi->tahun }} - {{ $versi->label() }} - {{ $versi->status === 'draft' ? 'Draf' : ucfirst($versi->status) }}</p>
         @foreach ($kegiatan_gabungan as $kelompok)
             <h2 style="font-size: 10pt; margin: 10pt 0 4pt;">{{ $kelompok['bidang_label'] }}</h2>
             <table>
@@ -74,7 +74,7 @@
                 <tbody>
                     @forelse ($kelompok['baris'] as $r)
                         <tr>
-                            <td>{{ $r['pos_kode'] }}</td>
+                            <td>{{ preg_replace('#^L\d(/LN)?/#', '', (string) $r['pos_kode']) }}</td>
                             <td>
                                 <strong>{{ $r['nama_kegiatan'] }}</strong><br>
                                 <span style="font-size: 7.5pt; color: #444;">{{ $r['pos_nama'] }}@if ($r['program_nama']) · Program: {{ $r['program_nama'] }}@endif</span>

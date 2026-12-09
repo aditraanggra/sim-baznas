@@ -25,7 +25,7 @@ class PetakanAliasRkat extends RkatAction
 
         $pos = PosAnggaran::findOrFail($data['pos_anggaran_id']);
         if ($pos->agregasi !== 'input_langsung') {
-            $this->gagal('pos_anggaran_id', "Pos {$pos->kode} dihitung sistem; pilih pos daun (BR-03).");
+            $this->gagal('pos_anggaran_id', "Pos {$pos->kode} dihitung sistem; pilih pos rincian yang dapat diisi langsung.");
         }
 
         return DB::transaction(function () use ($data, $pos) {

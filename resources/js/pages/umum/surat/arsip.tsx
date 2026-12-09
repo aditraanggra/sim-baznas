@@ -243,7 +243,7 @@ export default function ArsipSurat({ items, ringkasan, filter, jenis_list }: Pro
                                     <SelectItem value="semua">Semua Jenis Keluar</SelectItem>
                                     {jenis_list.map((j) => (
                                         <SelectItem key={j.id} value={String(j.id)}>
-                                            {j.kode} — {j.nama}
+                                            {j.kode} - {j.nama}
                                         </SelectItem>
                                     ))}
                                 </SelectContent>

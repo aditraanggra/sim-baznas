@@ -20,6 +20,7 @@ class DatabaseSeeder extends Seeder
             RkatSeeder::class,
             PerencanaanJembatanSeeder::class,
             AdministrasiSeeder::class,
+            AsetMasterSeeder::class,
             KategoriDokumenSeeder::class,
         ]);
     }

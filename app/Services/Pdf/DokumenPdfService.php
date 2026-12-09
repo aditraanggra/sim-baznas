@@ -12,10 +12,12 @@ class DokumenPdfService
 {
     public function siapkanData(array $data = [], array $opsi = []): array
     {
-        $kertas = strtolower((string) ($opsi['kertas'] ?? 'a4'));
+        $kertasMentah = $opsi['kertas'] ?? 'a4';
+        $kertas = is_array($kertasMentah) ? $kertasMentah : strtolower((string) $kertasMentah);
         $orientasi = strtolower((string) ($opsi['orientasi'] ?? ($kertas === 'a5' ? 'landscape' : 'portrait')));
         $tipografi = strtolower((string) ($opsi['tipografi'] ?? 'sans'));
         $qrPayload = $opsi['qr_payload'] ?? ($data['qr_payload'] ?? null);
+        $qrUkuran = max(120, (int) ($opsi['qr_ukuran'] ?? ($data['qr_ukuran'] ?? 180)));
 
         $kop = array_merge(config('sisfozis.kop_surat', []), $data['kop'] ?? []);
         $kop['logo_data_uri'] ??= $this->logoDataUri();
@@ -37,7 +39,7 @@ class DokumenPdfService
                 : (isset($data['cetak_ulang_ke']) ? (int) $data['cetak_ulang_ke'] : null),
             'qr_payload' => $qrPayload,
             'qr_label' => (string) ($opsi['qr_label'] ?? ($data['qr_label'] ?? 'Pindai QR untuk verifikasi keaslian dokumen')),
-            'qr_data_uri' => ! empty($qrPayload) ? QrCodeSvg::dataUri((string) $qrPayload) : null,
+            'qr_data_uri' => ! empty($qrPayload) ? QrCodeSvg::dataUri((string) $qrPayload, $qrUkuran) : null,
         ];
     }
 
@@ -51,12 +53,18 @@ class DokumenPdfService
         $konteks = $this->siapkanData($data, $opsi);
         $fontDefault = $konteks['tipografi'] === 'serif' ? 'DejaVu Serif' : 'DejaVu Sans';
 
-        return Pdf::loadView($view, $konteks)
-            ->setPaper($konteks['kertas'], $konteks['orientasi'])
-            ->setOption([
-                'defaultFont' => $fontDefault,
-                'isRemoteEnabled' => false,
-            ]);
+        $pdf = Pdf::loadView($view, $konteks);
+
+        if (is_array($konteks['kertas'])) {
+            $pdf->setPaper($konteks['kertas']);
+        } else {
+            $pdf->setPaper($konteks['kertas'], $konteks['orientasi']);
+        }
+
+        return $pdf->setOption([
+            'defaultFont' => $fontDefault,
+            'isRemoteEnabled' => false,
+        ]);
     }
 
     public function unduh(string $view, string $namaBerkas, array $data = [], array $opsi = []): Response
@@ -78,6 +86,7 @@ class DokumenPdfService
 
         if (file_exists($jalurLogo)) {
             $data = file_get_contents($jalurLogo);
+
             return 'data:image/png;base64,'.base64_encode($data);
         }
 
