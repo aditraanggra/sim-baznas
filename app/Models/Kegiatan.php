@@ -18,6 +18,9 @@ class Kegiatan extends Model
         'program_id',
         'kode',
         'nama',
+        'standar_nominal_min',
+        'standar_nominal_maks',
+        'keterangan_standar_bantuan',
         'aktif',
         'created_by',
     ];
@@ -26,6 +29,8 @@ class Kegiatan extends Model
     {
         return [
             'program_id' => 'integer',
+            'standar_nominal_min' => 'integer',
+            'standar_nominal_maks' => 'integer',
             'aktif' => 'boolean',
         ];
     }

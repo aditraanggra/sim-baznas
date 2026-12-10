@@ -110,14 +110,14 @@
         }
         .cb-box {
             display: inline-block;
-            width: 9pt;
-            height: 9pt;
-            border: 1pt solid #000000;
+            width: 10pt;
+            height: 10pt;
+            border: 0.9pt solid #000000;
             text-align: center;
-            line-height: 9pt;
-            font-size: 8pt;
+            line-height: 9.5pt;
+            font-size: 10.5pt;
             font-family: 'DejaVu Sans', sans-serif;
-            font-weight: bold;
+            font-weight: normal;
             vertical-align: middle;
             margin-right: 3pt;
             background-color: #ffffff;
@@ -279,6 +279,8 @@
         $dispKetuaSelesai = $disposisi->where('langkah', 5)->where('status', 'selesai')->last();
         $sudahKetua = $permohonan->nominal_disetujui !== null && ($permohonan->langkah_sekarang >= 6 || $permohonan->adalahDicairkan());
         $catatanKetua = trim((string) ($dispKetuaSelesai?->catatan ?? ''));
+
+        $ceklis = static fn (bool $aktif): string => $aktif ? '&#10004;' : '';
     @endphp
 
     <div class="kop-atas">
@@ -348,16 +350,16 @@
                     <td>
                         <table class="grid-cb">
                             <tr>
-                                <td style="width: 19%;"><span class="cb-box">@if($mataPencaharian === 'karyawan')&#10003;@endif</span><span class="cb-teks">Karyawan</span></td>
-                                <td style="width: 19%;"><span class="cb-box">@if($mataPencaharian === 'petani')&#10003;@endif</span><span class="cb-teks">Petani</span></td>
-                                <td style="width: 24%;"><span class="cb-box">@if($mataPencaharian === 'nelayan')&#10003;@endif</span><span class="cb-teks">Nelayan</span></td>
-                                <td style="width: 38%;" colspan="2"><span class="cb-box">@if($mataPencaharian === 'penyedia jasa')&#10003;@endif</span><span class="cb-teks">Penyedia Jasa</span></td>
+                                <td style="width: 19%;"><span class="cb-box">{!! $ceklis($mataPencaharian === 'karyawan') !!}</span><span class="cb-teks">Karyawan</span></td>
+                                <td style="width: 19%;"><span class="cb-box">{!! $ceklis($mataPencaharian === 'petani') !!}</span><span class="cb-teks">Petani</span></td>
+                                <td style="width: 24%;"><span class="cb-box">{!! $ceklis($mataPencaharian === 'nelayan') !!}</span><span class="cb-teks">Nelayan</span></td>
+                                <td style="width: 38%;" colspan="2"><span class="cb-box">{!! $ceklis($mataPencaharian === 'penyedia jasa') !!}</span><span class="cb-teks">Penyedia Jasa</span></td>
                             </tr>
                             <tr>
-                                <td><span class="cb-box">@if($mataPencaharian === 'pedagang')&#10003;@endif</span><span class="cb-teks">Pedagang</span></td>
-                                <td><span class="cb-box">@if($mataPencaharian === 'peternak')&#10003;@endif</span><span class="cb-teks">Peternak</span></td>
-                                <td><span class="cb-box">@if($mataPencaharian === 'buruh harian lepas')&#10003;@endif</span><span class="cb-teks">Buruh Harian Lepas</span></td>
-                                <td colspan="2"><span class="cb-box">@if($isMpLainnya)&#10003;@endif</span><span class="cb-teks">Lainnya</span><span class="garis-lainnya">{{ $teksMpLainnya }}</span></td>
+                                <td><span class="cb-box">{!! $ceklis($mataPencaharian === 'pedagang') !!}</span><span class="cb-teks">Pedagang</span></td>
+                                <td><span class="cb-box">{!! $ceklis($mataPencaharian === 'peternak') !!}</span><span class="cb-teks">Peternak</span></td>
+                                <td><span class="cb-box">{!! $ceklis($mataPencaharian === 'buruh harian lepas') !!}</span><span class="cb-teks">Buruh Harian Lepas</span></td>
+                                <td colspan="2"><span class="cb-box">{!! $ceklis($isMpLainnya) !!}</span><span class="cb-teks">Lainnya</span><span class="garis-lainnya">{{ $teksMpLainnya }}</span></td>
                             </tr>
                         </table>
                     </td>
@@ -368,11 +370,11 @@
                     <td>
                         <table class="grid-cb">
                             <tr>
-                                <td style="width: 19%;"><span class="cb-box">@if($isMakmur)&#10003;@endif</span><span class="cb-teks">Cianjur Makmur</span></td>
-                                <td style="width: 19%;"><span class="cb-box">@if($isCerdas)&#10003;@endif</span><span class="cb-teks">Cianjur Cerdas</span></td>
-                                <td style="width: 24%;"><span class="cb-box">@if($isTakwa)&#10003;@endif</span><span class="cb-teks">Cianjur Takwa</span></td>
-                                <td style="width: 19%;"><span class="cb-box">@if($isSehat)&#10003;@endif</span><span class="cb-teks">Cianjur Sehat</span></td>
-                                <td style="width: 19%;"><span class="cb-box">@if($isPeduli)&#10003;@endif</span><span class="cb-teks">Cianjur Peduli</span></td>
+                                <td style="width: 19%;"><span class="cb-box">{!! $ceklis($isMakmur) !!}</span><span class="cb-teks">Cianjur Makmur</span></td>
+                                <td style="width: 19%;"><span class="cb-box">{!! $ceklis($isCerdas) !!}</span><span class="cb-teks">Cianjur Cerdas</span></td>
+                                <td style="width: 24%;"><span class="cb-box">{!! $ceklis($isTakwa) !!}</span><span class="cb-teks">Cianjur Takwa</span></td>
+                                <td style="width: 19%;"><span class="cb-box">{!! $ceklis($isSehat) !!}</span><span class="cb-teks">Cianjur Sehat</span></td>
+                                <td style="width: 19%;"><span class="cb-box">{!! $ceklis($isPeduli) !!}</span><span class="cb-teks">Cianjur Peduli</span></td>
                             </tr>
                         </table>
                     </td>
@@ -383,16 +385,16 @@
                     <td>
                         <table class="grid-cb">
                             <tr>
-                                <td style="width: 19%;"><span class="cb-box">@if($cbZakat)&#10003;@endif</span><span class="cb-teks">Zakat</span></td>
-                                <td style="width: 19%;"><span class="cb-box">@if($cbZakatUpz)&#10003;@endif</span><span class="cb-teks">Zakat Via UPZ</span></td>
-                                <td style="width: 24%;"><span class="cb-box">@if($cbCsr)&#10003;@endif</span><span class="cb-teks">CSR</span></td>
-                                <td style="width: 19%;"><span class="cb-box">@if($cbDskl)&#10003;@endif</span><span class="cb-teks">DSKL</span></td>
-                                <td style="width: 19%;"><span class="cb-box">@if($cbDsklUpz)&#10003;@endif</span><span class="cb-teks">DSKL via UPZ</span></td>
+                                <td style="width: 19%;"><span class="cb-box">{!! $ceklis($cbZakat) !!}</span><span class="cb-teks">Zakat</span></td>
+                                <td style="width: 19%;"><span class="cb-box">{!! $ceklis($cbZakatUpz) !!}</span><span class="cb-teks">Zakat Via UPZ</span></td>
+                                <td style="width: 24%;"><span class="cb-box">{!! $ceklis($cbCsr) !!}</span><span class="cb-teks">CSR</span></td>
+                                <td style="width: 19%;"><span class="cb-box">{!! $ceklis($cbDskl) !!}</span><span class="cb-teks">DSKL</span></td>
+                                <td style="width: 19%;"><span class="cb-box">{!! $ceklis($cbDsklUpz) !!}</span><span class="cb-teks">DSKL via UPZ</span></td>
                             </tr>
                             <tr>
-                                <td><span class="cb-box">@if($cbInfakTerikat)&#10003;@endif</span><span class="cb-teks">Infak Terikat</span></td>
-                                <td><span class="cb-box">@if($cbInfakUpz)&#10003;@endif</span><span class="cb-teks">Infak Via UPZ</span></td>
-                                <td colspan="3"><span class="cb-box">@if($cbInfakTidakTerikat)&#10003;@endif</span><span class="cb-teks">Infak Tidak Terikat</span></td>
+                                <td><span class="cb-box">{!! $ceklis($cbInfakTerikat) !!}</span><span class="cb-teks">Infak Terikat</span></td>
+                                <td><span class="cb-box">{!! $ceklis($cbInfakUpz) !!}</span><span class="cb-teks">Infak Via UPZ</span></td>
+                                <td colspan="3"><span class="cb-box">{!! $ceklis($cbInfakTidakTerikat) !!}</span><span class="cb-teks">Infak Tidak Terikat</span></td>
                             </tr>
                         </table>
                     </td>
@@ -403,16 +405,16 @@
                     <td>
                         <table class="grid-cb">
                             <tr>
-                                <td style="width: 19%;"><span class="cb-box">@if($asnafKode === 'FAKIR')&#10003;@endif</span><span class="cb-teks">Fakir</span></td>
-                                <td style="width: 19%;"><span class="cb-box">@if($asnafKode === 'MISKIN')&#10003;@endif</span><span class="cb-teks">Miskin</span></td>
-                                <td style="width: 24%;"><span class="cb-box">@if($asnafKode === 'AMIL')&#10003;@endif</span><span class="cb-teks">Amil</span></td>
-                                <td style="width: 19%;"><span class="cb-box">@if(in_array($asnafKode, ['MUALAF', 'MUALLAF'], true))&#10003;@endif</span><span class="cb-teks">Muallaf</span></td>
-                                <td style="width: 19%;"><span class="cb-box">@if(in_array($asnafKode, ['RIQOB', 'RIQAB'], true))&#10003;@endif</span><span class="cb-teks">Riqab</span></td>
+                                <td style="width: 19%;"><span class="cb-box">{!! $ceklis($asnafKode === 'FAKIR') !!}</span><span class="cb-teks">Fakir</span></td>
+                                <td style="width: 19%;"><span class="cb-box">{!! $ceklis($asnafKode === 'MISKIN') !!}</span><span class="cb-teks">Miskin</span></td>
+                                <td style="width: 24%;"><span class="cb-box">{!! $ceklis($asnafKode === 'AMIL') !!}</span><span class="cb-teks">Amil</span></td>
+                                <td style="width: 19%;"><span class="cb-box">{!! $ceklis(in_array($asnafKode, ['MUALAF', 'MUALLAF'], true)) !!}</span><span class="cb-teks">Muallaf</span></td>
+                                <td style="width: 19%;"><span class="cb-box">{!! $ceklis(in_array($asnafKode, ['RIQOB', 'RIQAB'], true)) !!}</span><span class="cb-teks">Riqab</span></td>
                             </tr>
                             <tr>
-                                <td><span class="cb-box">@if($asnafKode === 'GHARIMIN')&#10003;@endif</span><span class="cb-teks">Gharimin</span></td>
-                                <td><span class="cb-box">@if($asnafKode === 'FISABILILLAH')&#10003;@endif</span><span class="cb-teks">Fisabilillah</span></td>
-                                <td colspan="3"><span class="cb-box">@if($asnafKode === 'IBNU_SABIL')&#10003;@endif</span><span class="cb-teks">Ibnu Sabil</span></td>
+                                <td><span class="cb-box">{!! $ceklis($asnafKode === 'GHARIMIN') !!}</span><span class="cb-teks">Gharimin</span></td>
+                                <td><span class="cb-box">{!! $ceklis($asnafKode === 'FISABILILLAH') !!}</span><span class="cb-teks">Fisabilillah</span></td>
+                                <td colspan="3"><span class="cb-box">{!! $ceklis($asnafKode === 'IBNU_SABIL') !!}</span><span class="cb-teks">Ibnu Sabil</span></td>
                             </tr>
                         </table>
                     </td>

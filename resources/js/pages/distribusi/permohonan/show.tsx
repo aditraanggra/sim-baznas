@@ -18,11 +18,19 @@ import * as React from 'react';
 interface PenerimaManfaatRow {
     id: number;
     mustahik_id: number;
+    jenis?: string;
     nama: string;
     nik_masked: string | null;
     alamat: string | null;
+    alamat_domisili?: string | null;
+    alamat_usaha?: string | null;
     desa: string | null;
     kecamatan: string | null;
+    penanggung_jawab?: string | null;
+    nik_pj_masked?: string | null;
+    jenis_kelamin_pj?: string | null;
+    alamat_pj?: string | null;
+    wilayah_pj?: string;
 }
 
 type RiwayatUtamaData = {
@@ -49,18 +57,39 @@ interface Props {
         mustahik_id: number;
         mustahik: string | null;
         mustahik_kode: string | null;
+        mustahik_jenis?: string;
         mustahik_telepon: string | null;
         mustahik_wilayah: string;
+        mustahik_alamat?: string | null;
+        mustahik_alamat_domisili?: string | null;
+        mustahik_alamat_usaha?: string | null;
+        mustahik_penanggung_jawab?: string | null;
+        mustahik_nik_pj_masked?: string | null;
+        mustahik_jenis_kelamin_pj?: string | null;
+        mustahik_alamat_pj?: string | null;
+        mustahik_wilayah_pj?: string;
+        pemohon_id?: number | null;
+        pemohon_user_id?: number | null;
+        pemohon_user_nama?: string | null;
         pemohon_sama_mustahik: boolean;
         pemohon_nama: string | null;
         pemohon_telepon: string | null;
         pemohon_hubungan: string | null;
         pemohon_alamat: string | null;
+        pemohon_wilayah?: string;
+        pemohon_penanggung_jawab?: string | null;
+        pemohon_nik_pj_masked?: string | null;
+        pemohon_jenis_kelamin_pj?: string | null;
+        pemohon_alamat_pj?: string | null;
+        pemohon_wilayah_pj?: string;
         rekomendasi?: string | null;
         program_id: number;
         program: string | null;
         kegiatan_id: number | null;
         kegiatan: string | null;
+        kegiatan_standar_min?: number | null;
+        kegiatan_standar_maks?: number | null;
+        kegiatan_standar_keterangan?: string | null;
         sub_bidang: string;
         sumber_dana_id: number | null;
         sumber_dana: string | null;
@@ -123,7 +152,15 @@ interface Props {
     staf_list: { id: number; name: string }[];
     penyaluran: { id: number; nomor: string | null; status: string } | null;
     program_list: { id: number; kode: string; nama: string; sub_bidang: string | null }[];
-    kegiatan_list: { id: number; program_id: number; kode: string; nama: string }[];
+    kegiatan_list: {
+        id: number;
+        program_id: number;
+        kode: string;
+        nama: string;
+        standar_nominal_min?: number | null;
+        standar_nominal_maks?: number | null;
+        keterangan_standar_bantuan?: string | null;
+    }[];
     asnaf_list: { id: number; kode: string; nama: string }[];
     sumber_dana_list: {
         id: number;
@@ -140,6 +177,7 @@ interface Props {
     bisa_lihat_saldo_dana?: boolean;
     peran_user: string[];
     bisa_rollback?: boolean;
+    bisa_ubah_detail?: boolean;
     opsi_rollback?: { status_kode: string; langkah: number; label: string }[];
     catatan_rollback_terakhir?: string | null;
 }
@@ -161,6 +199,25 @@ const LABEL_WAKA: Record<string, string> = {
     waka_4: 'Wakil Ketua IV (SDM & Umum)',
 };
 
+function labelNominalDisposisi(d: Props['disposisi'][number]): string | null {
+    if (d.nominal_usulan === null || d.nominal_usulan <= 0) {
+        return null;
+    }
+    if (d.status === 'dikembalikan' || d.instruksi?.startsWith('Rollback dari ')) {
+        return null;
+    }
+    if (d.langkah === 4 && (!d.status_dari || d.status_dari === 'asesmen')) {
+        return 'Rekomendasi Asesmen';
+    }
+    if (d.langkah === 5 && (!d.status_dari || d.status_dari === 'disposisi_waka')) {
+        return 'Usulan Waka';
+    }
+    if (d.langkah === 6 && (!d.status_dari || d.status_dari === 'acc_ketua')) {
+        return 'ACC Ketua';
+    }
+    return null;
+}
+
 export default function PermohonanShow({
     permohonan,
     penerima_manfaat_list,
@@ -180,6 +237,7 @@ export default function PermohonanShow({
     bisa_lihat_saldo_dana = false,
     peran_user,
     bisa_rollback = false,
+    bisa_ubah_detail = false,
     opsi_rollback = [],
     catatan_rollback_terakhir = null,
 }: Props) {
@@ -192,14 +250,15 @@ export default function PermohonanShow({
         { title: permohonan.nomor, href: `/distribusi/permohonan/${permohonan.id}` },
     ];
 
-    const nominalUsulanWaka = React.useMemo(
+    const disposisiWakaTerakhir = React.useMemo(
         () =>
             [...disposisi]
                 .reverse()
-                .find((d) => d.langkah === 5 && (!d.status_dari || d.status_dari === 'disposisi_waka') && d.nominal_usulan !== null)
-                ?.nominal_usulan ?? null,
+                .find((d) => d.langkah === 5 && (!d.status_dari || d.status_dari === 'disposisi_waka') && d.nominal_usulan !== null) ?? null,
         [disposisi],
     );
+    const nominalUsulanWaka = disposisiWakaTerakhir?.nominal_usulan ?? null;
+    const arahanWaka = disposisiWakaTerakhir?.instruksi?.trim() || disposisiWakaTerakhir?.catatan?.trim() || null;
 
     const nominalUsulanAsesmen = React.useMemo(
         () => [...disposisi].reverse().find((d) => d.langkah === 4 && d.nominal_usulan !== null)?.nominal_usulan ?? null,
@@ -215,7 +274,7 @@ export default function PermohonanShow({
         asnaf_id: string;
         waka_tujuan_peran: string;
         nominal_usulan: number;
-        nominal_disetujui: number;
+        nominal_disetujui: number | null;
         nominal_realisasi: number;
         tanggal_realisasi: string;
         penerima_bantuan_tipe: 'penerima_manfaat' | 'pemohon' | 'orang_lain';
@@ -237,7 +296,7 @@ export default function PermohonanShow({
         asnaf_id: permohonan.asnaf_id ? String(permohonan.asnaf_id) : '',
         waka_tujuan_peran: permohonan.waka_tujuan_peran || 'waka_2',
         nominal_usulan: nominalUsulanWaka ?? nominalUsulanAsesmen ?? permohonan.nominal_diajukan ?? 0,
-        nominal_disetujui: permohonan.nominal_disetujui ?? nominalUsulanWaka ?? permohonan.nominal_diajukan ?? 0,
+        nominal_disetujui: permohonan.nominal_disetujui ?? null,
         nominal_realisasi: permohonan.nominal_realisasi ?? permohonan.nominal_disetujui ?? permohonan.nominal_diajukan ?? 0,
         tanggal_realisasi: new Date().toISOString().slice(0, 10),
         penerima_bantuan_tipe: permohonan.jenis_pemohon === 'lembaga' ? 'pemohon' : 'penerima_manfaat',
@@ -269,7 +328,7 @@ export default function PermohonanShow({
             asnaf_id: permohonan.asnaf_id ? String(permohonan.asnaf_id) : '',
             waka_tujuan_peran: permohonan.waka_tujuan_peran || 'waka_2',
             nominal_usulan: nominalUsulanWaka ?? nominalUsulanAsesmen ?? permohonan.nominal_diajukan ?? 0,
-            nominal_disetujui: permohonan.nominal_disetujui ?? nominalUsulanWaka ?? permohonan.nominal_diajukan ?? 0,
+            nominal_disetujui: permohonan.nominal_disetujui ?? null,
             nominal_realisasi: permohonan.nominal_realisasi ?? permohonan.nominal_disetujui ?? permohonan.nominal_diajukan ?? 0,
             petugas_lapangan_id: permohonan.petugas_lapangan_id ? String(permohonan.petugas_lapangan_id) : '',
             catatan_asesmen: permohonan.catatan_asesmen ?? '',
@@ -361,7 +420,7 @@ export default function PermohonanShow({
             kegiatan_id: data.kegiatan_id || null,
             asnaf_id: wajibAsnaf ? data.asnaf_id || null : null,
             nominal_usulan: data.nominal_usulan > 0 ? data.nominal_usulan : null,
-            nominal_disetujui: data.nominal_disetujui > 0 ? data.nominal_disetujui : null,
+            nominal_disetujui: data.nominal_disetujui && data.nominal_disetujui > 0 ? data.nominal_disetujui : null,
             nominal_realisasi: data.nominal_realisasi > 0 ? data.nominal_realisasi : null,
         }));
         formLangkah.post(route('distribusi.permohonan.proses-langkah', permohonan.id), {
@@ -411,6 +470,14 @@ export default function PermohonanShow({
                                     <span>Lembar Disposisi PDF</span>
                                 </a>
                             </Button>
+                            {bisa_ubah_detail && permohonan.status_kode !== 'revisi_pelayanan' && (
+                                <Button asChild variant="outline" className="h-9 gap-1.5">
+                                    <Link href={route('distribusi.permohonan.edit', permohonan.id)}>
+                                        <Pencil className="h-4 w-4" aria-hidden="true" />
+                                        <span>Ubah Data</span>
+                                    </Link>
+                                </Button>
+                            )}
                             {bisa_rollback && opsi_rollback.length > 0 && (
                                 <Button type="button" variant="outline" className="h-9 gap-1.5" onClick={bukaDialogRollback}>
                                     <RotateCcw className="h-4 w-4" aria-hidden="true" />
@@ -420,7 +487,7 @@ export default function PermohonanShow({
                             {!selesai && punyaPeran(['ketua', 'waka_1', 'waka_2', 'waka_3', 'waka_4', 'kabag_pendis_pendag', 'pelayanan_mustahik', 'admin']) && (
                                 <Button type="button" variant="destructive" className="h-9 gap-1.5" onClick={() => setDialogTolak(true)}>
                                     <Ban className="h-4 w-4" aria-hidden="true" />
-                                    <span>Tolak</span>
+                                    <span>Tidak Setujui</span>
                                 </Button>
                             )}
                         </div>
@@ -506,19 +573,44 @@ export default function PermohonanShow({
                                 </div>
                                 <div>
                                     <dt className="text-muted-foreground text-xs">
-                                        Pemohon ({permohonan.jenis_pemohon === 'lembaga' ? 'Lembaga' : 'Perorangan'})
+                                        Pemohon (
+                                        {permohonan.jenis_pemohon === 'lembaga'
+                                            ? 'Lembaga'
+                                            : permohonan.jenis_pemohon === 'kegiatan_baznas'
+                                              ? 'Kegiatan BAZNAS'
+                                              : 'Perorangan'}
+                                        )
                                     </dt>
                                     <dd className="text-foreground mt-0.5 font-medium">
-                                        {permohonan.pemohon_nama ?? permohonan.mustahik ?? '-'}
+                                        {permohonan.jenis_pemohon === 'kegiatan_baznas'
+                                            ? (permohonan.pemohon_user_nama ?? permohonan.pemohon_nama ?? '-')
+                                            : (permohonan.pemohon_nama ?? permohonan.mustahik ?? '-')}
                                         {permohonan.pemohon_hubungan ? ` (${permohonan.pemohon_hubungan})` : ''}
                                     </dd>
-                                    <dd className="text-muted-foreground text-xs">{permohonan.pemohon_telepon ?? permohonan.mustahik_telepon ?? '-'}</dd>
-                                    {permohonan.pemohon_alamat && (
-                                        <dd className="text-muted-foreground mt-0.5 text-xs">{permohonan.pemohon_alamat}</dd>
+                                    {permohonan.jenis_pemohon !== 'kegiatan_baznas' && (
+                                        <>
+                                            <dd className="text-muted-foreground text-xs">
+                                                {permohonan.pemohon_telepon ?? permohonan.mustahik_telepon ?? '-'}
+                                            </dd>
+                                            {(permohonan.pemohon_alamat || permohonan.pemohon_wilayah) && (
+                                                <dd className="text-muted-foreground mt-0.5 text-xs">
+                                                    {[permohonan.pemohon_alamat, permohonan.pemohon_wilayah].filter(Boolean).join(' · ')}
+                                                </dd>
+                                            )}
+                                            {permohonan.jenis_pemohon === 'lembaga' && permohonan.pemohon_penanggung_jawab && (
+                                                <dd className="text-muted-foreground mt-0.5 text-xs">
+                                                    Ketua / PJ: {permohonan.pemohon_penanggung_jawab}
+                                                    {permohonan.pemohon_nik_pj_masked ? ` (${permohonan.pemohon_nik_pj_masked})` : ''}
+                                                </dd>
+                                            )}
+                                        </>
                                     )}
                                 </div>
                                 <div>
-                                    <dt className="text-muted-foreground text-xs">Penerima Manfaat ({permohonan.jumlah_pm} orang)</dt>
+                                    <dt className="text-muted-foreground text-xs">
+                                        Penerima Manfaat ({permohonan.jumlah_pm}{' '}
+                                        {permohonan.mustahik_jenis === 'lembaga' ? 'penerima / lembaga' : 'orang'})
+                                    </dt>
                                     <dd className="text-foreground mt-0.5 font-medium">
                                         <Link href={route('distribusi.mustahik.show', permohonan.mustahik_id)} className="text-primary hover:underline">
                                             {permohonan.mustahik ?? '-'}
@@ -526,6 +618,20 @@ export default function PermohonanShow({
                                         {permohonan.jumlah_pm > 1 && ` + ${permohonan.jumlah_pm - 1} lainnya`}
                                     </dd>
                                     <dd className="text-muted-foreground text-xs">{permohonan.mustahik_wilayah || '-'}</dd>
+                                    {permohonan.mustahik_alamat_domisili && (
+                                        <dd className="text-muted-foreground mt-0.5 text-xs">
+                                            Domisili: {permohonan.mustahik_alamat_domisili}
+                                        </dd>
+                                    )}
+                                    {permohonan.mustahik_alamat_usaha && (
+                                        <dd className="text-muted-foreground mt-0.5 text-xs">Usaha: {permohonan.mustahik_alamat_usaha}</dd>
+                                    )}
+                                    {permohonan.mustahik_jenis === 'lembaga' && permohonan.mustahik_penanggung_jawab && (
+                                        <dd className="text-muted-foreground mt-0.5 text-xs">
+                                            Ketua / PJ: {permohonan.mustahik_penanggung_jawab}
+                                            {permohonan.mustahik_nik_pj_masked ? ` (${permohonan.mustahik_nik_pj_masked})` : ''}
+                                        </dd>
+                                    )}
                                 </div>
                                 <div>
                                     <dt className="text-muted-foreground text-xs">Mata Pencaharian</dt>
@@ -582,7 +688,7 @@ export default function PermohonanShow({
 
                             {permohonan.alasan_tolak && (
                                 <div className="border-destructive/30 bg-destructive-soft text-destructive rounded-xl border p-3.5 text-sm">
-                                    <p className="text-xs font-semibold">Alasan Penolakan</p>
+                                    <p className="text-xs font-semibold">Alasan Tidak Disetujui</p>
                                     <p className="mt-1 font-medium">{permohonan.alasan_tolak}</p>
                                 </div>
                             )}
@@ -598,10 +704,10 @@ export default function PermohonanShow({
                                     <table className="w-full text-left text-xs">
                                         <thead className="bg-surface-subtle text-muted-foreground border-b">
                                             <tr>
-                                                <th className="px-3 py-2 font-medium">Nama</th>
-                                                <th className="px-3 py-2 font-medium">NIK</th>
+                                                <th className="px-3 py-2 font-medium">Nama &amp; Jenis</th>
+                                                <th className="px-3 py-2 font-medium">NIK / PJ</th>
                                                 <th className="px-3 py-2 font-medium">Wilayah</th>
-                                                <th className="px-3 py-2 font-medium">Alamat</th>
+                                                <th className="px-3 py-2 font-medium">Alamat &amp; Domisili / Usaha</th>
                                             </tr>
                                         </thead>
                                         <tbody className="divide-border divide-y">
@@ -611,12 +717,31 @@ export default function PermohonanShow({
                                                         <Link href={route('distribusi.mustahik.show', pm.mustahik_id)} className="text-primary hover:underline">
                                                             {pm.nama}
                                                         </Link>
+                                                        <p className="text-muted-foreground text-[11px] font-normal">
+                                                            {pm.jenis === 'lembaga' ? 'Lembaga' : 'Perorangan'}
+                                                        </p>
                                                     </td>
-                                                    <td className="px-3 py-2 tabular-nums">{pm.nik_masked ?? '-'}</td>
+                                                    <td className="px-3 py-2 tabular-nums">
+                                                        <p>{pm.nik_masked ?? '-'}</p>
+                                                        {pm.jenis === 'lembaga' && pm.penanggung_jawab && (
+                                                            <p className="text-muted-foreground text-[11px]">
+                                                                PJ: {pm.penanggung_jawab}
+                                                                {pm.nik_pj_masked ? ` (${pm.nik_pj_masked})` : ''}
+                                                            </p>
+                                                        )}
+                                                    </td>
                                                     <td className="px-3 py-2">
                                                         {[pm.desa, pm.kecamatan].filter(Boolean).join(', ') || '-'}
                                                     </td>
-                                                    <td className="px-3 py-2">{pm.alamat ?? '-'}</td>
+                                                    <td className="px-3 py-2">
+                                                        <p>{pm.alamat ?? '-'}</p>
+                                                        {pm.alamat_domisili && (
+                                                            <p className="text-muted-foreground text-[11px]">Domisili: {pm.alamat_domisili}</p>
+                                                        )}
+                                                        {pm.alamat_usaha && (
+                                                            <p className="text-muted-foreground text-[11px]">Usaha: {pm.alamat_usaha}</p>
+                                                        )}
+                                                    </td>
                                                 </tr>
                                             ))}
                                         </tbody>
@@ -683,8 +808,8 @@ export default function PermohonanShow({
                                 description={
                                     permohonan.status_kode === 'ditolak'
                                         ? bisa_rollback
-                                            ? 'Permohonan ini berstatus ditolak. Anda masih dapat membukanya kembali ke tahap sebelumnya lewat tombol Kembalikan Tahap di kanan atas.'
-                                            : 'Permohonan sudah ditutup dengan status ditolak.'
+                                            ? 'Permohonan ini berstatus tidak disetujui. Anda masih dapat membukanya kembali ke tahap sebelumnya lewat tombol Kembalikan Tahap di kanan atas.'
+                                            : 'Permohonan sudah ditutup dengan status tidak disetujui.'
                                         : 'Bantuan sudah dicairkan dan masuk ke rekap realisasi.'
                                 }
                             />
@@ -1008,39 +1133,136 @@ export default function PermohonanShow({
                                 )}
 
                                 {/* Tahap 4: Wakil Ketua */}
-                                {permohonan.status_kode === 'disposisi_waka' && (
-                                    <>
-                                        <div className="space-y-1.5">
-                                            <Label htmlFor="w-nominal">Usulan Besaran Bantuan</Label>
-                                            <InputRupiah
-                                                id="w-nominal"
-                                                value={formLangkah.data.nominal_usulan}
-                                                onChange={(v) => formLangkah.setData('nominal_usulan', v)}
-                                            />
-                                        </div>
-                                        <div className="space-y-1.5">
-                                            <Label htmlFor="w-instruksi">Arahan Disposisi ke Ketua</Label>
-                                            <Input
-                                                id="w-instruksi"
-                                                value={formLangkah.data.instruksi}
-                                                onChange={(e) => formLangkah.setData('instruksi', e.target.value)}
-                                                placeholder="Mohon persetujuan Ketua..."
-                                                className="h-9"
-                                            />
-                                        </div>
-                                    </>
-                                )}
+                                {permohonan.status_kode === 'disposisi_waka' && (() => {
+                                    const kegiatanAktif = kegiatan_list.find((k) => k.id === permohonan.kegiatan_id);
+                                    const standarMin = kegiatanAktif?.standar_nominal_min ?? permohonan.kegiatan_standar_min ?? null;
+                                    const standarMaks = kegiatanAktif?.standar_nominal_maks ?? permohonan.kegiatan_standar_maks ?? null;
+                                    const standarKet = kegiatanAktif?.keterangan_standar_bantuan ?? permohonan.kegiatan_standar_keterangan ?? null;
+                                    const adaStandar = standarMin !== null || standarMaks !== null || Boolean(standarKet);
+                                    const nominalUsulanSaatIni = formLangkah.data.nominal_usulan;
+                                    const diLuarStandar =
+                                        nominalUsulanSaatIni > 0 &&
+                                        ((standarMin !== null && nominalUsulanSaatIni < standarMin) ||
+                                            (standarMaks !== null && nominalUsulanSaatIni > standarMaks));
+
+                                    return (
+                                        <>
+                                            <div className="border-border bg-surface-subtle space-y-2 rounded-xl border p-3.5 text-xs">
+                                                <div className="flex flex-wrap items-center justify-between gap-2">
+                                                    <p className="text-foreground font-semibold">Acuan Standar Bantuan (SOP Penyaluran)</p>
+                                                    <span className="bg-primary-soft text-primary rounded px-2 py-0.5 text-[11px] font-medium">
+                                                        {permohonan.kegiatan ?? 'Kegiatan belum dipilih'}
+                                                    </span>
+                                                </div>
+
+                                                {adaStandar ? (
+                                                    <div className="space-y-1">
+                                                        {(standarMin !== null || standarMaks !== null) && (
+                                                            <p className="text-foreground font-medium tabular-nums">
+                                                                Rentang Nominal:{' '}
+                                                                {standarMin !== null && standarMaks !== null
+                                                                    ? `${formatRupiah(standarMin)} - ${formatRupiah(standarMaks)}`
+                                                                    : standarMin !== null
+                                                                      ? `Minimal ${formatRupiah(standarMin)}`
+                                                                      : `Maksimal ${formatRupiah(standarMaks ?? 0)}`}
+                                                            </p>
+                                                        )}
+                                                        {standarKet && <p className="text-muted-foreground whitespace-pre-line">{standarKet}</p>}
+                                                    </div>
+                                                ) : (
+                                                    <p className="text-muted-foreground">
+                                                        Standar nominal SOP untuk kegiatan ini belum ditetapkan di Pengaturan &gt; Data Referensi.
+                                                    </p>
+                                                )}
+                                            </div>
+
+                                            {diLuarStandar && (
+                                                <div className="border-warning/40 bg-warning-soft text-warning flex items-start gap-2 rounded-xl border p-3 text-xs">
+                                                    <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+                                                    <div>
+                                                        <p className="font-semibold">Di Luar Rentang Standar SOP</p>
+                                                        <p className="mt-0.5">
+                                                            Nominal usulan berada di luar acuan standar bantuan kegiatan. Anda tetap dapat melanjutkan dengan mencantumkan alasan di arahan disposisi.
+                                                        </p>
+                                                    </div>
+                                                </div>
+                                            )}
+
+                                            <div className="space-y-1.5">
+                                                <Label htmlFor="w-nominal">Usulan Besaran Bantuan</Label>
+                                                <InputRupiah
+                                                    id="w-nominal"
+                                                    value={formLangkah.data.nominal_usulan}
+                                                    onChange={(v) => formLangkah.setData('nominal_usulan', v)}
+                                                />
+                                            </div>
+                                            <div className="space-y-1.5">
+                                                <Label htmlFor="w-instruksi">Arahan Disposisi ke Ketua</Label>
+                                                <Input
+                                                    id="w-instruksi"
+                                                    value={formLangkah.data.instruksi}
+                                                    onChange={(e) => formLangkah.setData('instruksi', e.target.value)}
+                                                    placeholder="Mohon persetujuan Ketua..."
+                                                    className="h-9"
+                                                />
+                                            </div>
+                                        </>
+                                    );
+                                })()}
 
                                 {/* Tahap 5: ACC Ketua */}
                                 {permohonan.status_kode === 'acc_ketua' && (
                                     <>
+                                        {disposisiWakaTerakhir && (
+                                            <div className="border-border bg-surface-subtle space-y-2.5 rounded-xl border p-3.5">
+                                                <div className="flex flex-wrap items-center justify-between gap-2">
+                                                    <div>
+                                                        <p className="text-muted-foreground text-xs font-medium">Usulan Bantuan Wakil Ketua</p>
+                                                        <p className="text-foreground mt-0.5 text-base font-semibold tabular-nums">
+                                                            {formatRupiah(disposisiWakaTerakhir.nominal_usulan ?? 0)}
+                                                        </p>
+                                                    </div>
+                                                    {nominalUsulanWaka !== null && nominalUsulanWaka > 0 && (
+                                                        <Button
+                                                            type="button"
+                                                            variant="outline"
+                                                            size="sm"
+                                                            className="h-8 text-xs"
+                                                            onClick={() => {
+                                                                formLangkah.setData('nominal_disetujui', nominalUsulanWaka);
+                                                                if (formLangkah.errors.nominal_disetujui) {
+                                                                    formLangkah.clearErrors('nominal_disetujui');
+                                                                }
+                                                            }}
+                                                        >
+                                                            Pakai Usulan Waka
+                                                        </Button>
+                                                    )}
+                                                </div>
+                                                {arahanWaka && (
+                                                    <div className="border-border border-t pt-2 text-xs">
+                                                        <p className="text-muted-foreground font-medium">Arahan Wakil Ketua</p>
+                                                        <p className="text-foreground mt-0.5 whitespace-pre-line">{arahanWaka}</p>
+                                                    </div>
+                                                )}
+                                            </div>
+                                        )}
                                         <div className="grid gap-3 sm:grid-cols-2">
                                             <div className="space-y-1.5">
-                                                <Label htmlFor="c-nominal">Nominal ACC Ketua</Label>
+                                                <Label htmlFor="c-nominal">
+                                                    Nominal ACC Ketua <span className="text-destructive ml-0.5">*</span>
+                                                </Label>
                                                 <InputRupiah
                                                     id="c-nominal"
                                                     value={formLangkah.data.nominal_disetujui}
-                                                    onChange={(v) => formLangkah.setData('nominal_disetujui', v)}
+                                                    onChange={(v) => {
+                                                        formLangkah.setData('nominal_disetujui', v > 0 ? v : null);
+                                                        if (formLangkah.errors.nominal_disetujui) {
+                                                            formLangkah.clearErrors('nominal_disetujui');
+                                                        }
+                                                    }}
+                                                    placeholder="Masukkan nominal..."
+                                                    error={formLangkah.errors.nominal_disetujui}
                                                 />
                                             </div>
                                             <div className="space-y-1.5">
@@ -1353,23 +1575,31 @@ export default function PermohonanShow({
                                     <EmptyState title="Belum Ada Disposisi" description="Catatan disposisi akan tampil di sini." />
                                 ) : (
                                     <div className="divide-border divide-y text-sm">
-                                        {disposisi.map((d) => (
-                                            <div key={d.id} className="py-3 first:pt-1 last:pb-0">
-                                                <div className="flex flex-wrap items-center justify-between gap-2">
-                                                    <div className="flex flex-wrap items-center gap-2">
-                                                        <span className="font-medium">
-                                                            Tahap {d.langkah}: {d.dari} ke {d.ke}
-                                                        </span>
-                                                        {d.status === 'dikembalikan' && (
-                                                            <StatusBadge status="dibatalkan" variant="warning" label="Dikembalikan" />
-                                                        )}
+                                        {disposisi.map((d) => {
+                                            const labelNominal = labelNominalDisposisi(d);
+                                            return (
+                                                <div key={d.id} className="py-3 first:pt-1 last:pb-0">
+                                                    <div className="flex flex-wrap items-center justify-between gap-2">
+                                                        <div className="flex flex-wrap items-center gap-2">
+                                                            <span className="font-medium">
+                                                                Tahap {d.langkah}: {d.dari} ke {d.ke}
+                                                            </span>
+                                                            {d.status === 'dikembalikan' && (
+                                                                <StatusBadge status="dibatalkan" variant="warning" label="Dikembalikan" />
+                                                            )}
+                                                        </div>
+                                                        <span className="text-muted-foreground text-xs">{d.waktu}</span>
                                                     </div>
-                                                    <span className="text-muted-foreground text-xs">{d.waktu}</span>
+                                                    {labelNominal && (
+                                                        <p className="text-foreground mt-1 text-xs font-medium tabular-nums">
+                                                            {labelNominal}: <span className="font-semibold">{formatRupiah(d.nominal_usulan!)}</span>
+                                                        </p>
+                                                    )}
+                                                    {d.instruksi && <p className="text-muted-foreground mt-1 text-xs">{d.instruksi}</p>}
+                                                    {d.catatan && <p className="text-foreground mt-0.5 text-xs">Catatan: {d.catatan}</p>}
                                                 </div>
-                                                {d.instruksi && <p className="text-muted-foreground mt-1 text-xs">{d.instruksi}</p>}
-                                                {d.catatan && <p className="text-foreground mt-0.5 text-xs">Catatan: {d.catatan}</p>}
-                                            </div>
-                                        ))}
+                                            );
+                                        })}
                                     </div>
                                 )}
                             </TabsContent>
@@ -1520,12 +1750,12 @@ export default function PermohonanShow({
                 <Dialog open={dialogTolak} onOpenChange={setDialogTolak}>
                     <DialogContent>
                         <DialogHeader>
-                            <DialogTitle>Tolak Permohonan Bantuan</DialogTitle>
-                            <DialogDescription>Tulis alasan penolakan minimal 10 karakter.</DialogDescription>
+                            <DialogTitle>Tidak Setujui Permohonan Bantuan</DialogTitle>
+                            <DialogDescription>Tulis alasan tidak disetujui minimal 10 karakter.</DialogDescription>
                         </DialogHeader>
                         <form onSubmit={kirimTolak} className="space-y-4">
                             <div className="space-y-1.5">
-                                <Label htmlFor="alasan-tolak">Alasan Penolakan</Label>
+                                <Label htmlFor="alasan-tolak">Alasan Tidak Disetujui</Label>
                                 <Input
                                     id="alasan-tolak"
                                     value={formTolak.data.alasan_tolak}
@@ -1540,7 +1770,7 @@ export default function PermohonanShow({
                                     Batal
                                 </Button>
                                 <Button type="submit" variant="destructive" disabled={formTolak.processing}>
-                                    Konfirmasi Penolakan
+                                    Konfirmasi Tidak Disetujui
                                 </Button>
                             </DialogFooter>
                         </form>

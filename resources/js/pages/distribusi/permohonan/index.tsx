@@ -104,7 +104,11 @@ export default function PermohonanIndex({ permohonan, filter, bisa_kelola }: Pro
                         {r.jumlah_pm > 1 && <span className="text-muted-foreground ml-1.5 text-xs">({r.jumlah_pm} orang)</span>}
                     </p>
                     <p className="text-muted-foreground text-xs">
-                        {r.jenis_pemohon === 'lembaga' ? 'Lembaga' : 'Perorangan'}
+                        {r.jenis_pemohon === 'lembaga'
+                            ? 'Lembaga'
+                            : r.jenis_pemohon === 'kegiatan_baznas'
+                              ? 'Kegiatan BAZNAS'
+                              : 'Perorangan'}
                         {!r.pemohon_sama_mustahik && r.mustahik && r.pemohon_nama !== r.mustahik ? ` · PM: ${r.mustahik}` : ''}
                     </p>
                 </div>
@@ -228,7 +232,7 @@ export default function PermohonanIndex({ permohonan, filter, bisa_kelola }: Pro
                                     <SelectItem value="proses_staf">6. Proses Staf &amp; Keuangan</SelectItem>
                                     <SelectItem value="dana_tersedia">7. Dana Tersedia</SelectItem>
                                     <SelectItem value="dicairkan">Dicairkan</SelectItem>
-                                    <SelectItem value="ditolak">Ditolak</SelectItem>
+                                    <SelectItem value="ditolak">Tidak Disetujui</SelectItem>
                                 </SelectContent>
                             </Select>
                         </div>

@@ -29,7 +29,7 @@ class TolakPermohonan extends Action
 
         $user = Auth::user();
         if (! $user instanceof User || ! $user->hasAnyRole(['ketua', 'waka_1', 'waka_2', 'waka_3', 'waka_4', 'kabag_pendis_pendag', 'pelayanan_mustahik', 'admin'])) {
-            throw new AuthorizationException('Anda tidak berwenang menolak permohonan bantuan.');
+            throw new AuthorizationException('Anda tidak berwenang menetapkan permohonan bantuan tidak disetujui.');
         }
 
         return DB::transaction(function () use ($tervalidasi, $user): Permohonan {
@@ -37,7 +37,7 @@ class TolakPermohonan extends Action
 
             if (in_array($permohonan->status_kode, ['dicairkan', 'diterima_mustahik', 'ditolak'], true)) {
                 throw ValidationException::withMessages([
-                    'status_kode' => 'Permohonan yang sudah selesai atau ditolak tidak dapat diproses ulang.',
+                    'status_kode' => 'Permohonan yang sudah selesai atau tidak disetujui tidak dapat diproses ulang.',
                 ]);
             }
 
@@ -73,7 +73,7 @@ class TolakPermohonan extends Action
             $this->catatAudit('tolak', Permohonan::class, $permohonan->id, $lama, $permohonan->only(['status_kode', 'alasan_tolak']), $tervalidasi['alasan_tolak']);
 
             if ($permohonan->created_by && $permohonan->created_by !== $user->id) {
-                $this->notifikasi->kirimKeUser($permohonan->created_by, 'permohonan_ditolak', "Permohonan {$permohonan->nomor} Ditolak", $tervalidasi['alasan_tolak'], "/distribusi/permohonan/{$permohonan->id}", Permohonan::class, $permohonan->id);
+                $this->notifikasi->kirimKeUser($permohonan->created_by, 'permohonan_ditolak', "Permohonan {$permohonan->nomor} Tidak Disetujui", $tervalidasi['alasan_tolak'], "/distribusi/permohonan/{$permohonan->id}", Permohonan::class, $permohonan->id);
             }
 
             return $permohonan->fresh(['disposisi', 'statusLog']);

@@ -7,6 +7,7 @@ use App\Actions\Distribusi\PerbaruiPermohonan;
 use App\Actions\Distribusi\ProsesLangkahPermohonan;
 use App\Actions\Distribusi\RollbackPermohonan;
 use App\Actions\Distribusi\TolakPermohonan;
+use App\Actions\Distribusi\UbahDetailPermohonan;
 use App\Actions\Rkat\RkatBidangAction;
 use App\Exports\TemplatePenerimaManfaatExport;
 use App\Http\Controllers\Controller;
@@ -17,6 +18,7 @@ use App\Models\Kecamatan;
 use App\Models\Kegiatan;
 use App\Models\MetodeBayar;
 use App\Models\Mustahik;
+use App\Models\Pemohon;
 use App\Models\Penyaluran;
 use App\Models\Permohonan;
 use App\Models\Program;
@@ -161,21 +163,66 @@ class PermohonanController extends Controller
             'mustahik_list' => Mustahik::with(['desa:id,nama', 'kecamatan:id,nama'])
                 ->where('aktif', true)
                 ->orderBy('nama')
-                ->get(['id', 'kode', 'nama', 'nik_masked', 'telepon', 'alamat', 'desa_id', 'kecamatan_id', 'mata_pencaharian', 'mata_pencaharian_lainnya'])
+                ->get([
+                    'id', 'kode', 'jenis', 'nama', 'nik_masked', 'telepon', 'alamat',
+                    'alamat_domisili', 'alamat_usaha', 'desa_id', 'kecamatan_id',
+                    'penanggung_jawab', 'nik_pj_masked', 'jenis_kelamin_pj', 'alamat_pj',
+                    'kecamatan_pj_id', 'desa_pj_id', 'mata_pencaharian', 'mata_pencaharian_lainnya',
+                ])
                 ->map(fn (Mustahik $m) => [
                     'id' => $m->id,
                     'kode' => $m->kode,
+                    'jenis' => $m->jenis ?? 'perorangan',
                     'nama' => $m->nama,
                     'nik_masked' => $m->nik_masked,
                     'telepon' => $m->telepon,
                     'alamat' => $m->alamat,
+                    'alamat_domisili' => $m->alamat_domisili,
+                    'alamat_usaha' => $m->alamat_usaha,
                     'desa_id' => $m->desa_id,
                     'kecamatan_id' => $m->kecamatan_id,
                     'desa_nama' => $m->desa?->nama,
                     'kecamatan_nama' => $m->kecamatan?->nama,
+                    'penanggung_jawab' => $m->penanggung_jawab,
+                    'nik_pj_masked' => $m->nik_pj_masked,
+                    'jenis_kelamin_pj' => $m->jenis_kelamin_pj,
+                    'alamat_pj' => $m->alamat_pj,
+                    'kecamatan_pj_id' => $m->kecamatan_pj_id,
+                    'desa_pj_id' => $m->desa_pj_id,
                     'mata_pencaharian' => $m->mata_pencaharian,
                     'mata_pencaharian_lainnya' => $m->mata_pencaharian_lainnya,
                 ]),
+            'pemohon_list' => Pemohon::with(['desa:id,nama', 'kecamatan:id,nama', 'desaPj:id,nama', 'kecamatanPj:id,nama', 'user:id,name'])
+                ->where('aktif', true)
+                ->orderBy('nama')
+                ->get()
+                ->map(fn (Pemohon $p) => [
+                    'id' => $p->id,
+                    'kode' => $p->kode,
+                    'jenis' => $p->jenis,
+                    'nama' => $p->nama,
+                    'nik_masked' => $p->nik_masked,
+                    'telepon' => $p->telepon,
+                    'hubungan' => $p->hubungan,
+                    'alamat' => $p->alamat,
+                    'kecamatan_id' => $p->kecamatan_id,
+                    'desa_id' => $p->desa_id,
+                    'kecamatan_nama' => $p->kecamatan?->nama,
+                    'desa_nama' => $p->desa?->nama,
+                    'user_id' => $p->user_id,
+                    'user_nama' => $p->user?->name,
+                    'penanggung_jawab' => $p->penanggung_jawab,
+                    'nik_pj_masked' => $p->nik_pj_masked,
+                    'jenis_kelamin_pj' => $p->jenis_kelamin_pj,
+                    'alamat_pj' => $p->alamat_pj,
+                    'kecamatan_pj_id' => $p->kecamatan_pj_id,
+                    'desa_pj_id' => $p->desa_pj_id,
+                ]),
+            'amil_list' => User::query()
+                ->where('status', 'aktif')
+                ->whereHas('roles', fn ($q) => $q->where('name', 'amil'))
+                ->orderBy('name')
+                ->get(['id', 'name']),
             'kecamatan_list' => Kecamatan::where('aktif', true)->orderBy('nama')->get(['id', 'nama']),
             'desa_list' => Desa::with('kecamatan:id,nama')->where('aktif', true)->orderBy('nama')->get()
                 ->map(fn (Desa $d) => [
@@ -185,7 +232,9 @@ class PermohonanController extends Controller
                     'kecamatan' => $d->kecamatan?->nama,
                 ]),
             'program_list' => Program::where('aktif', true)->orderBy('kode')->get(['id', 'kode', 'nama', 'sub_bidang']),
-            'kegiatan_list' => Kegiatan::where('aktif', true)->orderBy('kode')->get(['id', 'program_id', 'kode', 'nama']),
+            'kegiatan_list' => Kegiatan::where('aktif', true)->orderBy('kode')->get([
+                'id', 'program_id', 'kode', 'nama', 'standar_nominal_min', 'standar_nominal_maks', 'keterangan_standar_bantuan',
+            ]),
             'sumber_dana_list' => SumberDana::with('jenisDana:id,kode,nama,wajib_asnaf')
                 ->where('aktif', true)
                 ->orderBy('id')
@@ -232,7 +281,9 @@ class PermohonanController extends Controller
 
     public function store(Request $request, BuatPermohonan $action): RedirectResponse
     {
-        $permohonan = $action->jalankan($request->all());
+        $payload = $request->all();
+        unset($payload['no_agenda'], $payload['jumlah_pm']);
+        $permohonan = $action->jalankan($payload);
 
         return to_route('distribusi.permohonan.show', $permohonan)
             ->with('sukses', "Permohonan {$permohonan->nomor} berhasil dibuat dan diteruskan ke Kepala Bagian.");
@@ -248,10 +299,21 @@ class PermohonanController extends Controller
         $permohonan->load([
             'mustahik.kecamatan:id,nama',
             'mustahik.desa:id,nama',
+            'mustahik.kecamatanPj:id,nama',
+            'mustahik.desaPj:id,nama',
+            'pemohon.kecamatan:id,nama',
+            'pemohon.desa:id,nama',
+            'pemohon.kecamatanPj:id,nama',
+            'pemohon.desaPj:id,nama',
+            'pemohonUser:id,name',
+            'pemohonKecamatan:id,nama',
+            'pemohonDesa:id,nama',
+            'penerimaManfaat.mustahik.kecamatanPj:id,nama',
+            'penerimaManfaat.mustahik.desaPj:id,nama',
             'penerimaManfaat.desa:id,nama',
             'penerimaManfaat.kecamatan:id,nama',
             'program:id,kode,nama,sub_bidang',
-            'kegiatan:id,program_id,kode,nama',
+            'kegiatan:id,program_id,kode,nama,standar_nominal_min,standar_nominal_maks,keterangan_standar_bantuan',
             'sumberDana.jenisDana:id,kode,nama,wajib_asnaf',
             'jenisDana:id,kode,nama,wajib_asnaf',
             'asnaf:id,kode,nama',
@@ -299,18 +361,39 @@ class PermohonanController extends Controller
                 'mustahik_id' => $permohonan->mustahik_id,
                 'mustahik' => $permohonan->mustahik?->nama,
                 'mustahik_kode' => $permohonan->mustahik?->kode,
+                'mustahik_jenis' => $permohonan->mustahik?->jenis ?? 'perorangan',
                 'mustahik_telepon' => $permohonan->mustahik?->telepon,
                 'mustahik_wilayah' => trim(($permohonan->mustahik?->desa?->nama ? "Desa {$permohonan->mustahik->desa->nama}, " : '').($permohonan->mustahik?->kecamatan?->nama ?? ''), ', '),
+                'mustahik_alamat' => $permohonan->mustahik?->alamat,
+                'mustahik_alamat_domisili' => $permohonan->mustahik?->alamat_domisili,
+                'mustahik_alamat_usaha' => $permohonan->mustahik?->alamat_usaha,
+                'mustahik_penanggung_jawab' => $permohonan->mustahik?->penanggung_jawab,
+                'mustahik_nik_pj_masked' => $permohonan->mustahik?->nik_pj_masked,
+                'mustahik_jenis_kelamin_pj' => $permohonan->mustahik?->jenis_kelamin_pj,
+                'mustahik_alamat_pj' => $permohonan->mustahik?->alamat_pj,
+                'mustahik_wilayah_pj' => trim(($permohonan->mustahik?->desaPj?->nama ? "Desa {$permohonan->mustahik->desaPj->nama}, " : '').($permohonan->mustahik?->kecamatanPj?->nama ?? ''), ', '),
+                'pemohon_id' => $permohonan->pemohon_id,
+                'pemohon_user_id' => $permohonan->pemohon_user_id,
+                'pemohon_user_nama' => $permohonan->pemohonUser?->name,
                 'pemohon_sama_mustahik' => (bool) $permohonan->pemohon_sama_mustahik,
                 'pemohon_nama' => $permohonan->pemohon_nama,
                 'pemohon_telepon' => $permohonan->pemohon_telepon,
                 'pemohon_hubungan' => $permohonan->pemohon_hubungan,
                 'pemohon_alamat' => $permohonan->pemohon_alamat,
+                'pemohon_wilayah' => trim(($permohonan->pemohonDesa?->nama ? "Desa {$permohonan->pemohonDesa->nama}, " : '').($permohonan->pemohonKecamatan?->nama ?? ''), ', '),
+                'pemohon_penanggung_jawab' => $permohonan->pemohon?->penanggung_jawab,
+                'pemohon_nik_pj_masked' => $permohonan->pemohon?->nik_pj_masked,
+                'pemohon_jenis_kelamin_pj' => $permohonan->pemohon?->jenis_kelamin_pj,
+                'pemohon_alamat_pj' => $permohonan->pemohon?->alamat_pj,
+                'pemohon_wilayah_pj' => trim(($permohonan->pemohon?->desaPj?->nama ? "Desa {$permohonan->pemohon->desaPj->nama}, " : '').($permohonan->pemohon?->kecamatanPj?->nama ?? ''), ', '),
                 'rekomendasi' => $permohonan->rekomendasi,
                 'program_id' => $permohonan->program_id,
                 'program' => $permohonan->program?->nama,
                 'kegiatan_id' => $permohonan->kegiatan_id,
                 'kegiatan' => $permohonan->kegiatan?->nama,
+                'kegiatan_standar_min' => $permohonan->kegiatan?->standar_nominal_min,
+                'kegiatan_standar_maks' => $permohonan->kegiatan?->standar_nominal_maks,
+                'kegiatan_standar_keterangan' => $permohonan->kegiatan?->keterangan_standar_bantuan,
                 'sub_bidang' => $permohonan->sub_bidang,
                 'sumber_dana_id' => $permohonan->sumber_dana_id,
                 'sumber_dana' => $permohonan->sumberDana?->nama,
@@ -346,11 +429,19 @@ class PermohonanController extends Controller
             'penerima_manfaat_list' => $permohonan->penerimaManfaat->map(fn ($pm) => [
                 'id' => $pm->id,
                 'mustahik_id' => $pm->mustahik_id,
+                'jenis' => $pm->jenis ?? $pm->mustahik?->jenis ?? 'perorangan',
                 'nama' => $pm->nama,
                 'nik_masked' => $pm->nik_masked,
                 'alamat' => $pm->alamat,
+                'alamat_domisili' => $pm->alamat_domisili ?? $pm->mustahik?->alamat_domisili,
+                'alamat_usaha' => $pm->alamat_usaha ?? $pm->mustahik?->alamat_usaha,
                 'desa' => $pm->desa?->nama,
                 'kecamatan' => $pm->kecamatan?->nama,
+                'penanggung_jawab' => $pm->mustahik?->penanggung_jawab,
+                'nik_pj_masked' => $pm->mustahik?->nik_pj_masked,
+                'jenis_kelamin_pj' => $pm->mustahik?->jenis_kelamin_pj,
+                'alamat_pj' => $pm->mustahik?->alamat_pj,
+                'wilayah_pj' => trim(($pm->mustahik?->desaPj?->nama ? "Desa {$pm->mustahik->desaPj->nama}, " : '').($pm->mustahik?->kecamatanPj?->nama ?? ''), ', '),
             ])->values()->all(),
             'riwayat_penerima_utama' => $riwayatUtama,
             'disposisi' => $permohonan->disposisi->map(fn ($d) => [
@@ -386,7 +477,9 @@ class PermohonanController extends Controller
                 ->latest('id')
                 ->first(['id', 'nomor', 'status']),
             'program_list' => Program::where('aktif', true)->orderBy('kode')->get(['id', 'kode', 'nama', 'sub_bidang']),
-            'kegiatan_list' => Kegiatan::where('aktif', true)->orderBy('kode')->get(['id', 'program_id', 'kode', 'nama']),
+            'kegiatan_list' => Kegiatan::where('aktif', true)->orderBy('kode')->get([
+                'id', 'program_id', 'kode', 'nama', 'standar_nominal_min', 'standar_nominal_maks', 'keterangan_standar_bantuan',
+            ]),
             'asnaf_list' => Asnaf::where('aktif', true)->orderBy('urutan')->get(['id', 'kode', 'nama']),
             'sumber_dana_list' => SumberDana::with('jenisDana:id,kode,nama,wajib_asnaf')
                 ->where('aktif', true)
@@ -411,6 +504,7 @@ class PermohonanController extends Controller
             'bisa_lihat_saldo_dana' => $bisaLihatSaldo,
             'peran_user' => $request->user()->getRoleNames()->all(),
             'bisa_rollback' => $permohonan->bolehRollbackOleh($request->user()),
+            'bisa_ubah_detail' => $permohonan->bolehUbahDetailOleh($request->user()),
             'opsi_rollback' => $permohonan->opsiRollback(),
             'catatan_rollback_terakhir' => $catatanRollbackTerakhir,
         ]);
@@ -422,18 +516,28 @@ class PermohonanController extends Controller
         BerkasPrivatService $berkasService,
         SaldoDanaService $saldoService,
     ): Response|RedirectResponse {
-        if (! $request->user()->hasAnyRole(['pelayanan_mustahik', 'admin'])) {
-            abort(403, 'Hanya Pelayanan Mustahik atau Admin yang dapat mengedit permohonan revisi.');
+        $user = $request->user();
+
+        if ($permohonan->status_kode === 'ditolak') {
+            if (! $user->hasAnyRole(UbahDetailPermohonan::PERAN_IZIN)) {
+                abort(403, 'Anda tidak berwenang mengubah detail permohonan.');
+            }
+
+            return to_route('distribusi.permohonan.show', $permohonan)
+                ->with('error', 'Permohonan berstatus Tidak Disetujui tidak dapat diubah.');
         }
 
-        if ($permohonan->status_kode !== 'revisi_pelayanan') {
-            return to_route('distribusi.permohonan.show', $permohonan)
-                ->with('error', 'Permohonan hanya bisa diedit saat berstatus Revisi Pelayanan Mustahik.');
+        if (! $permohonan->bolehUbahDetailOleh($user)) {
+            $pesan = $permohonan->status_kode === 'revisi_pelayanan'
+                ? 'Hanya Pelayanan Mustahik atau Admin yang dapat mengedit permohonan revisi.'
+                : 'Hanya Pelayanan Mustahik, Staf Pendistribusian, Staf Pendayagunaan, atau Admin yang dapat mengubah detail permohonan.';
+            abort(403, $pesan);
         }
 
         $permohonan->load([
             'mustahik.desa:id,nama',
             'mustahik.kecamatan:id,nama',
+            'penerimaManfaat.mustahik',
             'penerimaManfaat.desa:id,nama',
             'penerimaManfaat.kecamatan:id,nama',
             'berkas.berkasPrivat',
@@ -447,30 +551,49 @@ class PermohonanController extends Controller
 
         $daftarPm = $permohonan->penerimaManfaat->map(fn ($pm) => [
             'mustahik_id' => $pm->mustahik_id ? (string) $pm->mustahik_id : '',
+            'jenis' => $pm->jenis ?? $pm->mustahik?->jenis ?? 'perorangan',
             'nama' => $pm->nama,
             'nik_masked' => $pm->nik_masked,
+            'telepon' => $pm->mustahik?->telepon ?? '',
             'alamat' => $pm->alamat ?? '',
+            'alamat_domisili' => $pm->alamat_domisili ?? $pm->mustahik?->alamat_domisili ?? '',
+            'alamat_usaha' => $pm->alamat_usaha ?? $pm->mustahik?->alamat_usaha ?? '',
             'desa_id' => $pm->desa_id ? (string) $pm->desa_id : '',
             'desa_nama' => $pm->desa?->nama,
             'kecamatan_id' => $pm->kecamatan_id ? (string) $pm->kecamatan_id : '',
             'kecamatan_nama' => $pm->kecamatan?->nama,
+            'penanggung_jawab' => $pm->mustahik?->penanggung_jawab ?? '',
+            'jenis_kelamin_pj' => $pm->mustahik?->jenis_kelamin_pj ?? '',
+            'alamat_pj' => $pm->mustahik?->alamat_pj ?? '',
+            'kecamatan_pj_id' => $pm->mustahik?->kecamatan_pj_id ? (string) $pm->mustahik->kecamatan_pj_id : '',
+            'desa_pj_id' => $pm->mustahik?->desa_pj_id ? (string) $pm->mustahik->desa_pj_id : '',
         ])->values()->all();
 
         if ($daftarPm === [] && $permohonan->mustahik) {
             $m = $permohonan->mustahik;
             $daftarPm = [[
                 'mustahik_id' => (string) $m->id,
+                'jenis' => $m->jenis ?? 'perorangan',
                 'nama' => $m->nama,
                 'nik_masked' => $m->nik_masked,
+                'telepon' => $m->telepon ?? '',
                 'alamat' => $m->alamat ?? '',
+                'alamat_domisili' => $m->alamat_domisili ?? '',
+                'alamat_usaha' => $m->alamat_usaha ?? '',
                 'desa_id' => $m->desa_id ? (string) $m->desa_id : '',
                 'desa_nama' => $m->desa?->nama,
                 'kecamatan_id' => $m->kecamatan_id ? (string) $m->kecamatan_id : '',
                 'kecamatan_nama' => $m->kecamatan?->nama,
+                'penanggung_jawab' => $m->penanggung_jawab ?? '',
+                'jenis_kelamin_pj' => $m->jenis_kelamin_pj ?? '',
+                'alamat_pj' => $m->alamat_pj ?? '',
+                'kecamatan_pj_id' => $m->kecamatan_pj_id ? (string) $m->kecamatan_pj_id : '',
+                'desa_pj_id' => $m->desa_pj_id ? (string) $m->desa_pj_id : '',
             ]];
         }
 
         $bisaLihatSaldo = $request->user()?->hasAnyRole(RkatBidangAction::PERAN_LIHAT) ?? false;
+        $modeUbahDetail = $permohonan->status_kode !== 'revisi_pelayanan';
 
         return Inertia::render('distribusi/permohonan/edit', [
             'no_agenda_berikutnya' => $permohonan->nomor,
@@ -480,14 +603,25 @@ class PermohonanController extends Controller
                 'id' => $permohonan->id,
                 'nomor' => $permohonan->nomor,
                 'kode_tracking' => $permohonan->kode_tracking,
+                'mode_ubah_detail' => $modeUbahDetail,
+                'status_kode' => $permohonan->status_kode,
+                'status_label' => Permohonan::labelStatusUntuk($permohonan->status_kode),
+                'nominal_disetujui' => $permohonan->nominal_disetujui,
+                'nominal_realisasi' => $permohonan->nominal_realisasi,
+                'terkunci_ba_final' => $modeUbahDetail ? $permohonan->terkunciBeritaAcaraFinal() : false,
+                'multi_item_penyaluran' => $modeUbahDetail ? $permohonan->punyaPenyaluranMultiItem() : false,
                 'tanggal' => $permohonan->tanggal?->format('Y-m-d') ?? now()->toDateString(),
                 'tanggal_permohonan' => $permohonan->tanggal_permohonan?->format('Y-m-d') ?? '',
                 'jenis_pemohon' => $permohonan->jenis_pemohon ?? 'perorangan',
+                'pemohon_id' => $permohonan->pemohon_id ? (string) $permohonan->pemohon_id : '',
+                'pemohon_user_id' => $permohonan->pemohon_user_id ? (string) $permohonan->pemohon_user_id : '',
                 'pemohon_sama_mustahik' => (bool) $permohonan->pemohon_sama_mustahik,
                 'pemohon_nama' => $permohonan->pemohon_nama ?? '',
                 'pemohon_telepon' => $permohonan->pemohon_telepon ?? '',
                 'pemohon_hubungan' => $permohonan->pemohon_hubungan ?? '',
                 'pemohon_alamat' => $permohonan->pemohon_alamat ?? '',
+                'pemohon_kecamatan_id' => $permohonan->pemohon_kecamatan_id ? (string) $permohonan->pemohon_kecamatan_id : '',
+                'pemohon_desa_id' => $permohonan->pemohon_desa_id ? (string) $permohonan->pemohon_desa_id : '',
                 'rekomendasi' => $permohonan->rekomendasi ?? '',
                 'program_id' => $permohonan->program_id ? (string) $permohonan->program_id : '',
                 'kegiatan_id' => $permohonan->kegiatan_id ? (string) $permohonan->kegiatan_id : '',
@@ -511,18 +645,35 @@ class PermohonanController extends Controller
         ]);
     }
 
-    public function perbarui(Request $request, Permohonan $permohonan, PerbaruiPermohonan $action): RedirectResponse
-    {
-        $hasil = $action->jalankan([
-            ...$request->all(),
+    public function perbarui(
+        Request $request,
+        Permohonan $permohonan,
+        PerbaruiPermohonan $revisiAction,
+        UbahDetailPermohonan $ubahDetailAction,
+    ): RedirectResponse {
+        $payload = $request->all();
+        unset($payload['no_agenda'], $payload['jumlah_pm']);
+
+        if ($permohonan->status_kode === 'revisi_pelayanan') {
+            $hasil = $revisiAction->jalankan([
+                ...$payload,
+                'permohonan_id' => $permohonan->id,
+            ]);
+
+            $pesan = $hasil->status_kode === 'diajukan'
+                ? "Perbaikan permohonan {$hasil->nomor} berhasil disimpan dan diajukan ulang ke Kepala Bagian."
+                : "Perubahan draft revisi permohonan {$hasil->nomor} berhasil disimpan.";
+
+            return to_route('distribusi.permohonan.show', $hasil)->with('sukses', $pesan);
+        }
+
+        $hasil = $ubahDetailAction->jalankan([
+            ...$payload,
             'permohonan_id' => $permohonan->id,
         ]);
 
-        $pesan = $hasil->status_kode === 'diajukan'
-            ? "Perbaikan permohonan {$hasil->nomor} berhasil disimpan dan diajukan ulang ke Kepala Bagian."
-            : "Perubahan draft revisi permohonan {$hasil->nomor} berhasil disimpan.";
-
-        return to_route('distribusi.permohonan.show', $hasil)->with('sukses', $pesan);
+        return to_route('distribusi.permohonan.show', $hasil)
+            ->with('sukses', "Detail permohonan {$hasil->nomor} berhasil diperbarui.");
     }
 
     public function prosesLangkah(Request $request, Permohonan $permohonan, ProsesLangkahPermohonan $action): RedirectResponse
@@ -552,7 +703,7 @@ class PermohonanController extends Controller
             'alasan_tolak' => $request->input('alasan_tolak'),
         ]);
 
-        return back()->with('sukses', 'Permohonan telah ditolak dan dicatat ke riwayat.');
+        return back()->with('sukses', 'Permohonan telah ditetapkan tidak disetujui dan dicatat ke riwayat.');
     }
 
     public function lembarDisposisiPdf(Permohonan $permohonan, DokumenPdfService $pdfService): HttpResponse

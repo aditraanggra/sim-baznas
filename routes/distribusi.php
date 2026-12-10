@@ -5,6 +5,7 @@ use App\Http\Controllers\Distribusi\BeritaAcaraPenyaluranController;
 use App\Http\Controllers\Distribusi\DasborPendistribusianController;
 use App\Http\Controllers\Distribusi\LaporanPendistribusianController;
 use App\Http\Controllers\Distribusi\MustahikController;
+use App\Http\Controllers\Distribusi\PemohonController;
 use App\Http\Controllers\Distribusi\PermohonanController;
 use App\Http\Controllers\Distribusi\SaldoDanaController;
 use App\Http\Controllers\RkatBidangController;
@@ -57,6 +58,16 @@ Route::middleware(['auth', 'bidang:distribusi,view'])
         Route::post('mustahik/{mustahik}/dokumen', [MustahikController::class, 'unggahDokumen'])
             ->middleware('bidang:distribusi,create')
             ->name('mustahik.dokumen');
+
+        Route::get('pemohon', [PemohonController::class, 'index'])->name('pemohon.index');
+        Route::get('pemohon/cek-duplikat', [PemohonController::class, 'cekDuplikat'])->name('pemohon.cek-duplikat');
+        Route::post('pemohon', [PemohonController::class, 'store'])
+            ->middleware('bidang:distribusi,create')
+            ->name('pemohon.store');
+        Route::get('pemohon/{pemohon}', [PemohonController::class, 'show'])->name('pemohon.show');
+        Route::put('pemohon/{pemohon}', [PemohonController::class, 'update'])
+            ->middleware('bidang:distribusi,create')
+            ->name('pemohon.update');
 
         Route::get('permohonan', [PermohonanController::class, 'index'])->name('permohonan.index');
         Route::get('permohonan/buat', [PermohonanController::class, 'create'])

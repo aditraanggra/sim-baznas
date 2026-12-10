@@ -30,6 +30,7 @@ class LaporanPendistribusianService
             ->whereBetween('py.tanggal', [$periode['mulai']->toDateString(), $periode['selesai']->toDateString()])
             ->when(! empty($filter['sub_bidang']), fn ($q) => $q->where('py.sub_bidang', (string) $filter['sub_bidang']))
             ->when(! empty($filter['program_id']), fn ($q) => $q->where('py.program_id', (int) $filter['program_id']))
+            ->when(! empty($filter['program_nama']), fn ($q) => $q->where('pr.nama', (string) $filter['program_nama']))
             ->when(! empty($filter['jenis_dana_id']), fn ($q) => $q->where('sd.jenis_dana_id', (int) $filter['jenis_dana_id']))
             ->when(! empty($filter['sumber_dana_id']), fn ($q) => $q->where('pyi.sumber_dana_id', (int) $filter['sumber_dana_id']))
             ->when(! empty($filter['asnaf_id']), fn ($q) => $q->where('pyi.asnaf_id', (int) $filter['asnaf_id']))

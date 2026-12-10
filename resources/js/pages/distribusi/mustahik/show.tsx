@@ -20,9 +20,17 @@ interface Props {
         nik_asli: string | null;
         telepon: string | null;
         alamat: string | null;
+        alamat_domisili?: string | null;
+        alamat_usaha?: string | null;
         kecamatan: string | null;
         desa: string | null;
         penanggung_jawab: string | null;
+        nik_pj_masked?: string | null;
+        nik_pj_asli?: string | null;
+        jenis_kelamin_pj?: string | null;
+        alamat_pj?: string | null;
+        kecamatan_pj?: string | null;
+        desa_pj?: string | null;
         mata_pencaharian?: string | null;
         mata_pencaharian_lainnya?: string | null;
         status_verifikasi: string;
@@ -49,6 +57,7 @@ export default function MustahikShow({
     bisa_verifikasi,
 }: Props) {
     const [tampilNikAsli, setTampilNikAsli] = React.useState(false);
+    const [tampilNikPjAsli, setTampilNikPjAsli] = React.useState(false);
 
     const breadcrumbs: BreadcrumbItem[] = [
         { title: 'Pendistribusian', href: '/distribusi' },
@@ -146,10 +155,80 @@ export default function MustahikShow({
                                 </dd>
                             </div>
                             <div className="sm:col-span-2">
-                                <dt className="text-muted-foreground text-xs">Alamat</dt>
+                                <dt className="text-muted-foreground text-xs">
+                                    {mustahik.jenis === 'lembaga' ? 'Alamat Lembaga' : 'Alamat KTP / Utama'}
+                                </dt>
                                 <dd className="text-foreground mt-0.5">{mustahik.alamat ?? '-'}</dd>
                             </div>
+                            {mustahik.alamat_domisili && (
+                                <div>
+                                    <dt className="text-muted-foreground text-xs">Alamat Domisili Saat Ini</dt>
+                                    <dd className="text-foreground mt-0.5">{mustahik.alamat_domisili}</dd>
+                                </div>
+                            )}
+                            {mustahik.alamat_usaha && (
+                                <div>
+                                    <dt className="text-muted-foreground text-xs">Alamat Usaha</dt>
+                                    <dd className="text-foreground mt-0.5">{mustahik.alamat_usaha}</dd>
+                                </div>
+                            )}
                         </dl>
+
+                        {mustahik.jenis === 'lembaga' && (
+                            <div className="border-border space-y-2 border-t pt-4">
+                                <h3 className="text-muted-foreground text-xs font-semibold tracking-wide uppercase">
+                                    Ketua / Penanggung Jawab Lembaga
+                                </h3>
+                                <dl className="grid gap-3 text-sm sm:grid-cols-2">
+                                    <div>
+                                        <dt className="text-muted-foreground text-xs">Nama Ketua / Penanggung Jawab</dt>
+                                        <dd className="text-foreground mt-0.5 font-medium">{mustahik.penanggung_jawab ?? '-'}</dd>
+                                    </div>
+                                    <div>
+                                        <dt className="text-muted-foreground text-xs">NIK Ketua / Penanggung Jawab</dt>
+                                        <dd className="text-foreground mt-0.5 flex items-center gap-2 font-medium tabular-nums">
+                                            <span>
+                                                {tampilNikPjAsli && mustahik.nik_pj_asli
+                                                    ? mustahik.nik_pj_asli
+                                                    : (mustahik.nik_pj_masked ?? '-')}
+                                            </span>
+                                            {mustahik.nik_pj_asli && (
+                                                <Button
+                                                    type="button"
+                                                    size="sm"
+                                                    variant="ghost"
+                                                    className="h-7 px-2 text-xs"
+                                                    onClick={() => setTampilNikPjAsli((v) => !v)}
+                                                >
+                                                    {tampilNikPjAsli ? 'Sembunyikan' : 'Lihat NIK'}
+                                                </Button>
+                                            )}
+                                        </dd>
+                                    </div>
+                                    <div>
+                                        <dt className="text-muted-foreground text-xs">Jenis Kelamin</dt>
+                                        <dd className="text-foreground mt-0.5 font-medium">
+                                            {mustahik.jenis_kelamin_pj === 'L'
+                                                ? 'Laki-laki'
+                                                : mustahik.jenis_kelamin_pj === 'P'
+                                                  ? 'Perempuan'
+                                                  : '-'}
+                                        </dd>
+                                    </div>
+                                    <div>
+                                        <dt className="text-muted-foreground text-xs">Wilayah Ketua / PJ</dt>
+                                        <dd className="text-foreground mt-0.5">
+                                            {mustahik.desa_pj ? `Desa ${mustahik.desa_pj}, ` : ''}
+                                            {mustahik.kecamatan_pj ? `Kec. ${mustahik.kecamatan_pj}` : '-'}
+                                        </dd>
+                                    </div>
+                                    <div className="sm:col-span-2">
+                                        <dt className="text-muted-foreground text-xs">Alamat Ketua / PJ</dt>
+                                        <dd className="text-foreground mt-0.5">{mustahik.alamat_pj ?? '-'}</dd>
+                                    </div>
+                                </dl>
+                            </div>
+                        )}
                     </section>
 
                     <section className="bg-card border-border space-y-3 rounded-2xl border p-5">

@@ -72,17 +72,30 @@ class SimpanMustahik extends Action
     {
         $id = isset($data['id']) && $data['id'] !== '' ? (int) $data['id'] : null;
 
+        foreach (['telepon', 'nik', 'nik_pj', 'alamat', 'alamat_domisili', 'alamat_usaha', 'penanggung_jawab', 'jenis_kelamin_pj', 'alamat_pj', 'mata_pencaharian', 'mata_pencaharian_lainnya'] as $k) {
+            if (array_key_exists($k, $data) && is_string($data[$k]) && trim($data[$k]) === '') {
+                $data[$k] = null;
+            }
+        }
+
         $tervalidasi = validator($data, [
             'id' => ['nullable', 'integer', 'exists:mustahik,id'],
             'kode' => ['nullable', 'string', 'max:32', Rule::unique('mustahik', 'kode')->ignore($id)],
             'jenis' => ['required', Rule::in(['perorangan', 'lembaga'])],
             'nama' => ['required', 'string', 'max:160'],
             'nik' => ['nullable', 'digits:16'],
-            'telepon' => ['nullable', 'string', 'max:32'],
+            'telepon' => ['nullable', 'string', 'max:32', 'regex:/^[0-9]+$/'],
             'alamat' => ['nullable', 'string', 'max:500'],
+            'alamat_domisili' => ['nullable', 'string', 'max:500'],
+            'alamat_usaha' => ['nullable', 'string', 'max:500'],
             'kecamatan_id' => ['nullable', 'integer', 'exists:kecamatan,id'],
             'desa_id' => ['nullable', 'integer', 'exists:desa,id'],
             'penanggung_jawab' => ['nullable', 'string', 'max:160'],
+            'nik_pj' => ['nullable', 'digits:16'],
+            'jenis_kelamin_pj' => ['nullable', Rule::in(['L', 'P'])],
+            'alamat_pj' => ['nullable', 'string', 'max:500'],
+            'kecamatan_pj_id' => ['nullable', 'integer', 'exists:kecamatan,id'],
+            'desa_pj_id' => ['nullable', 'integer', 'exists:desa,id'],
             'mata_pencaharian' => ['nullable', 'string', 'max:64'],
             'mata_pencaharian_lainnya' => ['nullable', 'string', 'max:120'],
             'asnaf_ids' => ['nullable', 'array'],
@@ -107,14 +120,27 @@ class SimpanMustahik extends Action
             }
         }
 
-        return DB::transaction(function () use ($id, $tervalidasi, $nikBaru, $nikHash): Mustahik {
+        $nikPjBaru = $this->identitas->bersihkanDigit($tervalidasi['nik_pj'] ?? null);
+        $nikPjHash = $nikPjBaru !== '' ? $this->identitas->hashPencarian($nikPjBaru) : null;
+
+        return DB::transaction(function () use ($id, $tervalidasi, $nikBaru, $nikHash, $nikPjBaru, $nikPjHash): Mustahik {
             $mustahik = $id ? Mustahik::lockForUpdate()->findOrFail($id) : new Mustahik;
-            $lama = $id ? $mustahik->only(['kode', 'jenis', 'nama', 'nik_masked', 'telepon', 'kecamatan_id', 'desa_id', 'mata_pencaharian', 'mata_pencaharian_lainnya', 'aktif']) : null;
+            $lama = $id ? $mustahik->only([
+                'kode', 'jenis', 'nama', 'nik_masked', 'telepon', 'alamat_domisili', 'alamat_usaha',
+                'kecamatan_id', 'desa_id', 'penanggung_jawab', 'nik_pj_masked', 'jenis_kelamin_pj',
+                'alamat_pj', 'kecamatan_pj_id', 'desa_pj_id', 'mata_pencaharian', 'mata_pencaharian_lainnya', 'aktif',
+            ]) : null;
 
             $desaId = $tervalidasi['desa_id'] ?? null;
             $kecamatanId = $tervalidasi['kecamatan_id'] ?? null;
             if ($desaId && ! $kecamatanId) {
                 $kecamatanId = Desa::find($desaId)?->kecamatan_id;
+            }
+
+            $desaPjId = $tervalidasi['desa_pj_id'] ?? null;
+            $kecamatanPjId = $tervalidasi['kecamatan_pj_id'] ?? null;
+            if ($desaPjId && ! $kecamatanPjId) {
+                $kecamatanPjId = Desa::find($desaPjId)?->kecamatan_id;
             }
 
             $kode = ! empty($tervalidasi['kode'])
@@ -128,16 +154,23 @@ class SimpanMustahik extends Action
                 ? trim((string) $tervalidasi['mata_pencaharian_lainnya'])
                 : null;
 
+            $jenis = $tervalidasi['jenis'];
             $payload = [
                 'kode' => $kode,
-                'jenis' => $tervalidasi['jenis'],
+                'jenis' => $jenis,
                 'nama' => trim((string) $tervalidasi['nama']),
                 'telepon' => $tervalidasi['telepon'] ?? null,
                 'telepon_norm' => $this->identitas->normalisasiTelepon($tervalidasi['telepon'] ?? null),
                 'alamat' => $tervalidasi['alamat'] ?? null,
+                'alamat_domisili' => $tervalidasi['alamat_domisili'] ?? null,
+                'alamat_usaha' => $tervalidasi['alamat_usaha'] ?? null,
                 'kecamatan_id' => $kecamatanId,
                 'desa_id' => $desaId,
                 'penanggung_jawab' => $tervalidasi['penanggung_jawab'] ?? null,
+                'jenis_kelamin_pj' => $jenis === 'lembaga' ? ($tervalidasi['jenis_kelamin_pj'] ?? null) : null,
+                'alamat_pj' => $jenis === 'lembaga' ? ($tervalidasi['alamat_pj'] ?? null) : null,
+                'kecamatan_pj_id' => $jenis === 'lembaga' ? $kecamatanPjId : null,
+                'desa_pj_id' => $jenis === 'lembaga' ? $desaPjId : null,
                 'mata_pencaharian' => $mataPencaharian,
                 'mata_pencaharian_lainnya' => $mataPencaharianLainnya,
                 'aktif' => $tervalidasi['aktif'] ?? ($mustahik->exists ? $mustahik->aktif : true),
@@ -147,6 +180,16 @@ class SimpanMustahik extends Action
                 $payload['nik_encrypted'] = $this->identitas->enkripsi($nikBaru);
                 $payload['nik_hash'] = $nikHash;
                 $payload['nik_masked'] = $this->identitas->maskNik($nikBaru);
+            }
+
+            if ($jenis === 'lembaga' && $nikPjBaru !== '') {
+                $payload['nik_pj_encrypted'] = $this->identitas->enkripsi($nikPjBaru);
+                $payload['nik_pj_hash'] = $nikPjHash;
+                $payload['nik_pj_masked'] = $this->identitas->maskNik($nikPjBaru);
+            }
+
+            if (! $mustahik->exists) {
+                $payload = $this->denganPembuat($payload);
             }
 
             $mustahik->fill($payload);
@@ -172,10 +215,14 @@ class SimpanMustahik extends Action
                 Mustahik::class,
                 $mustahik->id,
                 $lama,
-                $mustahik->only(['kode', 'jenis', 'nama', 'nik_masked', 'telepon', 'kecamatan_id', 'desa_id', 'mata_pencaharian', 'mata_pencaharian_lainnya', 'aktif']),
+                $mustahik->only([
+                    'kode', 'jenis', 'nama', 'nik_masked', 'telepon', 'alamat_domisili', 'alamat_usaha',
+                    'kecamatan_id', 'desa_id', 'penanggung_jawab', 'nik_pj_masked', 'jenis_kelamin_pj',
+                    'alamat_pj', 'kecamatan_pj_id', 'desa_pj_id', 'mata_pencaharian', 'mata_pencaharian_lainnya', 'aktif',
+                ]),
             );
 
-            return $mustahik->fresh(['asnaf', 'kecamatan', 'desa']);
+            return $mustahik->fresh(['asnaf', 'kecamatan', 'desa', 'kecamatanPj', 'desaPj']);
         });
     }
 }

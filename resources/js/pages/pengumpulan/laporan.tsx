@@ -1,4 +1,4 @@
-import { NominalRupiah, PageHeader, PemilihPeriode, type PeriodeFilter } from '@/components/app';
+import { NominalRupiah, PageHeader, PemilihPeriode, ambilPeriodeQuery, type PeriodeFilter } from '@/components/app';
 import { Button } from '@/components/ui/button';
 import { LineTrendChart, type ChartDatum } from '@/components/ui/chart';
 import { Label } from '@/components/ui/label';
@@ -53,22 +53,24 @@ interface Props {
 }
 
 export default function LaporanPenerimaan({ laporan, filter, opsi }: Props) {
+    const ambilFilterNonPeriode = (f: Props['filter']) => ({
+        jenis_dana_id: f.jenis_dana_id ?? '',
+        sumber_dana_id: f.sumber_dana_id ?? '',
+        upz_id: f.upz_id ?? '',
+        metode_bayar_id: f.metode_bayar_id ?? '',
+    });
+
     const queryString = new URLSearchParams({
-        jenis: laporan.periode.jenis,
-        tahun: String(laporan.periode.tahun),
-        bulan: String(laporan.periode.bulan ?? ''),
-        triwulan: String(laporan.periode.triwulan ?? ''),
-        semester: String(laporan.periode.semester ?? ''),
-        tanggal: String(laporan.periode.tanggal ?? ''),
-        ...filter,
+        ...ambilFilterNonPeriode(filter),
+        ...ambilPeriodeQuery(laporan.periode),
     }).toString();
 
     const perbarui = (periodeBaru: PeriodeFilter, filterBaru = filter) => {
         router.get(
             route('pengumpulan.laporan.index'),
             {
-                ...periodeBaru,
-                ...filterBaru,
+                ...ambilFilterNonPeriode(filterBaru),
+                ...ambilPeriodeQuery(periodeBaru),
             },
             { preserveState: true },
         );

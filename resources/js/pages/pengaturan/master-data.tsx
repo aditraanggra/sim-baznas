@@ -18,6 +18,7 @@ import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetT
 import { DataTable, type DataTableColumn } from '@/components/ui/table';
 import { useDebouncedSearch } from '@/hooks/use-debounce';
 import AppLayout from '@/layouts/app-layout';
+import { formatRupiah } from '@/lib/format';
 import { type BreadcrumbItem } from '@/types';
 import { Head, router, useForm } from '@inertiajs/react';
 import { Pencil, Plus, Power } from 'lucide-react';
@@ -32,7 +33,7 @@ interface JenisMeta {
 interface KolomSkema {
     key: string;
     label: string;
-    type: 'text' | 'number' | 'boolean' | 'select';
+    type: 'text' | 'number' | 'boolean' | 'select' | 'currency' | 'textarea';
     required: boolean;
     max?: number;
     options_key?: string;
@@ -147,6 +148,9 @@ export default function MasterData({ jenis_aktif, cari, daftar_jenis, skema, ops
         const nilai = baris[kol.key];
         if (kol.type === 'boolean') {
             return nilai ? 'Ya' : 'Tidak';
+        }
+        if (kol.type === 'currency') {
+            return nilai === null || nilai === undefined || nilai === '' ? '-' : formatRupiah(Number(nilai));
         }
         if (kol.type === 'select' && kol.options_key) {
             const daftarOpsi = opsi[kol.options_key] ?? [];
@@ -322,6 +326,51 @@ export default function MasterData({ jenis_aktif, cari, daftar_jenis, skema, ops
                                                 ))}
                                             </SelectContent>
                                         </Select>
+                                    </>
+                                ) : kol.type === 'currency' ? (
+                                    <>
+                                        <Label htmlFor={`field-${kol.key}`}>
+                                            {kol.label}
+                                            {kol.required && <span className="text-muted-foreground ml-1 font-normal">(wajib)</span>}
+                                        </Label>
+                                        <div className="relative flex items-center">
+                                            <span className="text-muted-foreground pointer-events-none absolute left-3 text-sm font-medium select-none">
+                                                Rp
+                                            </span>
+                                            <Input
+                                                id={`field-${kol.key}`}
+                                                type="text"
+                                                inputMode="numeric"
+                                                required={kol.required}
+                                                value={
+                                                    form.data[kol.key] === '' || form.data[kol.key] === undefined
+                                                        ? ''
+                                                        : new Intl.NumberFormat('id-ID').format(Number(form.data[kol.key]))
+                                                }
+                                                onChange={(e) => {
+                                                    const digit = e.target.value.replace(/\D+/g, '');
+                                                    form.setData(kol.key, digit);
+                                                }}
+                                                placeholder="Kosongkan jika belum diatur"
+                                                className="h-9 pl-10 text-right tabular-nums"
+                                            />
+                                        </div>
+                                    </>
+                                ) : kol.type === 'textarea' ? (
+                                    <>
+                                        <Label htmlFor={`field-${kol.key}`}>
+                                            {kol.label}
+                                            {kol.required && <span className="text-muted-foreground ml-1 font-normal">(wajib)</span>}
+                                        </Label>
+                                        <textarea
+                                            id={`field-${kol.key}`}
+                                            rows={3}
+                                            maxLength={kol.max}
+                                            required={kol.required}
+                                            value={String(form.data[kol.key] ?? '')}
+                                            onChange={(e) => form.setData(kol.key, e.target.value)}
+                                            className="border-border-strong bg-card text-foreground placeholder:text-muted-foreground focus-visible:ring-ring w-full rounded-md border px-3 py-2 text-sm focus-visible:ring-2 focus-visible:outline-hidden"
+                                        />
                                     </>
                                 ) : (
                                     <>

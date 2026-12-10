@@ -133,9 +133,16 @@ class MulaiImpor extends Action
                 'nik' => ['nullable', 'digits:16'],
                 'telepon' => ['nullable', 'string', 'max:32'],
                 'alamat' => ['nullable', 'string', 'max:500'],
+                'alamat_domisili' => ['nullable', 'string', 'max:500'],
+                'alamat_usaha' => ['nullable', 'string', 'max:500'],
                 'kecamatan' => ['nullable', 'string', 'max:120'],
                 'desa' => ['nullable', 'string', 'max:120'],
                 'penanggung_jawab' => ['nullable', 'string', 'max:160'],
+                'nik_pj' => ['nullable', 'digits:16'],
+                'jenis_kelamin_pj' => ['nullable', 'in:L,P'],
+                'alamat_pj' => ['nullable', 'string', 'max:500'],
+                'kecamatan_pj' => ['nullable', 'string', 'max:120'],
+                'desa_pj' => ['nullable', 'string', 'max:120'],
                 'mata_pencaharian' => ['nullable', 'string', 'max:64'],
                 'mata_pencaharian_lainnya' => ['nullable', 'string', 'max:120'],
                 'asnaf' => ['nullable', 'string', 'max:255'],
@@ -228,6 +235,7 @@ class MulaiImpor extends Action
                 $telpNorm = $identitas->normalisasiTelepon($row['telepon'] ?? null);
                 $kode = ! empty($row['kode']) ? strtoupper(trim((string) $row['kode'])) : null;
                 [$kecamatanId, $desaId] = $this->selesaikanWilayah($row);
+                [$kecamatanPjId, $desaPjId] = $this->selesaikanWilayahPj($row);
 
                 $asnafIds = [];
                 if (isset($row['_asnaf_ids']) && is_array($row['_asnaf_ids'])) {
@@ -260,9 +268,16 @@ class MulaiImpor extends Action
                     'nik' => $row['nik'] ?? null,
                     'telepon' => ($row['telepon'] ?? '') !== '' ? $row['telepon'] : $eksisting?->telepon,
                     'alamat' => ($row['alamat'] ?? '') !== '' ? $row['alamat'] : $eksisting?->alamat,
+                    'alamat_domisili' => ($row['alamat_domisili'] ?? '') !== '' ? $row['alamat_domisili'] : $eksisting?->alamat_domisili,
+                    'alamat_usaha' => ($row['alamat_usaha'] ?? '') !== '' ? $row['alamat_usaha'] : $eksisting?->alamat_usaha,
                     'kecamatan_id' => $kecamatanId ?? $eksisting?->kecamatan_id,
                     'desa_id' => $desaId ?? $eksisting?->desa_id,
                     'penanggung_jawab' => ($row['penanggung_jawab'] ?? '') !== '' ? $row['penanggung_jawab'] : $eksisting?->penanggung_jawab,
+                    'nik_pj' => ($row['nik_pj'] ?? '') !== '' ? $row['nik_pj'] : null,
+                    'jenis_kelamin_pj' => ($row['jenis_kelamin_pj'] ?? '') !== '' ? $row['jenis_kelamin_pj'] : $eksisting?->jenis_kelamin_pj,
+                    'alamat_pj' => ($row['alamat_pj'] ?? '') !== '' ? $row['alamat_pj'] : $eksisting?->alamat_pj,
+                    'kecamatan_pj_id' => $kecamatanPjId ?? $eksisting?->kecamatan_pj_id,
+                    'desa_pj_id' => $desaPjId ?? $eksisting?->desa_pj_id,
                     'mata_pencaharian' => ($row['mata_pencaharian'] ?? '') !== '' ? $row['mata_pencaharian'] : $eksisting?->mata_pencaharian,
                     'mata_pencaharian_lainnya' => ($row['mata_pencaharian'] ?? '') !== ''
                         ? ($row['mata_pencaharian_lainnya'] ?? null)
@@ -337,6 +352,31 @@ class MulaiImpor extends Action
         if (! $desaId && ! empty($row['desa'])) {
             $desa = Desa::query()
                 ->where('nama', 'ilike', trim((string) $row['desa']))
+                ->when($kecamatanId, fn ($q) => $q->where('kecamatan_id', $kecamatanId))
+                ->first();
+            $desaId = $desa?->id;
+            $kecamatanId ??= $desa?->kecamatan_id;
+        }
+
+        return [$kecamatanId, $desaId];
+    }
+
+    /**
+     * @param  array<string, mixed>  $row
+     * @return array{0: ?int, 1: ?int}
+     */
+    private function selesaikanWilayahPj(array $row): array
+    {
+        $kecamatanId = ! empty($row['_kecamatan_pj_id']) ? (int) $row['_kecamatan_pj_id'] : null;
+        $desaId = ! empty($row['_desa_pj_id']) ? (int) $row['_desa_pj_id'] : null;
+
+        if (! $kecamatanId && ! empty($row['kecamatan_pj'])) {
+            $kecamatanId = Kecamatan::where('nama', 'ilike', trim((string) $row['kecamatan_pj']))->value('id');
+        }
+
+        if (! $desaId && ! empty($row['desa_pj'])) {
+            $desa = Desa::query()
+                ->where('nama', 'ilike', trim((string) $row['desa_pj']))
                 ->when($kecamatanId, fn ($q) => $q->where('kecamatan_id', $kecamatanId))
                 ->first();
             $desaId = $desa?->id;

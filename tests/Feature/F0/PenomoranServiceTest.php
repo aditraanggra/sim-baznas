@@ -45,7 +45,7 @@ it('F0-13: penomoran paralel/beruntun dalam transaksi menghasilkan seluruh nomor
     }
 
     expect(count(array_unique($hasil)))->toBe(50)
-        ->and($hasil[0])->toBe('0001/PNY/BAZNAS-CJR/VIII/26/1448')
-        ->and($hasil[49])->toBe('0050/PNY/BAZNAS-CJR/VIII/26/1448')
+        ->and($hasil[0])->toBe('0001')
+        ->and($hasil[49])->toBe('0050')
         ->and(NomorSequence::where('jenis_nomor', 'permohonan')->where('tahun', 2026)->value('nilai_terakhir'))->toBe(50);
 });

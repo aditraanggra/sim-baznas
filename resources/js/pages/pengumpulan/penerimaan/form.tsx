@@ -1,4 +1,4 @@
-import { InputNIK, InputRupiah, PageHeader } from '@/components/app';
+import { InputNIK, InputRupiah, InputTelepon, PageHeader } from '@/components/app';
 import { Button } from '@/components/ui/button';
 import { DatePicker } from '@/components/ui/calendar';
 import { Combobox } from '@/components/ui/combobox';
@@ -611,10 +611,13 @@ export default function PenerimaanForm({
                             <InputNIK value={formMuzakki.data.nik} onChange={(nik) => formMuzakki.setData('nik', nik)} error={formMuzakki.errors.nik} />
                         )}
 
-                        <div className="space-y-1.5">
-                            <Label htmlFor="qm-telp">Telepon</Label>
-                            <Input id="qm-telp" value={formMuzakki.data.telepon} onChange={(e) => formMuzakki.setData('telepon', e.target.value)} className="h-9" />
-                        </div>
+                        <InputTelepon
+                            id="qm-telp"
+                            label="Telepon"
+                            value={formMuzakki.data.telepon}
+                            onChange={(telepon) => formMuzakki.setData('telepon', telepon)}
+                            error={formMuzakki.errors.telepon}
+                        />
 
                         <div className="space-y-1.5">
                             <Label htmlFor="qm-desa">Desa / Kelurahan</Label>

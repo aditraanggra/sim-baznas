@@ -36,9 +36,18 @@ class Mustahik extends Model
         'telepon',
         'telepon_norm',
         'alamat',
+        'alamat_domisili',
+        'alamat_usaha',
         'kecamatan_id',
         'desa_id',
         'penanggung_jawab',
+        'nik_pj_encrypted',
+        'nik_pj_hash',
+        'nik_pj_masked',
+        'jenis_kelamin_pj',
+        'alamat_pj',
+        'kecamatan_pj_id',
+        'desa_pj_id',
         'mata_pencaharian',
         'mata_pencaharian_lainnya',
         'status_verifikasi',
@@ -52,6 +61,8 @@ class Mustahik extends Model
     protected $hidden = [
         'nik_encrypted',
         'nik_hash',
+        'nik_pj_encrypted',
+        'nik_pj_hash',
     ];
 
     protected function casts(): array
@@ -70,6 +81,16 @@ class Mustahik extends Model
     public function desa(): BelongsTo
     {
         return $this->belongsTo(Desa::class, 'desa_id');
+    }
+
+    public function kecamatanPj(): BelongsTo
+    {
+        return $this->belongsTo(Kecamatan::class, 'kecamatan_pj_id');
+    }
+
+    public function desaPj(): BelongsTo
+    {
+        return $this->belongsTo(Desa::class, 'desa_pj_id');
     }
 
     public function diverifikasiOleh(): BelongsTo

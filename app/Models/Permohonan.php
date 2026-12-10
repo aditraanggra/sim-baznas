@@ -19,12 +19,16 @@ class Permohonan extends Model
         'tanggal',
         'tanggal_permohonan',
         'mustahik_id',
+        'pemohon_id',
+        'pemohon_user_id',
         'jenis_pemohon',
         'pemohon_sama_mustahik',
         'pemohon_nama',
         'pemohon_telepon',
         'pemohon_hubungan',
         'pemohon_alamat',
+        'pemohon_kecamatan_id',
+        'pemohon_desa_id',
         'rekomendasi',
         'program_id',
         'kegiatan_id',
@@ -77,16 +81,20 @@ class Permohonan extends Model
 
     public function namaPemohonEfektif(): ?string
     {
+        if ($this->jenis_pemohon === 'kegiatan_baznas') {
+            return $this->pemohon_nama ?: $this->pemohonUser?->name ?: $this->pemohon?->nama ?: 'Kegiatan BAZNAS';
+        }
+
         return $this->pemohon_sama_mustahik
             ? $this->mustahik?->nama
-            : ($this->pemohon_nama ?: $this->mustahik?->nama);
+            : ($this->pemohon_nama ?: $this->pemohon?->nama ?: $this->mustahik?->nama);
     }
 
     public function teleponPemohonEfektif(): ?string
     {
         return $this->pemohon_sama_mustahik
             ? $this->mustahik?->telepon
-            : ($this->pemohon_telepon ?: $this->mustahik?->telepon);
+            : ($this->pemohon_telepon ?: $this->pemohon?->telepon ?: $this->mustahik?->telepon);
     }
 
     public static function cariDuplikatNomor(string $nomor, ?int $kecualikanId = null, bool $kunci = false): ?self
@@ -158,7 +166,7 @@ class Permohonan extends Model
             'proses_staf' => 'Proses Staff & Keuangan',
             'dana_tersedia' => 'Dana Tersedia',
             'dicairkan', 'diterima_mustahik' => 'Dicairkan',
-            'ditolak' => 'Ditolak',
+            'ditolak' => 'Tidak Disetujui',
             default => str_replace('_', ' ', $statusKode),
         };
     }
@@ -166,6 +174,39 @@ class Permohonan extends Model
     public function adalahDicairkan(): bool
     {
         return in_array($this->status_kode, ['dicairkan', 'diterima_mustahik'], true);
+    }
+
+    public function bolehUbahDetailOleh(User $user): bool
+    {
+        if ($this->status_kode === 'ditolak') {
+            return false;
+        }
+
+        if ($this->status_kode === 'revisi_pelayanan') {
+            return $user->hasAnyRole(['pelayanan_mustahik', 'admin']);
+        }
+
+        return $user->hasAnyRole([
+            'pelayanan_mustahik',
+            'staf_pendistribusian',
+            'staf_pendayagunaan',
+            'admin',
+        ]);
+    }
+
+    public function terkunciBeritaAcaraFinal(): bool
+    {
+        return $this->penyaluranAktif()
+            ->whereHas('beritaAcara', fn ($q) => $q->where('status', 'final'))
+            ->exists();
+    }
+
+    public function punyaPenyaluranMultiItem(): bool
+    {
+        return $this->penyaluranAktif()
+            ->withCount('items')
+            ->get()
+            ->contains(fn (Penyaluran $penyaluran) => $penyaluran->items_count > 1);
     }
 
     public function bolehRollbackOleh(User $user): bool
@@ -249,6 +290,26 @@ class Permohonan extends Model
         return $this->belongsTo(Mustahik::class, 'mustahik_id');
     }
 
+    public function pemohon(): BelongsTo
+    {
+        return $this->belongsTo(Pemohon::class, 'pemohon_id');
+    }
+
+    public function pemohonUser(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'pemohon_user_id');
+    }
+
+    public function pemohonKecamatan(): BelongsTo
+    {
+        return $this->belongsTo(Kecamatan::class, 'pemohon_kecamatan_id');
+    }
+
+    public function pemohonDesa(): BelongsTo
+    {
+        return $this->belongsTo(Desa::class, 'pemohon_desa_id');
+    }
+
     public function program(): BelongsTo
     {
         return $this->belongsTo(Program::class, 'program_id');
@@ -322,5 +383,10 @@ class Permohonan extends Model
     public function penyaluran(): HasMany
     {
         return $this->hasMany(Penyaluran::class, 'permohonan_id');
+    }
+
+    public function penyaluranAktif(): HasMany
+    {
+        return $this->penyaluran()->where('status', '!=', 'batal');
     }
 }

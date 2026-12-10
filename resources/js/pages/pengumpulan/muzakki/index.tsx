@@ -1,4 +1,4 @@
-import { InputCari, InputNIK, PageHeader, StatusBadge } from '@/components/app';
+import { InputCari, InputNIK, InputTelepon, PageHeader, StatusBadge } from '@/components/app';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -383,16 +383,14 @@ export default function MuzakkiIndex({ muzakki, kecamatan_list, desa_list, filte
                                 </Select>
                             </div>
 
-                            <div className="space-y-1.5">
-                                <Label htmlFor="mzk-telepon">Telepon / WhatsApp</Label>
-                                <Input
-                                    id="mzk-telepon"
-                                    value={form.data.telepon}
-                                    onChange={(e) => form.setData('telepon', e.target.value)}
-                                    onBlur={() => periksaDuplikat(form.data.nik, form.data.telepon, form.data.id)}
-                                    className="h-9"
-                                />
-                            </div>
+                            <InputTelepon
+                                id="mzk-telepon"
+                                label="Telepon / WhatsApp"
+                                value={form.data.telepon}
+                                onChange={(telepon) => form.setData('telepon', telepon)}
+                                onBlur={() => periksaDuplikat(form.data.nik, form.data.telepon, form.data.id)}
+                                error={form.errors.telepon}
+                            />
                         </div>
 
                         <div className="space-y-1.5">

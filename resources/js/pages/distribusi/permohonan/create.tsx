@@ -1,7 +1,16 @@
-import { EmptyState, InputNIK, InputRupiah, PageHeader, StatusBadge } from '@/components/app';
+import {
+    BagianKetuaLembaga,
+    EmptyState,
+    InputNIK,
+    InputRupiah,
+    InputTelepon,
+    PageHeader,
+    StatusBadge,
+    type WilayahDesaOpsi,
+    type WilayahKecamatanOpsi,
+} from '@/components/app';
 import { Button } from '@/components/ui/button';
 import { DatePicker } from '@/components/ui/calendar';
-import { Checkbox } from '@/components/ui/checkbox';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
 import { Combobox } from '@/components/ui/combobox';
 import { Input } from '@/components/ui/input';
@@ -11,29 +20,54 @@ import AppLayout from '@/layouts/app-layout';
 import { formatRupiah } from '@/lib/format';
 import { type BreadcrumbItem } from '@/types';
 import { Head, Link, useForm } from '@inertiajs/react';
-import { AlertTriangle, CheckCircle2, ChevronDown, FileDown, History, Plus, Save, Trash2, Undo2, Upload, UserPlus } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, ChevronDown, FileDown, History, Info, Plus, Save, Trash2, Undo2, Upload, UserPlus } from 'lucide-react';
 import * as React from 'react';
 
 interface MustahikOpsi {
     id: number;
     kode: string;
+    jenis: 'perorangan' | 'lembaga';
     nama: string;
     nik_masked: string | null;
     telepon: string | null;
     alamat: string | null;
+    alamat_domisili: string | null;
+    alamat_usaha: string | null;
     desa_id: number | null;
     kecamatan_id: number | null;
     desa_nama: string | null;
     kecamatan_nama: string | null;
+    penanggung_jawab?: string | null;
+    nik_pj_masked?: string | null;
+    jenis_kelamin_pj?: string | null;
+    alamat_pj?: string | null;
+    kecamatan_pj_id?: number | null;
+    desa_pj_id?: number | null;
     mata_pencaharian?: string | null;
     mata_pencaharian_lainnya?: string | null;
 }
 
-interface DesaOpsi {
+interface PemohonOpsi {
     id: number;
+    kode: string;
+    jenis: 'perorangan' | 'lembaga' | 'kegiatan_baznas';
     nama: string;
-    kecamatan_id: number;
-    kecamatan: string | null;
+    nik_masked: string | null;
+    telepon: string | null;
+    hubungan: string | null;
+    alamat: string | null;
+    kecamatan_id: number | null;
+    desa_id: number | null;
+    kecamatan_nama: string | null;
+    desa_nama: string | null;
+    user_id: number | null;
+    user_nama: string | null;
+    penanggung_jawab: string | null;
+    nik_pj_masked: string | null;
+    jenis_kelamin_pj: string | null;
+    alamat_pj: string | null;
+    kecamatan_pj_id: number | null;
+    desa_pj_id: number | null;
 }
 
 interface RiwayatBantuanItem {
@@ -51,16 +85,26 @@ interface RiwayatBantuanItem {
 }
 
 interface PenerimaDraft {
+    mode: 'terdaftar' | 'baru';
     mustahik_id: string;
+    jenis: 'perorangan' | 'lembaga';
     nama: string;
     nik: string;
-    telepon?: string;
+    telepon: string;
     nik_masked?: string | null;
     alamat: string;
+    alamat_domisili: string;
+    alamat_usaha: string;
     desa_id: string;
     desa_nama?: string | null;
     kecamatan_id: string;
     kecamatan_nama?: string | null;
+    penanggung_jawab: string;
+    nik_pj: string;
+    jenis_kelamin_pj: string;
+    alamat_pj: string;
+    kecamatan_pj_id: string;
+    desa_pj_id: string;
     valid?: boolean;
     galat?: string[];
     jumlah_riwayat?: number;
@@ -74,12 +118,16 @@ export interface PermohonanEditData {
     kode_tracking: string;
     tanggal: string;
     tanggal_permohonan?: string;
-    jenis_pemohon: 'perorangan' | 'lembaga';
+    jenis_pemohon: 'perorangan' | 'lembaga' | 'kegiatan_baznas';
+    pemohon_id?: string;
+    pemohon_user_id?: string;
     pemohon_sama_mustahik: boolean;
     pemohon_nama: string;
     pemohon_telepon: string;
     pemohon_hubungan: string;
     pemohon_alamat: string;
+    pemohon_kecamatan_id?: string;
+    pemohon_desa_id?: string;
     rekomendasi?: string;
     program_id: string;
     kegiatan_id: string;
@@ -94,13 +142,22 @@ export interface PermohonanEditData {
     mata_pencaharian_lainnya?: string;
     penerima_manfaat_list: {
         mustahik_id: string;
+        jenis?: 'perorangan' | 'lembaga';
         nama: string;
         nik_masked: string | null;
+        telepon?: string;
         alamat: string;
+        alamat_domisili?: string;
+        alamat_usaha?: string;
         desa_id: string;
         desa_nama: string | null;
         kecamatan_id: string;
         kecamatan_nama: string | null;
+        penanggung_jawab?: string;
+        jenis_kelamin_pj?: string;
+        alamat_pj?: string;
+        kecamatan_pj_id?: string;
+        desa_pj_id?: string;
     }[];
     berkas_lama: {
         id: number;
@@ -108,13 +165,22 @@ export interface PermohonanEditData {
         url_unduh: string | null;
     }[];
     catatan_rollback_terakhir: string | null;
+    mode_ubah_detail?: boolean;
+    status_kode?: string;
+    status_label?: string;
+    nominal_disetujui?: number | null;
+    nominal_realisasi?: number | null;
+    terkunci_ba_final?: boolean;
+    multi_item_penyaluran?: boolean;
 }
 
 export interface PermohonanCreateProps {
     no_agenda_berikutnya: string;
     mustahik_list: MustahikOpsi[];
-    kecamatan_list: { id: number; nama: string }[];
-    desa_list: DesaOpsi[];
+    pemohon_list?: PemohonOpsi[];
+    amil_list?: { id: number; name: string }[];
+    kecamatan_list: WilayahKecamatanOpsi[];
+    desa_list: WilayahDesaOpsi[];
     program_list: { id: number; kode: string; nama: string; sub_bidang: string | null }[];
     kegiatan_list: { id: number; program_id: number; kode: string; nama: string }[];
     sumber_dana_list: {
@@ -132,28 +198,31 @@ export interface PermohonanCreateProps {
     permohonan_edit?: PermohonanEditData | null;
 }
 
-const DEFAULT_MATA_PENCAHARIAN = [
-    'Karyawan',
-    'Petani',
-    'Nelayan',
-    'Penyedia Jasa',
-    'Pedagang',
-    'Peternak',
-    'Buruh Harian Lepas',
-    'Lainnya',
-];
+const DEFAULT_MATA_PENCAHARIAN = ['Karyawan', 'Petani', 'Nelayan', 'Penyedia Jasa', 'Pedagang', 'Peternak', 'Buruh Harian Lepas', 'Lainnya'];
 
-function HeaderKartuLangkah({
-    nomor,
-    judul,
-    deskripsi,
-    aksi,
-}: {
-    nomor: number;
-    judul: string;
-    deskripsi: string;
-    aksi?: React.ReactNode;
-}) {
+function buatDraftPmKosong(mode: 'terdaftar' | 'baru' = 'terdaftar'): PenerimaDraft {
+    return {
+        mode,
+        mustahik_id: '',
+        jenis: 'perorangan',
+        nama: '',
+        nik: '',
+        telepon: '',
+        alamat: '',
+        alamat_domisili: '',
+        alamat_usaha: '',
+        desa_id: '',
+        kecamatan_id: '',
+        penanggung_jawab: '',
+        nik_pj: '',
+        jenis_kelamin_pj: '',
+        alamat_pj: '',
+        kecamatan_pj_id: '',
+        desa_pj_id: '',
+    };
+}
+
+function HeaderKartuLangkah({ nomor, judul, deskripsi, aksi }: { nomor: number; judul: string; deskripsi: string; aksi?: React.ReactNode }) {
     return (
         <div className="flex flex-wrap items-start justify-between gap-3">
             <div className="flex items-start gap-3">
@@ -173,6 +242,8 @@ function HeaderKartuLangkah({
 export default function PermohonanCreate({
     no_agenda_berikutnya,
     mustahik_list,
+    pemohon_list = [],
+    amil_list = [],
     kecamatan_list,
     desa_list,
     program_list,
@@ -184,6 +255,9 @@ export default function PermohonanCreate({
     permohonan_edit = null,
 }: PermohonanCreateProps) {
     const modeEdit = Boolean(permohonan_edit);
+    const modeUbahDetail = Boolean(permohonan_edit?.mode_ubah_detail);
+    const terkunciBaFinal = Boolean(permohonan_edit?.terkunci_ba_final);
+    const multiItemPenyaluran = Boolean(permohonan_edit?.multi_item_penyaluran);
     const pmUtamaEdit = permohonan_edit?.penerima_manfaat_list[0];
 
     const breadcrumbs: BreadcrumbItem[] =
@@ -192,7 +266,7 @@ export default function PermohonanCreate({
                   { title: 'Pendistribusian', href: '/distribusi' },
                   { title: 'Permohonan Bantuan', href: '/distribusi/permohonan' },
                   { title: permohonan_edit.nomor, href: route('distribusi.permohonan.show', permohonan_edit.id) },
-                  { title: 'Perbaiki Data', href: route('distribusi.permohonan.edit', permohonan_edit.id) },
+                  { title: modeUbahDetail ? 'Ubah Detail' : 'Perbaiki Data', href: route('distribusi.permohonan.edit', permohonan_edit.id) },
               ]
             : [
                   { title: 'Pendistribusian', href: '/distribusi' },
@@ -200,48 +274,49 @@ export default function PermohonanCreate({
                   { title: 'Ajukan Permohonan', href: '/distribusi/permohonan/buat' },
               ];
 
-    const [modeInputPm, setModeInputPm] = React.useState<'satuan' | 'excel'>(
-        permohonan_edit && permohonan_edit.penerima_manfaat_list.length > 1 ? 'excel' : 'satuan',
-    );
-    const [modeSatuan, setModeSatuan] = React.useState<'terdaftar' | 'baru'>('terdaftar');
+    const [modePemohon, setModePemohon] = React.useState<'terdaftar' | 'baru'>(() => {
+        if (permohonan_edit?.pemohon_id) return 'terdaftar';
+        if (permohonan_edit?.pemohon_nama) return 'baru';
+        return pemohon_list.length > 0 ? 'terdaftar' : 'baru';
+    });
+
+    const [modeInputPm, setModeInputPm] = React.useState<'satuan' | 'excel'>('satuan');
+    const [daftarPmManual, setDaftarPmManual] = React.useState<PenerimaDraft[]>(() => {
+        if (permohonan_edit && permohonan_edit.penerima_manfaat_list.length > 0) {
+            return permohonan_edit.penerima_manfaat_list.map((pm) => ({
+                mode: pm.mustahik_id ? 'terdaftar' : 'baru',
+                mustahik_id: pm.mustahik_id,
+                jenis: pm.jenis ?? 'perorangan',
+                nama: pm.nama,
+                nik: '',
+                nik_masked: pm.nik_masked,
+                telepon: pm.telepon ?? '',
+                alamat: pm.alamat ?? '',
+                alamat_domisili: pm.alamat_domisili ?? '',
+                alamat_usaha: pm.alamat_usaha ?? '',
+                desa_id: pm.desa_id ?? '',
+                desa_nama: pm.desa_nama,
+                kecamatan_id: pm.kecamatan_id ?? '',
+                kecamatan_nama: pm.kecamatan_nama,
+                penanggung_jawab: pm.penanggung_jawab ?? '',
+                nik_pj: '',
+                jenis_kelamin_pj: pm.jenis_kelamin_pj ?? '',
+                alamat_pj: pm.alamat_pj ?? '',
+                kecamatan_pj_id: pm.kecamatan_pj_id ?? '',
+                desa_pj_id: pm.desa_pj_id ?? '',
+            }));
+        }
+        return [buatDraftPmKosong('terdaftar')];
+    });
+
     const [riwayatSatuan, setRiwayatSatuan] = React.useState<{
         jumlah_riwayat: number;
         total_nominal: number;
         riwayat: RiwayatBantuanItem[];
     } | null>(null);
     const [memuatRiwayat, setMemuatRiwayat] = React.useState(false);
-    const [cekAgenda, setCekAgenda] = React.useState<{
-        sedangCek: boolean;
-        duplikat: boolean;
-        pemohon_nama: string | null;
-        tanggal: string | null;
-    }>({
-        sedangCek: false,
-        duplikat: false,
-        pemohon_nama: null,
-        tanggal: null,
-    });
 
-    const [barisExcel, setBarisExcel] = React.useState<PenerimaDraft[]>(() =>
-        permohonan_edit && permohonan_edit.penerima_manfaat_list.length > 1
-            ? permohonan_edit.penerima_manfaat_list.map((pm) => ({
-                  mustahik_id: pm.mustahik_id,
-                  nama: pm.nama,
-                  nik: '',
-                  nik_masked: pm.nik_masked,
-                  alamat: pm.alamat ?? '',
-                  desa_id: pm.desa_id ?? '',
-                  desa_nama: pm.desa_nama,
-                  kecamatan_id: pm.kecamatan_id ?? '',
-                  kecamatan_nama: pm.kecamatan_nama,
-                  valid: true,
-                  galat: [],
-                  jumlah_riwayat: 0,
-                  total_bantuan_sebelumnya: 0,
-                  riwayat: [],
-              }))
-            : [],
-    );
+    const [barisExcel, setBarisExcel] = React.useState<PenerimaDraft[]>([]);
     const [ringkasanExcel, setRingkasanExcel] = React.useState<{
         total_baris: number;
         valid: number;
@@ -251,26 +326,26 @@ export default function PermohonanCreate({
     const [mengunggahExcel, setMengunggahExcel] = React.useState(false);
     const [galatExcel, setGalatExcel] = React.useState<string | null>(null);
 
-    const [pmSatuan, setPmSatuan] = React.useState<PenerimaDraft>({
-        mustahik_id: pmUtamaEdit?.mustahik_id ?? '',
-        nama: pmUtamaEdit?.nama ?? '',
-        nik: '',
-        telepon: '',
-        alamat: pmUtamaEdit?.alamat ?? '',
-        desa_id: pmUtamaEdit?.desa_id ?? '',
-        kecamatan_id: pmUtamaEdit?.kecamatan_id ?? '',
-    });
-
     const form = useForm<{
         no_agenda: string;
         tanggal: string;
         tanggal_permohonan: string;
-        jenis_pemohon: 'perorangan' | 'lembaga';
+        jenis_pemohon: 'perorangan' | 'lembaga' | 'kegiatan_baznas';
+        pemohon_id: string;
+        pemohon_user_id: string;
         pemohon_sama_mustahik: boolean;
         pemohon_nama: string;
         pemohon_telepon: string;
         pemohon_hubungan: string;
         pemohon_alamat: string;
+        pemohon_kecamatan_id: string;
+        pemohon_desa_id: string;
+        pemohon_penanggung_jawab: string;
+        pemohon_nik_pj: string;
+        pemohon_jenis_kelamin_pj: string;
+        pemohon_alamat_pj: string;
+        pemohon_kecamatan_pj_id: string;
+        pemohon_desa_pj_id: string;
         rekomendasi: string;
         program_id: string;
         kegiatan_id: string;
@@ -286,16 +361,27 @@ export default function PermohonanCreate({
         berkas: File[];
         hapus_dokumen_ids: number[];
         catatan_perbaikan: string;
+        alasan_perubahan: string;
     }>({
         no_agenda: permohonan_edit ? permohonan_edit.nomor : no_agenda_berikutnya,
         tanggal: permohonan_edit ? permohonan_edit.tanggal : new Date().toISOString().slice(0, 10),
         tanggal_permohonan: permohonan_edit?.tanggal_permohonan ?? '',
         jenis_pemohon: permohonan_edit ? permohonan_edit.jenis_pemohon : 'perorangan',
-        pemohon_sama_mustahik: permohonan_edit ? permohonan_edit.pemohon_sama_mustahik : true,
+        pemohon_id: permohonan_edit?.pemohon_id ?? '',
+        pemohon_user_id: permohonan_edit?.pemohon_user_id ?? '',
+        pemohon_sama_mustahik: false,
         pemohon_nama: permohonan_edit?.pemohon_nama ?? '',
         pemohon_telepon: permohonan_edit?.pemohon_telepon ?? '',
         pemohon_hubungan: permohonan_edit?.pemohon_hubungan ?? '',
         pemohon_alamat: permohonan_edit?.pemohon_alamat ?? '',
+        pemohon_kecamatan_id: permohonan_edit?.pemohon_kecamatan_id ?? '',
+        pemohon_desa_id: permohonan_edit?.pemohon_desa_id ?? '',
+        pemohon_penanggung_jawab: '',
+        pemohon_nik_pj: '',
+        pemohon_jenis_kelamin_pj: '',
+        pemohon_alamat_pj: '',
+        pemohon_kecamatan_pj_id: '',
+        pemohon_desa_pj_id: '',
         rekomendasi: permohonan_edit?.rekomendasi ?? '',
         program_id: permohonan_edit?.program_id || (program_list[0] ? String(program_list[0].id) : ''),
         kegiatan_id: permohonan_edit?.kegiatan_id ?? '',
@@ -311,10 +397,17 @@ export default function PermohonanCreate({
         berkas: [],
         hapus_dokumen_ids: [],
         catatan_perbaikan: '',
+        alasan_perubahan: '',
     });
 
     const [bukaPendanaanAwal, setBukaPendanaanAwal] = React.useState<boolean>(() =>
-        Boolean(permohonan_edit?.sumber_dana_id || permohonan_edit?.asnaf_id || permohonan_edit?.via_upz),
+        Boolean(
+            permohonan_edit?.sumber_dana_id ||
+                permohonan_edit?.asnaf_id ||
+                permohonan_edit?.via_upz ||
+                permohonan_edit?.terkunci_ba_final ||
+                permohonan_edit?.multi_item_penyaluran,
+        ),
     );
 
     React.useEffect(() => {
@@ -325,18 +418,17 @@ export default function PermohonanCreate({
 
     const sumberTerpilih = sumber_dana_list.find((s) => String(s.id) === form.data.sumber_dana_id);
     const wajibAsnaf = Boolean(sumberTerpilih?.wajib_asnaf);
-    const mustahikTerpilih = React.useMemo(
-        () => mustahik_list.find((m) => String(m.id) === pmSatuan.mustahik_id) ?? null,
-        [mustahik_list, pmSatuan.mustahik_id],
-    );
-    const asnafTerpilih = React.useMemo(
-        () => asnaf_list.find((a) => String(a.id) === form.data.asnaf_id) ?? null,
-        [asnaf_list, form.data.asnaf_id],
-    );
+    const asnafTerpilih = React.useMemo(() => asnaf_list.find((a) => String(a.id) === form.data.asnaf_id) ?? null, [asnaf_list, form.data.asnaf_id]);
     const programTerpilih = React.useMemo(
         () => program_list.find((p) => String(p.id) === form.data.program_id) ?? null,
         [program_list, form.data.program_id],
     );
+    const adalahBidangEkonomi = React.useMemo(() => {
+        const nama = programTerpilih?.nama.toLowerCase() ?? '';
+        const kode = programTerpilih?.kode.toLowerCase() ?? '';
+        return nama.includes('ekonomi') || nama.includes('makmur') || kode.includes('ekonomi');
+    }, [programTerpilih]);
+
     const kegiatanTerpilih = React.useMemo(
         () => kegiatan_list.find((k) => String(k.id) === form.data.kegiatan_id) ?? null,
         [kegiatan_list, form.data.kegiatan_id],
@@ -351,12 +443,29 @@ export default function PermohonanCreate({
         [kegiatan_list, form.data.program_id],
     );
 
-    const desaTersedia = React.useMemo(() => {
-        if (!pmSatuan.kecamatan_id) {
+    const desaPemohonTersedia = React.useMemo(() => {
+        if (!form.data.pemohon_kecamatan_id) {
             return desa_list;
         }
-        return desa_list.filter((d) => String(d.kecamatan_id) === pmSatuan.kecamatan_id);
-    }, [desa_list, pmSatuan.kecamatan_id]);
+        return desa_list.filter((d) => String(d.kecamatan_id) === form.data.pemohon_kecamatan_id);
+    }, [desa_list, form.data.pemohon_kecamatan_id]);
+
+    const opsiPemohonSesuaiJenis = React.useMemo(
+        () =>
+            pemohon_list
+                .filter((p) => p.jenis === form.data.jenis_pemohon)
+                .map((p) => ({
+                    value: String(p.id),
+                    label: p.nama,
+                    sublabel: [p.kode, p.telepon, p.desa_nama].filter(Boolean).join(' · '),
+                })),
+        [pemohon_list, form.data.jenis_pemohon],
+    );
+
+    const pemohonTerpilih = React.useMemo(
+        () => pemohon_list.find((p) => String(p.id) === form.data.pemohon_id) ?? null,
+        [pemohon_list, form.data.pemohon_id],
+    );
 
     const ambilRiwayat = React.useCallback(async (params: { mustahik_id?: string; nik?: string }) => {
         if (!params.mustahik_id && (!params.nik || params.nik.length < 16)) {
@@ -388,86 +497,49 @@ export default function PermohonanCreate({
         }
     }, [ambilRiwayat, pmUtamaEdit?.mustahik_id]);
 
-    React.useEffect(() => {
-        const nilaiTrim = form.data.no_agenda.trim();
-        const nomorAwal = permohonan_edit?.nomor?.trim() ?? '';
-
-        if (!nilaiTrim || (modeEdit && nomorAwal !== '' && nilaiTrim.toLowerCase() === nomorAwal.toLowerCase())) {
-            setCekAgenda({ sedangCek: false, duplikat: false, pemohon_nama: null, tanggal: null });
-            return;
+    const jumlahPmOtomatis = React.useMemo(() => {
+        if (modeInputPm === 'excel') {
+            return Math.max(1, barisExcel.length);
         }
+        return Math.max(1, daftarPmManual.length);
+    }, [modeInputPm, barisExcel.length, daftarPmManual.length]);
 
-        const controller = new AbortController();
-        setCekAgenda((prev) => ({ ...prev, sedangCek: true }));
+    React.useEffect(() => {
+        if (form.data.jumlah_pm !== jumlahPmOtomatis) {
+            form.setData('jumlah_pm', jumlahPmOtomatis);
+        }
+    }, [jumlahPmOtomatis, form]);
 
-        const timer = window.setTimeout(async () => {
-            try {
-                const params: Record<string, string | number> = { no_agenda: nilaiTrim };
-                if (modeEdit && permohonan_edit) {
-                    params.kecualikan_id = permohonan_edit.id;
-                }
-                const res = await fetch(route('distribusi.permohonan.cek-no-agenda', params), {
-                    signal: controller.signal,
-                    headers: { Accept: 'application/json' },
-                });
-                if (!res.ok) {
-                    setCekAgenda({ sedangCek: false, duplikat: false, pemohon_nama: null, tanggal: null });
-                    return;
-                }
-                const data = (await res.json()) as {
-                    duplikat?: boolean;
-                    permohonan?: { pemohon_nama?: string | null; tanggal?: string | null } | null;
-                };
-                setCekAgenda({
-                    sedangCek: false,
-                    duplikat: Boolean(data.duplikat),
-                    pemohon_nama: data.permohonan?.pemohon_nama ?? null,
-                    tanggal: data.permohonan?.tanggal ?? null,
-                });
-            } catch (err) {
-                if ((err as { name?: string })?.name !== 'AbortError') {
-                    setCekAgenda((prev) => ({ ...prev, sedangCek: false }));
-                }
-            }
-        }, 300);
-
-        return () => {
-            window.clearTimeout(timer);
-            controller.abort();
-        };
-    }, [form.data.no_agenda, modeEdit, permohonan_edit]);
-
-    const toggleHapusBerkasLama = (dokId: number) => {
-        const sudah = form.data.hapus_dokumen_ids.includes(dokId);
-        form.setData(
-            'hapus_dokumen_ids',
-            sudah ? form.data.hapus_dokumen_ids.filter((id) => id !== dokId) : [...form.data.hapus_dokumen_ids, dokId],
-        );
+    const perbaruiPmManual = (idx: number, patch: Partial<PenerimaDraft>) => {
+        setDaftarPmManual((prev) => prev.map((item, i) => (i === idx ? { ...item, ...patch } : item)));
     };
 
-    const pilihMasterMustahik = (idStr: string) => {
+    const pilihMasterMustahikBaris = (idx: number, idStr: string) => {
         const ditemukan = mustahik_list.find((m) => String(m.id) === idStr);
-        setPmSatuan({
+        perbaruiPmManual(idx, {
             mustahik_id: idStr,
+            jenis: ditemukan?.jenis ?? 'perorangan',
             nama: ditemukan?.nama ?? '',
             nik: '',
+            nik_masked: ditemukan?.nik_masked ?? null,
+            telepon: ditemukan?.telepon ?? '',
             alamat: ditemukan?.alamat ?? '',
+            alamat_domisili: ditemukan?.alamat_domisili ?? '',
+            alamat_usaha: ditemukan?.alamat_usaha ?? '',
             desa_id: ditemukan?.desa_id ? String(ditemukan.desa_id) : '',
+            desa_nama: ditemukan?.desa_nama ?? null,
             kecamatan_id: ditemukan?.kecamatan_id ? String(ditemukan.kecamatan_id) : '',
+            kecamatan_nama: ditemukan?.kecamatan_nama ?? null,
+            penanggung_jawab: ditemukan?.penanggung_jawab ?? '',
+            jenis_kelamin_pj: ditemukan?.jenis_kelamin_pj ?? '',
+            alamat_pj: ditemukan?.alamat_pj ?? '',
+            kecamatan_pj_id: ditemukan?.kecamatan_pj_id ? String(ditemukan.kecamatan_pj_id) : '',
+            desa_pj_id: ditemukan?.desa_pj_id ? String(ditemukan.desa_pj_id) : '',
         });
-        if (ditemukan) {
+
+        if (idx === 0 && ditemukan) {
             form.setData((prev) => ({
                 ...prev,
-                pemohon_nama:
-                    form.data.jenis_pemohon === 'perorangan' && form.data.pemohon_sama_mustahik ? ditemukan.nama : prev.pemohon_nama,
-                pemohon_telepon:
-                    form.data.jenis_pemohon === 'perorangan' && form.data.pemohon_sama_mustahik
-                        ? (ditemukan.telepon ?? prev.pemohon_telepon)
-                        : prev.pemohon_telepon,
-                pemohon_alamat:
-                    form.data.jenis_pemohon === 'perorangan' && form.data.pemohon_sama_mustahik
-                        ? (ditemukan.alamat ?? prev.pemohon_alamat)
-                        : prev.pemohon_alamat,
                 mata_pencaharian: ditemukan.mata_pencaharian ?? prev.mata_pencaharian,
                 mata_pencaharian_lainnya:
                     ditemukan.mata_pencaharian === 'Lainnya'
@@ -476,8 +548,21 @@ export default function PermohonanCreate({
                           ? ''
                           : prev.mata_pencaharian_lainnya,
             }));
+            void ambilRiwayat({ mustahik_id: idStr });
         }
-        void ambilRiwayat({ mustahik_id: idStr });
+    };
+
+    const tambahBarisPmManual = () => {
+        setDaftarPmManual((prev) => [...prev, buatDraftPmKosong('terdaftar')]);
+    };
+
+    const hapusBarisPmManual = (idx: number) => {
+        setDaftarPmManual((prev) => (prev.length > 1 ? prev.filter((_, i) => i !== idx) : prev));
+    };
+
+    const toggleHapusBerkasLama = (dokId: number) => {
+        const sudah = form.data.hapus_dokumen_ids.includes(dokId);
+        form.setData('hapus_dokumen_ids', sudah ? form.data.hapus_dokumen_ids.filter((id) => id !== dokId) : [...form.data.hapus_dokumen_ids, dokId]);
     };
 
     const pilihExcel = async (file: File | undefined) => {
@@ -502,11 +587,14 @@ export default function PermohonanCreate({
             }
             const json = await res.json();
             const daftarBaris: PenerimaDraft[] = (json.baris ?? []).map((b: Record<string, unknown>) => ({
+                ...buatDraftPmKosong('baru'),
                 mustahik_id: b.mustahik_id ? String(b.mustahik_id) : '',
                 nama: String(b.nama ?? ''),
                 nik: String(b.nik ?? ''),
                 nik_masked: (b.nik_masked as string | null) ?? null,
                 alamat: String(b.alamat ?? ''),
+                alamat_domisili: String(b.alamat_domisili ?? ''),
+                alamat_usaha: String(b.alamat_usaha ?? ''),
                 desa_id: b.desa_id ? String(b.desa_id) : '',
                 desa_nama: b.desa_nama ? String(b.desa_nama) : null,
                 kecamatan_id: b.kecamatan_id ? String(b.kecamatan_id) : '',
@@ -519,9 +607,6 @@ export default function PermohonanCreate({
             }));
             setBarisExcel(daftarBaris);
             setRingkasanExcel(json.ringkasan ?? null);
-            if (daftarBaris.length > 0) {
-                form.setData('jumlah_pm', daftarBaris.length);
-            }
         } catch {
             setGalatExcel('Gagal mengunggah dan memeriksa file Excel.');
         } finally {
@@ -530,9 +615,7 @@ export default function PermohonanCreate({
     };
 
     const hapusBarisExcel = (idx: number) => {
-        const sisa = barisExcel.filter((_, i) => i !== idx);
-        setBarisExcel(sisa);
-        form.setData('jumlah_pm', Math.max(1, sisa.length));
+        setBarisExcel((prev) => prev.filter((_, i) => i !== idx));
     };
 
     const tambahBerkas = (files: FileList | null) => {
@@ -549,7 +632,6 @@ export default function PermohonanCreate({
 
     const kirimPermohonan = (e: React.FormEvent) => {
         e.preventDefault();
-        if (cekAgenda.duplikat) return;
 
         const daftarPm =
             modeInputPm === 'excel'
@@ -557,33 +639,55 @@ export default function PermohonanCreate({
                       .filter((b) => b.valid !== false && b.nama.trim() !== '')
                       .map((b) => ({
                           mustahik_id: b.mustahik_id || null,
+                          jenis: 'perorangan',
                           nama: b.nama,
                           nik: b.nik || null,
                           alamat: b.alamat || null,
+                          alamat_domisili: b.alamat_domisili || null,
+                          alamat_usaha: b.alamat_usaha || null,
                           desa_id: b.desa_id || null,
                           kecamatan_id: b.kecamatan_id || null,
                       }))
-                : [
-                      {
-                          mustahik_id: modeSatuan === 'terdaftar' ? pmSatuan.mustahik_id || null : null,
-                          nama: pmSatuan.nama,
-                          nik: modeSatuan === 'baru' ? pmSatuan.nik || null : null,
-                          telepon: modeSatuan === 'baru' ? pmSatuan.telepon || null : null,
-                          alamat: pmSatuan.alamat || null,
-                          desa_id: pmSatuan.desa_id || null,
-                          kecamatan_id: pmSatuan.kecamatan_id || null,
-                      },
-                  ];
+                : daftarPmManual.map((pm) => ({
+                      mustahik_id: pm.mode === 'terdaftar' ? pm.mustahik_id || null : null,
+                      jenis: pm.jenis,
+                      nama: pm.nama,
+                      nik: pm.mode === 'baru' && pm.jenis === 'perorangan' ? pm.nik || null : null,
+                      telepon: pm.mode === 'baru' ? pm.telepon || null : null,
+                      alamat: pm.alamat || null,
+                      alamat_domisili: pm.alamat_domisili || null,
+                      alamat_usaha: adalahBidangEkonomi ? pm.alamat_usaha || null : null,
+                      desa_id: pm.desa_id || null,
+                      kecamatan_id: pm.kecamatan_id || null,
+                      penanggung_jawab: pm.mode === 'baru' && pm.jenis === 'lembaga' ? pm.penanggung_jawab || null : null,
+                      nik_pj: pm.mode === 'baru' && pm.jenis === 'lembaga' ? pm.nik_pj || null : null,
+                      jenis_kelamin_pj: pm.mode === 'baru' && pm.jenis === 'lembaga' ? pm.jenis_kelamin_pj || null : null,
+                      alamat_pj: pm.mode === 'baru' && pm.jenis === 'lembaga' ? pm.alamat_pj || null : null,
+                      kecamatan_pj_id: pm.mode === 'baru' && pm.jenis === 'lembaga' ? pm.kecamatan_pj_id || null : null,
+                      desa_pj_id: pm.mode === 'baru' && pm.jenis === 'lembaga' ? pm.desa_pj_id || null : null,
+                  }));
 
-        form.transform((data) => ({
-            ...data,
-            sumber_dana_id: data.sumber_dana_id || null,
-            kegiatan_id: data.kegiatan_id || null,
-            asnaf_id: wajibAsnaf ? data.asnaf_id || null : null,
-            nominal_diajukan: data.nominal_diajukan > 0 ? data.nominal_diajukan : null,
-            penerima_manfaat: daftarPm,
-            ajukan_ulang: modeEdit ? true : undefined,
-        }));
+        form.transform((data) => {
+            const payloadDasar = {
+                ...data,
+                pemohon_id: data.jenis_pemohon !== 'kegiatan_baznas' && modePemohon === 'terdaftar' ? data.pemohon_id || null : null,
+                pemohon_user_id: data.jenis_pemohon === 'kegiatan_baznas' ? data.pemohon_user_id || null : null,
+                pemohon_sama_mustahik: false,
+                pemohon_kecamatan_id: data.pemohon_kecamatan_id || null,
+                pemohon_desa_id: data.pemohon_desa_id || null,
+                pemohon_kecamatan_pj_id: data.pemohon_kecamatan_pj_id || null,
+                pemohon_desa_pj_id: data.pemohon_desa_pj_id || null,
+                sumber_dana_id: data.sumber_dana_id || null,
+                kegiatan_id: data.kegiatan_id || null,
+                asnaf_id: wajibAsnaf ? data.asnaf_id || null : null,
+                nominal_diajukan: data.nominal_diajukan > 0 ? data.nominal_diajukan : null,
+                jumlah_pm: Math.max(1, daftarPm.length),
+                penerima_manfaat: daftarPm,
+                ajukan_ulang: modeEdit && !modeUbahDetail ? true : undefined,
+                alasan_perubahan: modeUbahDetail ? data.alasan_perubahan : undefined,
+            };
+            return payloadDasar;
+        });
 
         if (modeEdit && permohonan_edit) {
             form.post(route('distribusi.permohonan.perbarui', permohonan_edit.id), {
@@ -602,7 +706,7 @@ export default function PermohonanCreate({
             mustahik_list.map((m) => ({
                 value: String(m.id),
                 label: m.nama,
-                sublabel: [m.kode, m.nik_masked, m.desa_nama].filter(Boolean).join(' · '),
+                sublabel: [m.kode, m.jenis === 'lembaga' ? 'Lembaga' : 'Perorangan', m.nik_masked, m.desa_nama].filter(Boolean).join(' · '),
             })),
         [mustahik_list],
     );
@@ -611,29 +715,52 @@ export default function PermohonanCreate({
     const jumlahLampiranAktif =
         form.data.berkas.length +
         (modeEdit && permohonan_edit ? permohonan_edit.berkas_lama.filter((d) => !form.data.hapus_dokumen_ids.includes(d.id)).length : 0);
-    const namaPemohonRingkas =
-        form.data.jenis_pemohon === 'lembaga' || !form.data.pemohon_sama_mustahik
-            ? form.data.pemohon_nama.trim() || 'Belum diisi'
-            : (modeInputPm === 'satuan' ? pmSatuan.nama.trim() : barisExcel.length > 0 ? `${barisExcel.length} penerima Excel` : '') ||
-              'Mengikuti Penerima Manfaat';
+
+    const namaPemohonRingkas = React.useMemo(() => {
+        if (form.data.jenis_pemohon === 'kegiatan_baznas') {
+            const amil = amil_list.find((a) => String(a.id) === form.data.pemohon_user_id);
+            return amil ? `${amil.name} (Kegiatan BAZNAS)` : 'Belum dipilih';
+        }
+        if (modePemohon === 'terdaftar') {
+            return pemohonTerpilih?.nama || 'Belum dipilih';
+        }
+        return form.data.pemohon_nama.trim() || 'Belum diisi';
+    }, [form.data.jenis_pemohon, form.data.pemohon_user_id, form.data.pemohon_nama, modePemohon, pemohonTerpilih?.nama, amil_list]);
+
     const namaPmRingkas =
         modeInputPm === 'excel'
             ? barisExcel.length > 0
-                ? `${barisExcel.length} orang (Excel)`
+                ? `${barisExcel.length} penerima (Excel)`
                 : 'Belum unggah Excel'
-            : pmSatuan.nama.trim() || 'Belum dipilih';
+            : daftarPmManual[0]?.nama.trim()
+              ? daftarPmManual.length > 1
+                  ? `${daftarPmManual[0].nama} + ${daftarPmManual.length - 1} lainnya`
+                  : daftarPmManual[0].nama
+              : 'Belum dipilih';
 
     return (
         <AppLayout breadcrumbs={breadcrumbs}>
-            <Head title={modeEdit && permohonan_edit ? `Perbaiki ${permohonan_edit.nomor}` : 'Ajukan Permohonan Bantuan'} />
+            <Head
+                title={
+                    modeEdit && permohonan_edit
+                        ? `${modeUbahDetail ? 'Ubah Detail' : 'Perbaiki'} ${permohonan_edit.nomor}`
+                        : 'Ajukan Permohonan Bantuan'
+                }
+            />
 
             <div className="mx-auto flex w-full max-w-[1440px] flex-1 flex-col gap-5 p-4 sm:p-6">
                 <PageHeader
-                    title={modeEdit && permohonan_edit ? `Perbaiki Permohonan ${permohonan_edit.nomor}` : 'Ajukan Permohonan Bantuan'}
+                    title={
+                        modeEdit && permohonan_edit
+                            ? `${modeUbahDetail ? 'Ubah Detail' : 'Perbaiki'} Permohonan ${permohonan_edit.nomor}`
+                            : 'Ajukan Permohonan Bantuan'
+                    }
                     description={
-                        modeEdit
-                            ? 'Perbarui data yang perlu disesuaikan lalu simpan untuk mengajukan kembali ke Kepala Bagian.'
-                            : 'Catat permohonan baru dari Pelayanan. Setelah disimpan, berkas langsung masuk ke antrean Kepala Bagian.'
+                        modeUbahDetail
+                            ? 'Perbarui detail permohonan tanpa mengubah status, tahap disposisi, atau nominal yang sudah disetujui dan dicairkan.'
+                            : modeEdit
+                              ? 'Perbarui data yang perlu disesuaikan lalu simpan untuk mengajukan kembali ke Kepala Bagian.'
+                              : 'Catat permohonan baru dari Pelayanan. Setelah disimpan, berkas langsung masuk ke antrean Kepala Bagian.'
                     }
                     breadcrumbs={breadcrumbs}
                     actions={
@@ -651,7 +778,39 @@ export default function PermohonanCreate({
                     }
                 />
 
-                {modeEdit && permohonan_edit?.catatan_rollback_terakhir && (
+                {modeUbahDetail && permohonan_edit && (
+                    <div className="border-info/30 bg-info-soft text-info flex items-start gap-2.5 rounded-2xl border p-4 text-xs">
+                        <Info className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+                        <div className="space-y-1">
+                            <p className="font-semibold">
+                                Status Saat Ini Tetap: {permohonan_edit.status_label ?? permohonan_edit.status_kode ?? '-'}
+                            </p>
+                            <p>
+                                Penyimpanan perubahan detail tidak memicu disposisi ulang dan tidak mengubah status maupun tahap permohonan.
+                                {permohonan_edit.nominal_disetujui ? ` Nominal ACC Ketua (${formatRupiah(permohonan_edit.nominal_disetujui)})` : ''}
+                                {permohonan_edit.nominal_realisasi
+                                    ? `${permohonan_edit.nominal_disetujui ? ' dan ' : ' '}Nominal Dicairkan (${formatRupiah(permohonan_edit.nominal_realisasi)})`
+                                    : ''}
+                                {permohonan_edit.nominal_disetujui || permohonan_edit.nominal_realisasi ? ' tidak dapat diubah.' : ''}
+                            </p>
+                        </div>
+                    </div>
+                )}
+
+                {modeUbahDetail && terkunciBaFinal && (
+                    <div className="border-warning/40 bg-warning-soft text-warning flex items-start gap-2.5 rounded-2xl border p-4 text-xs">
+                        <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+                        <div className="space-y-1">
+                            <p className="font-semibold">Sebagian Bidang Terkunci oleh Berita Acara Final</p>
+                            <p>
+                                Penyaluran untuk permohonan ini sudah masuk Berita Acara final, sehingga Program, Sumber Dana, Asnaf, dan Penerima
+                                Manfaat tidak dapat diubah. Data administratif, kegiatan, dan berkas tetap dapat diperbarui.
+                            </p>
+                        </div>
+                    </div>
+                )}
+
+                {modeEdit && !modeUbahDetail && permohonan_edit?.catatan_rollback_terakhir && (
                     <div className="border-warning/40 bg-warning-soft text-warning flex items-start gap-2.5 rounded-2xl border p-4 text-xs">
                         <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
                         <div>
@@ -669,7 +828,7 @@ export default function PermohonanCreate({
                                 <HeaderKartuLangkah
                                     nomor={1}
                                     judul="Registrasi & Identitas Pemohon"
-                                    deskripsi="Isi nomor agenda, tanggal registrasi, rekomendasi, dan identitas pihak pengaju permohonan."
+                                    deskripsi="Nomor agenda diisi otomatis oleh sistem. Lengkapi tanggal registrasi dan identitas pihak pengaju permohonan."
                                 />
 
                                 <div className="space-y-4">
@@ -679,36 +838,13 @@ export default function PermohonanCreate({
                                             <Input
                                                 id="p-agenda"
                                                 value={form.data.no_agenda}
-                                                onChange={(e) => {
-                                                    form.setData('no_agenda', e.target.value);
-                                                    if (form.errors.no_agenda) {
-                                                        form.clearErrors('no_agenda');
-                                                    }
-                                                }}
-                                                placeholder="Otomatis dari sistem"
-                                                aria-invalid={cekAgenda.duplikat || Boolean(form.errors.no_agenda)}
-                                                className={
-                                                    cekAgenda.duplikat || form.errors.no_agenda
-                                                        ? 'h-9 border-destructive focus-visible:ring-destructive'
-                                                        : 'h-9'
-                                                }
+                                                disabled
+                                                readOnly
+                                                className="bg-surface-subtle h-9 cursor-not-allowed tabular-nums"
                                             />
                                             <p className="text-muted-foreground text-xs">
-                                                Terisi otomatis berurutan, dapat disesuaikan dengan buku agenda fisik.
+                                                Terisi otomatis berurutan oleh sistem (format angka: 0001, 0002, dst.).
                                             </p>
-                                            {cekAgenda.duplikat ? (
-                                                <p className="text-destructive flex items-center gap-1.5 text-xs font-medium">
-                                                    <AlertTriangle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                                                    <span>
-                                                        Nomor agenda sudah digunakan oleh {cekAgenda.pemohon_nama ?? 'permohonan lain'}
-                                                        {cekAgenda.tanggal ? ` (${cekAgenda.tanggal})` : ''}. Gunakan nomor agenda lain.
-                                                    </span>
-                                                </p>
-                                            ) : form.errors.no_agenda ? (
-                                                <p className="text-destructive text-xs font-medium">{form.errors.no_agenda}</p>
-                                            ) : cekAgenda.sedangCek ? (
-                                                <p className="text-muted-foreground text-xs">Memeriksa ketersediaan nomor agenda...</p>
-                                            ) : null}
                                         </div>
 
                                         <div className="space-y-1.5">
@@ -720,9 +856,7 @@ export default function PermohonanCreate({
                                                 placeholder="Nama tokoh, instansi, UPZ, atau pihak perekomendasi..."
                                                 className="h-9"
                                             />
-                                            <p className="text-muted-foreground text-xs">
-                                                Tampil di kolom Rekomendasi pada Lembar Disposisi.
-                                            </p>
+                                            <p className="text-muted-foreground text-xs">Tampil di kolom Rekomendasi pada Lembar Disposisi.</p>
                                         </div>
                                     </div>
 
@@ -749,89 +883,195 @@ export default function PermohonanCreate({
                                 </div>
 
                                 <div className="border-border space-y-4 border-t pt-4">
-                                    <h3 className="text-foreground text-sm font-semibold">Identitas Pemohon</h3>
-
-                                    <div className="grid gap-4 sm:grid-cols-2 sm:items-end">
-                                        <div className="flex flex-col gap-1.5">
-                                            <Label htmlFor="p-jenis-pemohon">Jenis Pemohon</Label>
-                                            <div>
-                                                <Select
-                                                    value={form.data.jenis_pemohon}
-                                                    onValueChange={(v: 'perorangan' | 'lembaga') => {
-                                                        form.setData((prev) => ({
-                                                            ...prev,
-                                                            jenis_pemohon: v,
-                                                            pemohon_sama_mustahik: v === 'perorangan' ? prev.pemohon_sama_mustahik : false,
-                                                        }));
-                                                    }}
+                                    <div className="flex flex-wrap items-center justify-between gap-2">
+                                        <h3 className="text-foreground text-sm font-semibold">Data Pemohon (Terpisah dari Penerima Manfaat)</h3>
+                                        {form.data.jenis_pemohon !== 'kegiatan_baznas' && (
+                                            <div className="border-border bg-surface-subtle inline-flex rounded-lg border p-1">
+                                                <button
+                                                    type="button"
+                                                    onClick={() => setModePemohon('terdaftar')}
+                                                    className={`h-7 rounded-md px-2.5 text-xs font-medium transition-colors ${
+                                                        modePemohon === 'terdaftar'
+                                                            ? 'bg-card text-foreground shadow-xs'
+                                                            : 'text-muted-foreground hover:text-foreground'
+                                                    }`}
                                                 >
-                                                    <SelectTrigger id="p-jenis-pemohon" className="h-9">
-                                                        <SelectValue />
-                                                    </SelectTrigger>
-                                                    <SelectContent>
-                                                        <SelectItem value="perorangan">Perorangan</SelectItem>
-                                                        <SelectItem value="lembaga">Lembaga / Yayasan / DKM / Sekolah</SelectItem>
-                                                    </SelectContent>
-                                                </Select>
-                                            </div>
-                                        </div>
-
-                                        {form.data.jenis_pemohon === 'perorangan' ? (
-                                            <div className="border-border bg-surface-subtle flex h-9 items-center rounded-md border px-3">
-                                                <label htmlFor="p-sama-pm" className="flex w-full cursor-pointer items-center gap-2 text-sm font-medium">
-                                                    <Checkbox
-                                                        id="p-sama-pm"
-                                                        checked={form.data.pemohon_sama_mustahik}
-                                                        onCheckedChange={(checked) => form.setData('pemohon_sama_mustahik', Boolean(checked))}
-                                                    />
-                                                    <span>Pemohon adalah Penerima Manfaat langsung</span>
-                                                </label>
-                                            </div>
-                                        ) : (
-                                            <div className="flex flex-col gap-1.5">
-                                                <Label htmlFor="p-nama-pemohon">Nama Pemohon / Lembaga Pengaju</Label>
-                                                <Input
-                                                    id="p-nama-pemohon"
-                                                    value={form.data.pemohon_nama}
-                                                    onChange={(e) => form.setData('pemohon_nama', e.target.value)}
-                                                    placeholder="Contoh: DKM Al-Ikhlas / MTs Cianjur"
-                                                    className="h-9"
-                                                    required
-                                                />
-                                                {form.errors.pemohon_nama && <p className="text-destructive text-xs">{form.errors.pemohon_nama}</p>}
+                                                    Pilih Pemohon Terdaftar
+                                                </button>
+                                                <button
+                                                    type="button"
+                                                    onClick={() => {
+                                                        setModePemohon('baru');
+                                                        form.setData('pemohon_id', '');
+                                                    }}
+                                                    className={`h-7 rounded-md px-2.5 text-xs font-medium transition-colors ${
+                                                        modePemohon === 'baru'
+                                                            ? 'bg-card text-foreground shadow-xs'
+                                                            : 'text-muted-foreground hover:text-foreground'
+                                                    }`}
+                                                >
+                                                    Input Pemohon Baru
+                                                </button>
                                             </div>
                                         )}
                                     </div>
 
-                                    {(form.data.jenis_pemohon === 'lembaga' || !form.data.pemohon_sama_mustahik) && (
+                                    <div className="grid gap-4 sm:grid-cols-2 sm:items-end">
+                                        <div className="flex flex-col gap-1.5">
+                                            <Label htmlFor="p-jenis-pemohon">Jenis Pemohon</Label>
+                                            <Select
+                                                value={form.data.jenis_pemohon}
+                                                onValueChange={(v: 'perorangan' | 'lembaga' | 'kegiatan_baznas') => {
+                                                    form.setData((prev) => ({
+                                                        ...prev,
+                                                        jenis_pemohon: v,
+                                                        pemohon_id: '',
+                                                        pemohon_user_id: v === 'kegiatan_baznas' ? prev.pemohon_user_id : '',
+                                                    }));
+                                                }}
+                                            >
+                                                <SelectTrigger id="p-jenis-pemohon" className="h-9">
+                                                    <SelectValue />
+                                                </SelectTrigger>
+                                                <SelectContent>
+                                                    <SelectItem value="perorangan">Perorangan</SelectItem>
+                                                    <SelectItem value="lembaga">Lembaga / Yayasan / DKM / Sekolah</SelectItem>
+                                                    <SelectItem value="kegiatan_baznas">Kegiatan BAZNAS</SelectItem>
+                                                </SelectContent>
+                                            </Select>
+                                        </div>
+
+                                        {form.data.jenis_pemohon === 'kegiatan_baznas' && (
+                                            <div className="flex flex-col gap-1.5">
+                                                <Label htmlFor="p-pemohon-amil">Penanggung Jawab Internal (Amil BAZNAS)</Label>
+                                                <Combobox
+                                                    id="p-pemohon-amil"
+                                                    value={form.data.pemohon_user_id}
+                                                    onChange={(v) => {
+                                                        const amil = amil_list.find((a) => String(a.id) === v);
+                                                        form.setData((prev) => ({
+                                                            ...prev,
+                                                            pemohon_user_id: v,
+                                                            pemohon_nama: amil ? amil.name : prev.pemohon_nama,
+                                                        }));
+                                                    }}
+                                                    placeholder="Pilih amil penanggung jawab..."
+                                                    options={amil_list.map((u) => ({
+                                                        value: String(u.id),
+                                                        label: u.name,
+                                                    }))}
+                                                />
+                                                {form.errors.pemohon_user_id && (
+                                                    <p role="alert" className="text-destructive text-xs font-medium">
+                                                        {form.errors.pemohon_user_id}
+                                                    </p>
+                                                )}
+                                            </div>
+                                        )}
+                                    </div>
+
+                                    {form.data.jenis_pemohon === 'kegiatan_baznas' ? (
+                                        <div className="border-border bg-surface-subtle/60 rounded-xl border p-3.5 text-xs">
+                                            <p className="text-foreground font-medium">Pengajuan Internal Kegiatan BAZNAS</p>
+                                            <p className="text-muted-foreground mt-0.5">
+                                                Penanggung jawab dipilih dari daftar amil internal tanpa perlu mengisi alamat atau nomor telepon
+                                                pemohon.
+                                            </p>
+                                        </div>
+                                    ) : modePemohon === 'terdaftar' ? (
+                                        <div className="space-y-3">
+                                            <div className="space-y-1.5">
+                                                <Label htmlFor="p-pemohon-pilih">Cari Pemohon Terdaftar</Label>
+                                                <Combobox
+                                                    id="p-pemohon-pilih"
+                                                    value={form.data.pemohon_id}
+                                                    onChange={(v) => {
+                                                        const p = pemohon_list.find((item) => String(item.id) === v);
+                                                        form.setData((prev) => ({
+                                                            ...prev,
+                                                            pemohon_id: v,
+                                                            pemohon_nama: p?.nama ?? '',
+                                                            pemohon_telepon: p?.telepon ?? '',
+                                                            pemohon_hubungan: p?.hubungan ?? '',
+                                                            pemohon_alamat: p?.alamat ?? '',
+                                                            pemohon_kecamatan_id: p?.kecamatan_id ? String(p.kecamatan_id) : '',
+                                                            pemohon_desa_id: p?.desa_id ? String(p.desa_id) : '',
+                                                        }));
+                                                    }}
+                                                    placeholder="Pilih pemohon terdaftar atau klik Input Pemohon Baru..."
+                                                    options={opsiPemohonSesuaiJenis}
+                                                    onCreateNew={(q) => {
+                                                        setModePemohon('baru');
+                                                        form.setData((prev) => ({
+                                                            ...prev,
+                                                            pemohon_id: '',
+                                                            pemohon_nama: q,
+                                                        }));
+                                                    }}
+                                                    createNewLabel="Tambah pemohon baru"
+                                                />
+                                            </div>
+
+                                            {pemohonTerpilih && (
+                                                <div className="border-border bg-surface-subtle grid gap-2 rounded-xl border px-4 py-3 text-xs sm:grid-cols-3">
+                                                    <div>
+                                                        <span className="text-muted-foreground block">Nama / Kode</span>
+                                                        <span className="text-foreground font-medium">
+                                                            {pemohonTerpilih.nama} ({pemohonTerpilih.kode})
+                                                        </span>
+                                                    </div>
+                                                    <div>
+                                                        <span className="text-muted-foreground block">Telepon / Jabatan</span>
+                                                        <span className="text-foreground font-medium tabular-nums">
+                                                            {pemohonTerpilih.telepon ?? '-'}
+                                                            {pemohonTerpilih.hubungan ? ` · ${pemohonTerpilih.hubungan}` : ''}
+                                                        </span>
+                                                    </div>
+                                                    <div>
+                                                        <span className="text-muted-foreground block">Wilayah &amp; Alamat</span>
+                                                        <span className="text-foreground font-medium">
+                                                            {[pemohonTerpilih.desa_nama, pemohonTerpilih.kecamatan_nama].filter(Boolean).join(', ') ||
+                                                                pemohonTerpilih.alamat ||
+                                                                '-'}
+                                                        </span>
+                                                    </div>
+                                                </div>
+                                            )}
+                                        </div>
+                                    ) : (
                                         <div className="border-border bg-surface-subtle/60 space-y-4 rounded-xl border p-4">
-                                            {form.data.jenis_pemohon === 'perorangan' && (
+                                            <div className="grid gap-4 sm:grid-cols-2">
                                                 <div className="space-y-1.5">
-                                                    <Label htmlFor="p-nama-pemohon">Nama Pemohon (Pengaju)</Label>
+                                                    <Label htmlFor="p-nama-pemohon">
+                                                        {form.data.jenis_pemohon === 'lembaga' ? 'Nama Lembaga Pengaju' : 'Nama Pemohon (Pengaju)'}
+                                                    </Label>
                                                     <Input
                                                         id="p-nama-pemohon"
                                                         value={form.data.pemohon_nama}
                                                         onChange={(e) => form.setData('pemohon_nama', e.target.value)}
-                                                        placeholder="Nama lengkap yang mengajukan"
+                                                        placeholder={
+                                                            form.data.jenis_pemohon === 'lembaga'
+                                                                ? 'Contoh: DKM Al-Ikhlas / MTs Cianjur'
+                                                                : 'Nama lengkap yang mengajukan'
+                                                        }
                                                         className="h-9"
                                                         required
                                                     />
-                                                    {form.errors.pemohon_nama && <p className="text-destructive text-xs">{form.errors.pemohon_nama}</p>}
+                                                    {form.errors.pemohon_nama && (
+                                                        <p role="alert" className="text-destructive text-xs font-medium">
+                                                            {form.errors.pemohon_nama}
+                                                        </p>
+                                                    )}
                                                 </div>
-                                            )}
 
-                                            <div className="grid gap-4 sm:grid-cols-2">
-                                                <div className="space-y-1.5">
-                                                    <Label htmlFor="p-telp-pemohon">Nomor Telepon Pemohon</Label>
-                                                    <Input
-                                                        id="p-telp-pemohon"
-                                                        value={form.data.pemohon_telepon}
-                                                        onChange={(e) => form.setData('pemohon_telepon', e.target.value)}
-                                                        placeholder="08..."
-                                                        className="h-9"
-                                                    />
-                                                    <p className="text-muted-foreground text-xs">Dipakai untuk verifikasi lacak status publik.</p>
-                                                </div>
+                                                <InputTelepon
+                                                    id="p-telp-pemohon"
+                                                    label="Nomor Telepon Pemohon"
+                                                    value={form.data.pemohon_telepon}
+                                                    onChange={(val) => form.setData('pemohon_telepon', val)}
+                                                    error={form.errors.pemohon_telepon}
+                                                    helperText="Hanya angka, dipakai untuk verifikasi lacak status publik."
+                                                />
 
                                                 <div className="space-y-1.5">
                                                     <Label htmlFor="p-hub-pemohon">Hubungan / Jabatan</Label>
@@ -839,186 +1079,26 @@ export default function PermohonanCreate({
                                                         id="p-hub-pemohon"
                                                         value={form.data.pemohon_hubungan}
                                                         onChange={(e) => form.setData('pemohon_hubungan', e.target.value)}
-                                                        placeholder="Keluarga, ketua DKM, pendamping..."
-                                                        className="h-9"
-                                                    />
-                                                </div>
-                                            </div>
-
-                                            <div className="space-y-1.5">
-                                                <Label htmlFor="p-alamat-pemohon">Alamat Pemohon (Opsional)</Label>
-                                                <Input
-                                                    id="p-alamat-pemohon"
-                                                    value={form.data.pemohon_alamat}
-                                                    onChange={(e) => form.setData('pemohon_alamat', e.target.value)}
-                                                    placeholder="Kp. / Jl. / Desa / Kecamatan..."
-                                                    className="h-9"
-                                                />
-                                            </div>
-                                        </div>
-                                    )}
-                                </div>
-                            </section>
-
-                            {/* Kartu 2: Data Penerima Manfaat */}
-                            <section className="bg-card border-border space-y-5 rounded-2xl border p-5 sm:p-6">
-                                <HeaderKartuLangkah
-                                    nomor={2}
-                                    judul="Data Penerima Manfaat"
-                                    deskripsi="Pilih penerima terdaftar, daftarkan penerima baru, atau unggah daftar penerima massal dari Excel."
-                                    aksi={
-                                        <div className="border-border bg-surface-subtle inline-flex rounded-lg border p-1">
-                                            <Button
-                                                type="button"
-                                                variant={modeInputPm === 'satuan' ? 'default' : 'ghost'}
-                                                size="sm"
-                                                className="h-8 px-3 text-xs"
-                                                onClick={() => {
-                                                    setModeInputPm('satuan');
-                                                    form.setData('jumlah_pm', 1);
-                                                }}
-                                            >
-                                                Input Satuan (1 Orang)
-                                            </Button>
-                                            <Button
-                                                type="button"
-                                                variant={modeInputPm === 'excel' ? 'default' : 'ghost'}
-                                                size="sm"
-                                                className="h-8 px-3 text-xs"
-                                                onClick={() => {
-                                                    setModeInputPm('excel');
-                                                    if (barisExcel.length > 0) {
-                                                        form.setData('jumlah_pm', barisExcel.length);
-                                                    }
-                                                }}
-                                            >
-                                                Upload Excel (Banyak)
-                                            </Button>
-                                        </div>
-                                    }
-                                />
-
-                                {modeInputPm === 'satuan' ? (
-                                    <div className="space-y-4">
-                                        <div className="flex flex-wrap gap-2 text-xs">
-                                            <button
-                                                type="button"
-                                                onClick={() => setModeSatuan('terdaftar')}
-                                                className={`h-8 rounded-md border px-3 font-medium transition-colors ${modeSatuan === 'terdaftar' ? 'border-primary bg-primary-soft text-primary' : 'border-border text-muted-foreground hover:text-foreground'}`}
-                                            >
-                                                Pilih yang Terdaftar
-                                            </button>
-                                            <button
-                                                type="button"
-                                                onClick={() => {
-                                                    setModeSatuan('baru');
-                                                    setPmSatuan({ mustahik_id: '', nama: '', nik: '', alamat: '', desa_id: '', kecamatan_id: '' });
-                                                    setRiwayatSatuan(null);
-                                                }}
-                                                className={`inline-flex h-8 items-center gap-1.5 rounded-md border px-3 font-medium transition-colors ${modeSatuan === 'baru' ? 'border-primary bg-primary-soft text-primary' : 'border-border text-muted-foreground hover:text-foreground'}`}
-                                            >
-                                                <UserPlus className="h-3.5 w-3.5" aria-hidden="true" />
-                                                <span>Input Penerima Baru</span>
-                                            </button>
-                                        </div>
-
-                                        {modeSatuan === 'terdaftar' ? (
-                                            <div className="space-y-3">
-                                                <div className="space-y-1.5">
-                                                    <Label htmlFor="pm-pilih">Cari Penerima Manfaat</Label>
-                                                    <Combobox
-                                                        id="pm-pilih"
-                                                        value={pmSatuan.mustahik_id}
-                                                        onChange={pilihMasterMustahik}
-                                                        placeholder="Ketik nama, kode, atau NIK..."
-                                                        options={opsiMustahik}
-                                                    />
-                                                </div>
-
-                                                {pmSatuan.mustahik_id && (mustahikTerpilih || pmSatuan.nama) && (
-                                                    <div className="border-border bg-surface-subtle grid gap-2 rounded-xl border px-4 py-3 text-xs sm:grid-cols-3">
-                                                        <div>
-                                                            <span className="text-muted-foreground block">Nama / Kode</span>
-                                                            <span className="text-foreground font-medium">
-                                                                {mustahikTerpilih?.nama ?? pmSatuan.nama}
-                                                                {mustahikTerpilih?.kode ? ` (${mustahikTerpilih.kode})` : ''}
-                                                            </span>
-                                                        </div>
-                                                        <div>
-                                                            <span className="text-muted-foreground block">NIK / Telepon</span>
-                                                            <span className="text-foreground font-medium tabular-nums">
-                                                                {mustahikTerpilih?.nik_masked ?? '-'}
-                                                                {mustahikTerpilih?.telepon ? ` · ${mustahikTerpilih.telepon}` : ''}
-                                                            </span>
-                                                        </div>
-                                                        <div>
-                                                            <span className="text-muted-foreground block">Wilayah &amp; Alamat</span>
-                                                            <span className="text-foreground font-medium">
-                                                                {[mustahikTerpilih?.desa_nama, mustahikTerpilih?.kecamatan_nama]
-                                                                    .filter(Boolean)
-                                                                    .join(', ') || pmSatuan.alamat || '-'}
-                                                            </span>
-                                                        </div>
-                                                    </div>
-                                                )}
-                                            </div>
-                                        ) : (
-                                            <div className="grid gap-4 sm:grid-cols-2">
-                                                <div className="space-y-1.5">
-                                                    <Label htmlFor="pm-nama">Nama Lengkap Penerima Manfaat</Label>
-                                                    <Input
-                                                        id="pm-nama"
-                                                        value={pmSatuan.nama}
-                                                        onChange={(e) => {
-                                                            const namaBaru = e.target.value;
-                                                            setPmSatuan((prev) => ({ ...prev, nama: namaBaru }));
-                                                            if (form.data.jenis_pemohon === 'perorangan' && form.data.pemohon_sama_mustahik) {
-                                                                form.setData('pemohon_nama', namaBaru);
-                                                            }
-                                                        }}
-                                                        className="h-9"
-                                                        required={modeInputPm === 'satuan'}
-                                                    />
-                                                </div>
-
-                                                <InputNIK
-                                                    id="pm-nik"
-                                                    label="NIK (16 Digit)"
-                                                    value={pmSatuan.nik}
-                                                    onChange={(val) => {
-                                                        setPmSatuan((prev) => ({ ...prev, nik: val }));
-                                                        if (val.length === 16) {
-                                                            void ambilRiwayat({ nik: val });
-                                                        } else {
-                                                            setRiwayatSatuan(null);
-                                                        }
-                                                    }}
-                                                />
-
-                                                <div className="space-y-1.5">
-                                                    <Label htmlFor="pm-telp">Nomor Telepon / HP (Opsional)</Label>
-                                                    <Input
-                                                        id="pm-telp"
-                                                        value={pmSatuan.telepon ?? ''}
-                                                        onChange={(e) => setPmSatuan((prev) => ({ ...prev, telepon: e.target.value }))}
-                                                        placeholder="08..."
+                                                        placeholder="Keluarga, Ketua DKM, Pendamping..."
                                                         className="h-9"
                                                     />
                                                 </div>
 
                                                 <div className="space-y-1.5">
-                                                    <Label htmlFor="pm-kec">Kecamatan</Label>
+                                                    <Label htmlFor="p-kec-pemohon">
+                                                        {form.data.jenis_pemohon === 'lembaga' ? 'Kecamatan Lembaga' : 'Kecamatan Pemohon'}
+                                                    </Label>
                                                     <Select
-                                                        value={pmSatuan.kecamatan_id || 'semua'}
+                                                        value={form.data.pemohon_kecamatan_id || 'semua'}
                                                         onValueChange={(v) =>
-                                                            setPmSatuan((prev) => ({
+                                                            form.setData((prev) => ({
                                                                 ...prev,
-                                                                kecamatan_id: v === 'semua' ? '' : v,
-                                                                desa_id: '',
+                                                                pemohon_kecamatan_id: v === 'semua' ? '' : v,
+                                                                pemohon_desa_id: '',
                                                             }))
                                                         }
                                                     >
-                                                        <SelectTrigger id="pm-kec" className="h-9">
+                                                        <SelectTrigger id="p-kec-pemohon" className="h-9">
                                                             <SelectValue placeholder="Pilih kecamatan" />
                                                         </SelectTrigger>
                                                         <SelectContent>
@@ -1033,20 +1113,24 @@ export default function PermohonanCreate({
                                                 </div>
 
                                                 <div className="space-y-1.5">
-                                                    <Label htmlFor="pm-desa">Desa / Kelurahan</Label>
+                                                    <Label htmlFor="p-desa-pemohon">
+                                                        {form.data.jenis_pemohon === 'lembaga'
+                                                            ? 'Kelurahan / Desa Lembaga'
+                                                            : 'Kelurahan / Desa Pemohon'}
+                                                    </Label>
                                                     <Combobox
-                                                        id="pm-desa"
-                                                        value={pmSatuan.desa_id}
+                                                        id="p-desa-pemohon"
+                                                        value={form.data.pemohon_desa_id}
                                                         onChange={(v) => {
                                                             const d = desa_list.find((item) => String(item.id) === v);
-                                                            setPmSatuan((prev) => ({
+                                                            form.setData((prev) => ({
                                                                 ...prev,
-                                                                desa_id: v,
-                                                                kecamatan_id: d ? String(d.kecamatan_id) : prev.kecamatan_id,
+                                                                pemohon_desa_id: v,
+                                                                pemohon_kecamatan_id: d ? String(d.kecamatan_id) : prev.pemohon_kecamatan_id,
                                                             }));
                                                         }}
-                                                        placeholder="Pilih desa..."
-                                                        options={desaTersedia.map((d) => ({
+                                                        placeholder="Pilih desa/kelurahan..."
+                                                        options={desaPemohonTersedia.map((d) => ({
                                                             value: String(d.id),
                                                             label: d.nama,
                                                             sublabel: d.kecamatan ?? undefined,
@@ -1055,126 +1139,553 @@ export default function PermohonanCreate({
                                                 </div>
 
                                                 <div className="space-y-1.5">
-                                                    <Label htmlFor="pm-alamat">Alamat Lengkap</Label>
+                                                    <Label htmlFor="p-alamat-pemohon">
+                                                        {form.data.jenis_pemohon === 'lembaga'
+                                                            ? 'Alamat Lembaga (Jalan / Kampung / Gang)'
+                                                            : 'Alamat Pemohon (Jalan / Kampung / Gang)'}
+                                                    </Label>
                                                     <Input
-                                                        id="pm-alamat"
-                                                        value={pmSatuan.alamat}
-                                                        onChange={(e) => setPmSatuan((prev) => ({ ...prev, alamat: e.target.value }))}
-                                                        placeholder="Kp. / Jl. / RT / RW..."
+                                                        id="p-alamat-pemohon"
+                                                        value={form.data.pemohon_alamat}
+                                                        onChange={(e) => form.setData('pemohon_alamat', e.target.value)}
+                                                        placeholder="Jl. / Kp. / Gg. / RT / RW..."
                                                         className="h-9"
                                                     />
                                                 </div>
                                             </div>
-                                        )}
-                                    </div>
-                                ) : (
-                                    <div className="space-y-4">
-                                        <div className="border-border bg-surface-subtle flex flex-wrap items-center justify-between gap-3 rounded-xl border p-4 text-xs">
-                                            <div>
-                                                <p className="text-foreground font-semibold">Impor Banyak Penerima Manfaat via Excel</p>
-                                                <p className="text-muted-foreground mt-0.5">
-                                                    Unduh templat resmi berkolom Nama, NIK, Alamat, Desa, dan Kecamatan lalu unggah kembali di sini.
-                                                </p>
-                                            </div>
-                                            <div className="flex flex-wrap gap-2">
-                                                <Button asChild type="button" variant="outline" size="sm" className="h-9 gap-1.5">
-                                                    <a href={route('distribusi.permohonan.template-penerima')}>
-                                                        <FileDown className="h-3.5 w-3.5" aria-hidden="true" />
-                                                        <span>Unduh Templat Excel</span>
-                                                    </a>
-                                                </Button>
-                                                <label
-                                                    htmlFor="upload-pm-excel"
-                                                    className="bg-primary text-primary-foreground hover:bg-primary-hover inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-md px-3.5 text-xs font-medium"
-                                                >
-                                                    <Upload className="h-3.5 w-3.5" aria-hidden="true" />
-                                                    <span>{mengunggahExcel ? 'Membaca...' : 'Unggah File Excel'}</span>
-                                                </label>
-                                                <input
-                                                    id="upload-pm-excel"
-                                                    type="file"
-                                                    accept=".xlsx,.xls,.csv"
-                                                    className="sr-only"
-                                                    onChange={(e) => void pilihExcel(e.target.files?.[0])}
+
+                                            {form.data.jenis_pemohon === 'lembaga' && (
+                                                <BagianKetuaLembaga
+                                                    idPrefix="pemohon-baru"
+                                                    value={{
+                                                        penanggung_jawab: form.data.pemohon_penanggung_jawab,
+                                                        nik_pj: form.data.pemohon_nik_pj,
+                                                        jenis_kelamin_pj: form.data.pemohon_jenis_kelamin_pj,
+                                                        alamat_pj: form.data.pemohon_alamat_pj,
+                                                        kecamatan_pj_id: form.data.pemohon_kecamatan_pj_id,
+                                                        desa_pj_id: form.data.pemohon_desa_pj_id,
+                                                    }}
+                                                    onChange={(patch) =>
+                                                        form.setData((prev) => ({
+                                                            ...prev,
+                                                            ...(patch.penanggung_jawab !== undefined
+                                                                ? { pemohon_penanggung_jawab: patch.penanggung_jawab }
+                                                                : {}),
+                                                            ...(patch.nik_pj !== undefined ? { pemohon_nik_pj: patch.nik_pj } : {}),
+                                                            ...(patch.jenis_kelamin_pj !== undefined
+                                                                ? { pemohon_jenis_kelamin_pj: patch.jenis_kelamin_pj }
+                                                                : {}),
+                                                            ...(patch.alamat_pj !== undefined ? { pemohon_alamat_pj: patch.alamat_pj } : {}),
+                                                            ...(patch.kecamatan_pj_id !== undefined
+                                                                ? { pemohon_kecamatan_pj_id: patch.kecamatan_pj_id }
+                                                                : {}),
+                                                            ...(patch.desa_pj_id !== undefined ? { pemohon_desa_pj_id: patch.desa_pj_id } : {}),
+                                                        }))
+                                                    }
+                                                    kecamatanList={kecamatan_list}
+                                                    desaList={desa_list}
+                                                    errors={{
+                                                        nik_pj: form.errors.pemohon_nik_pj,
+                                                    }}
                                                 />
+                                            )}
+                                        </div>
+                                    )}
+                                </div>
+                            </section>
+
+                            {/* Kartu 2: Data Penerima Manfaat */}
+                            <section className="bg-card border-border space-y-5 rounded-2xl border p-5 sm:p-6">
+                                <HeaderKartuLangkah
+                                    nomor={2}
+                                    judul="Data Penerima Manfaat"
+                                    deskripsi="Tambahkan satu atau beberapa penerima manfaat (perorangan maupun lembaga) secara manual atau unggah Excel."
+                                    aksi={
+                                        <div className="border-border bg-surface-subtle inline-flex rounded-lg border p-1">
+                                            <Button
+                                                type="button"
+                                                variant={modeInputPm === 'satuan' ? 'default' : 'ghost'}
+                                                size="sm"
+                                                className="h-8 px-3 text-xs"
+                                                disabled={terkunciBaFinal}
+                                                onClick={() => setModeInputPm('satuan')}
+                                            >
+                                                Input Manual
+                                            </Button>
+                                            <Button
+                                                type="button"
+                                                variant={modeInputPm === 'excel' ? 'default' : 'ghost'}
+                                                size="sm"
+                                                className="h-8 px-3 text-xs"
+                                                disabled={terkunciBaFinal}
+                                                onClick={() => setModeInputPm('excel')}
+                                            >
+                                                Upload Excel (Banyak)
+                                            </Button>
+                                        </div>
+                                    }
+                                />
+
+                                <fieldset disabled={terkunciBaFinal} className="space-y-4 disabled:opacity-70">
+                                    {modeInputPm === 'satuan' ? (
+                                        <div className="space-y-4">
+                                            {daftarPmManual.map((pm, idx) => {
+                                                const mustahikTerpilih = mustahik_list.find((m) => String(m.id) === pm.mustahik_id) ?? null;
+                                                const desaPmTersedia = pm.kecamatan_id
+                                                    ? desa_list.filter((d) => String(d.kecamatan_id) === pm.kecamatan_id)
+                                                    : desa_list;
+
+                                                return (
+                                                    <div key={idx} className="border-border bg-surface-subtle/40 space-y-4 rounded-xl border p-4">
+                                                        <div className="flex flex-wrap items-center justify-between gap-2">
+                                                            <div className="flex flex-wrap items-center gap-2">
+                                                                <span className="text-foreground text-xs font-semibold">
+                                                                    Penerima Manfaat #{idx + 1}
+                                                                </span>
+                                                                <div className="flex gap-1.5 text-xs">
+                                                                    <button
+                                                                        type="button"
+                                                                        onClick={() => perbaruiPmManual(idx, { mode: 'terdaftar' })}
+                                                                        className={`h-7 rounded-md border px-2.5 font-medium transition-colors ${
+                                                                            pm.mode === 'terdaftar'
+                                                                                ? 'border-primary bg-primary-soft text-primary'
+                                                                                : 'border-border bg-card text-muted-foreground hover:text-foreground'
+                                                                        }`}
+                                                                    >
+                                                                        Pilih Terdaftar
+                                                                    </button>
+                                                                    <button
+                                                                        type="button"
+                                                                        onClick={() => {
+                                                                            perbaruiPmManual(idx, {
+                                                                                ...buatDraftPmKosong('baru'),
+                                                                            });
+                                                                            if (idx === 0) setRiwayatSatuan(null);
+                                                                        }}
+                                                                        className={`inline-flex h-7 items-center gap-1 rounded-md border px-2.5 font-medium transition-colors ${
+                                                                            pm.mode === 'baru'
+                                                                                ? 'border-primary bg-primary-soft text-primary'
+                                                                                : 'border-border bg-card text-muted-foreground hover:text-foreground'
+                                                                        }`}
+                                                                    >
+                                                                        <UserPlus className="h-3 w-3" aria-hidden="true" />
+                                                                        <span>Input Baru</span>
+                                                                    </button>
+                                                                </div>
+                                                            </div>
+
+                                                            {daftarPmManual.length > 1 && (
+                                                                <Button
+                                                                    type="button"
+                                                                    variant="ghost"
+                                                                    size="sm"
+                                                                    className="text-destructive h-7 gap-1 px-2 text-xs"
+                                                                    onClick={() => hapusBarisPmManual(idx)}
+                                                                >
+                                                                    <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                                                                    <span>Hapus</span>
+                                                                </Button>
+                                                            )}
+                                                        </div>
+
+                                                        {pm.mode === 'terdaftar' ? (
+                                                            <div className="space-y-3">
+                                                                <div className="space-y-1.5">
+                                                                    <Label htmlFor={`pm-pilih-${idx}`}>Cari Penerima Manfaat</Label>
+                                                                    <Combobox
+                                                                        id={`pm-pilih-${idx}`}
+                                                                        value={pm.mustahik_id}
+                                                                        onChange={(v) => pilihMasterMustahikBaris(idx, v)}
+                                                                        placeholder="Ketik nama, kode, atau NIK..."
+                                                                        options={opsiMustahik}
+                                                                        disabled={terkunciBaFinal}
+                                                                    />
+                                                                </div>
+
+                                                                {pm.mustahik_id && (mustahikTerpilih || pm.nama) && (
+                                                                    <div className="border-border bg-card grid gap-2 rounded-xl border px-4 py-3 text-xs sm:grid-cols-3">
+                                                                        <div>
+                                                                            <span className="text-muted-foreground block">Nama / Jenis</span>
+                                                                            <span className="text-foreground font-medium">
+                                                                                {mustahikTerpilih?.nama ?? pm.nama} (
+                                                                                {(mustahikTerpilih?.jenis ?? pm.jenis) === 'lembaga'
+                                                                                    ? 'Lembaga'
+                                                                                    : 'Perorangan'}
+                                                                                )
+                                                                            </span>
+                                                                        </div>
+                                                                        <div>
+                                                                            <span className="text-muted-foreground block">NIK / Telepon</span>
+                                                                            <span className="text-foreground font-medium tabular-nums">
+                                                                                {mustahikTerpilih?.nik_masked ?? '-'}
+                                                                                {mustahikTerpilih?.telepon ? ` · ${mustahikTerpilih.telepon}` : ''}
+                                                                            </span>
+                                                                        </div>
+                                                                        <div>
+                                                                            <span className="text-muted-foreground block">Wilayah &amp; Alamat</span>
+                                                                            <span className="text-foreground font-medium">
+                                                                                {[mustahikTerpilih?.desa_nama, mustahikTerpilih?.kecamatan_nama]
+                                                                                    .filter(Boolean)
+                                                                                    .join(', ') ||
+                                                                                    pm.alamat ||
+                                                                                    '-'}
+                                                                            </span>
+                                                                        </div>
+                                                                    </div>
+                                                                )}
+
+                                                                <div className="grid gap-3 sm:grid-cols-2">
+                                                                    <div className="space-y-1.5">
+                                                                        <Label htmlFor={`pm-domisili-t-${idx}`}>Alamat Domisili Saat Ini</Label>
+                                                                        <Input
+                                                                            id={`pm-domisili-t-${idx}`}
+                                                                            value={pm.alamat_domisili}
+                                                                            onChange={(e) =>
+                                                                                perbaruiPmManual(idx, { alamat_domisili: e.target.value })
+                                                                            }
+                                                                            placeholder="Isi jika berbeda dengan alamat terdaftar"
+                                                                            className="h-9"
+                                                                        />
+                                                                    </div>
+                                                                    {adalahBidangEkonomi && (
+                                                                        <div className="space-y-1.5">
+                                                                            <Label htmlFor={`pm-usaha-t-${idx}`}>Alamat Usaha (Bidang Ekonomi)</Label>
+                                                                            <Input
+                                                                                id={`pm-usaha-t-${idx}`}
+                                                                                value={pm.alamat_usaha}
+                                                                                onChange={(e) =>
+                                                                                    perbaruiPmManual(idx, { alamat_usaha: e.target.value })
+                                                                                }
+                                                                                placeholder="Lokasi tempat usaha..."
+                                                                                className="h-9"
+                                                                            />
+                                                                        </div>
+                                                                    )}
+                                                                </div>
+                                                            </div>
+                                                        ) : (
+                                                            <div className="space-y-4">
+                                                                <div className="grid gap-4 sm:grid-cols-2">
+                                                                    <div className="space-y-1.5">
+                                                                        <Label htmlFor={`pm-jenis-${idx}`}>Jenis Penerima Manfaat</Label>
+                                                                        <Select
+                                                                            value={pm.jenis}
+                                                                            onValueChange={(v: 'perorangan' | 'lembaga') =>
+                                                                                perbaruiPmManual(idx, { jenis: v })
+                                                                            }
+                                                                        >
+                                                                            <SelectTrigger id={`pm-jenis-${idx}`} className="h-9">
+                                                                                <SelectValue />
+                                                                            </SelectTrigger>
+                                                                            <SelectContent>
+                                                                                <SelectItem value="perorangan">Perorangan</SelectItem>
+                                                                                <SelectItem value="lembaga">
+                                                                                    Lembaga / Yayasan / DKM / Sekolah
+                                                                                </SelectItem>
+                                                                            </SelectContent>
+                                                                        </Select>
+                                                                    </div>
+
+                                                                    <div className="space-y-1.5">
+                                                                        <Label htmlFor={`pm-nama-${idx}`}>
+                                                                            {pm.jenis === 'lembaga'
+                                                                                ? 'Nama Lembaga Penerima'
+                                                                                : 'Nama Lengkap Penerima Manfaat'}
+                                                                        </Label>
+                                                                        <Input
+                                                                            id={`pm-nama-${idx}`}
+                                                                            value={pm.nama}
+                                                                            onChange={(e) => perbaruiPmManual(idx, { nama: e.target.value })}
+                                                                            placeholder={
+                                                                                pm.jenis === 'lembaga'
+                                                                                    ? 'Contoh: DKM Al-Falah'
+                                                                                    : 'Nama lengkap sesuai KTP...'
+                                                                            }
+                                                                            className="h-9"
+                                                                            required
+                                                                        />
+                                                                    </div>
+
+                                                                    {pm.jenis === 'perorangan' && (
+                                                                        <InputNIK
+                                                                            id={`pm-nik-${idx}`}
+                                                                            label="NIK (16 Digit)"
+                                                                            value={pm.nik}
+                                                                            onChange={(val) => {
+                                                                                perbaruiPmManual(idx, { nik: val });
+                                                                                if (idx === 0) {
+                                                                                    if (val.length === 16) {
+                                                                                        void ambilRiwayat({ nik: val });
+                                                                                    } else {
+                                                                                        setRiwayatSatuan(null);
+                                                                                    }
+                                                                                }
+                                                                            }}
+                                                                        />
+                                                                    )}
+
+                                                                    <InputTelepon
+                                                                        id={`pm-telp-${idx}`}
+                                                                        label="Nomor Telepon / HP (Opsional)"
+                                                                        value={pm.telepon}
+                                                                        onChange={(val) => perbaruiPmManual(idx, { telepon: val })}
+                                                                        helperText="Hanya angka."
+                                                                    />
+
+                                                                    <div className="space-y-1.5">
+                                                                        <Label htmlFor={`pm-kec-${idx}`}>
+                                                                            {pm.jenis === 'lembaga' ? 'Kecamatan Lembaga' : 'Kecamatan'}
+                                                                        </Label>
+                                                                        <Select
+                                                                            value={pm.kecamatan_id || 'semua'}
+                                                                            onValueChange={(v) =>
+                                                                                perbaruiPmManual(idx, {
+                                                                                    kecamatan_id: v === 'semua' ? '' : v,
+                                                                                    desa_id: '',
+                                                                                })
+                                                                            }
+                                                                        >
+                                                                            <SelectTrigger id={`pm-kec-${idx}`} className="h-9">
+                                                                                <SelectValue placeholder="Pilih kecamatan" />
+                                                                            </SelectTrigger>
+                                                                            <SelectContent>
+                                                                                <SelectItem value="semua">Semua Kecamatan</SelectItem>
+                                                                                {kecamatan_list.map((k) => (
+                                                                                    <SelectItem key={k.id} value={String(k.id)}>
+                                                                                        {k.nama}
+                                                                                    </SelectItem>
+                                                                                ))}
+                                                                            </SelectContent>
+                                                                        </Select>
+                                                                    </div>
+
+                                                                    <div className="space-y-1.5">
+                                                                        <Label htmlFor={`pm-desa-${idx}`}>
+                                                                            {pm.jenis === 'lembaga' ? 'Kelurahan / Desa Lembaga' : 'Desa / Kelurahan'}
+                                                                        </Label>
+                                                                        <Combobox
+                                                                            id={`pm-desa-${idx}`}
+                                                                            value={pm.desa_id}
+                                                                            onChange={(v) => {
+                                                                                const d = desa_list.find((item) => String(item.id) === v);
+                                                                                perbaruiPmManual(idx, {
+                                                                                    desa_id: v,
+                                                                                    kecamatan_id: d ? String(d.kecamatan_id) : pm.kecamatan_id,
+                                                                                });
+                                                                            }}
+                                                                            placeholder="Pilih desa/kelurahan..."
+                                                                            options={desaPmTersedia.map((d) => ({
+                                                                                value: String(d.id),
+                                                                                label: d.nama,
+                                                                                sublabel: d.kecamatan ?? undefined,
+                                                                            }))}
+                                                                        />
+                                                                    </div>
+
+                                                                    <div className="space-y-1.5">
+                                                                        <Label htmlFor={`pm-alamat-${idx}`}>
+                                                                            {pm.jenis === 'lembaga'
+                                                                                ? 'Alamat Lembaga (Jalan / Kampung / Gang)'
+                                                                                : 'Alamat KTP (Jalan / Kampung / Gang)'}
+                                                                        </Label>
+                                                                        <Input
+                                                                            id={`pm-alamat-${idx}`}
+                                                                            value={pm.alamat}
+                                                                            onChange={(e) => perbaruiPmManual(idx, { alamat: e.target.value })}
+                                                                            placeholder="Kp. / Jl. / Gg. / RT / RW..."
+                                                                            className="h-9"
+                                                                        />
+                                                                    </div>
+
+                                                                    <div className="space-y-1.5">
+                                                                        <Label htmlFor={`pm-domisili-${idx}`}>Alamat Domisili Saat Ini</Label>
+                                                                        <Input
+                                                                            id={`pm-domisili-${idx}`}
+                                                                            value={pm.alamat_domisili}
+                                                                            onChange={(e) =>
+                                                                                perbaruiPmManual(idx, { alamat_domisili: e.target.value })
+                                                                            }
+                                                                            placeholder="Alamat tempat tinggal/operasional saat ini..."
+                                                                            className="h-9"
+                                                                        />
+                                                                    </div>
+
+                                                                    {adalahBidangEkonomi && (
+                                                                        <div className="space-y-1.5 sm:col-span-2">
+                                                                            <Label htmlFor={`pm-usaha-${idx}`}>Alamat Usaha (Bidang Ekonomi)</Label>
+                                                                            <Input
+                                                                                id={`pm-usaha-${idx}`}
+                                                                                value={pm.alamat_usaha}
+                                                                                onChange={(e) =>
+                                                                                    perbaruiPmManual(idx, { alamat_usaha: e.target.value })
+                                                                                }
+                                                                                placeholder="Lokasi usaha atau warung..."
+                                                                                className="h-9"
+                                                                            />
+                                                                        </div>
+                                                                    )}
+                                                                </div>
+
+                                                                {pm.jenis === 'lembaga' && (
+                                                                    <BagianKetuaLembaga
+                                                                        idPrefix={`pm-baru-${idx}`}
+                                                                        value={{
+                                                                            penanggung_jawab: pm.penanggung_jawab,
+                                                                            nik_pj: pm.nik_pj,
+                                                                            jenis_kelamin_pj: pm.jenis_kelamin_pj,
+                                                                            alamat_pj: pm.alamat_pj,
+                                                                            kecamatan_pj_id: pm.kecamatan_pj_id,
+                                                                            desa_pj_id: pm.desa_pj_id,
+                                                                        }}
+                                                                        onChange={(patch) => perbaruiPmManual(idx, patch)}
+                                                                        kecamatanList={kecamatan_list}
+                                                                        desaList={desa_list}
+                                                                    />
+                                                                )}
+                                                            </div>
+                                                        )}
+                                                    </div>
+                                                );
+                                            })}
+
+                                            <div className="flex items-center justify-between gap-2">
+                                                <Button
+                                                    type="button"
+                                                    variant="outline"
+                                                    size="sm"
+                                                    className="h-9 gap-1.5"
+                                                    onClick={tambahBarisPmManual}
+                                                >
+                                                    <Plus className="h-4 w-4" aria-hidden="true" />
+                                                    <span>Tambah Penerima Manfaat</span>
+                                                </Button>
+                                                <span className="text-muted-foreground text-xs">
+                                                    Total tercatat: {daftarPmManual.length} penerima manfaat
+                                                </span>
                                             </div>
                                         </div>
-
-                                        {galatExcel && (
-                                            <div role="alert" className="border-destructive/40 bg-destructive-soft text-destructive rounded-xl border p-3 text-xs">
-                                                {galatExcel}
+                                    ) : (
+                                        <div className="space-y-4">
+                                            <div className="border-border bg-surface-subtle flex flex-wrap items-center justify-between gap-3 rounded-xl border p-4 text-xs">
+                                                <div>
+                                                    <p className="text-foreground font-semibold">Impor Banyak Penerima Manfaat via Excel</p>
+                                                    <p className="text-muted-foreground mt-0.5">
+                                                        Unduh templat resmi berkolom Nama, NIK, Alamat, Desa, Kecamatan, Alamat Domisili, dan Alamat
+                                                        Usaha lalu unggah kembali di sini.
+                                                    </p>
+                                                </div>
+                                                <div className="flex flex-wrap gap-2">
+                                                    <Button asChild type="button" variant="outline" size="sm" className="h-9 gap-1.5">
+                                                        <a href={route('distribusi.permohonan.template-penerima')}>
+                                                            <FileDown className="h-3.5 w-3.5" aria-hidden="true" />
+                                                            <span>Unduh Templat Excel</span>
+                                                        </a>
+                                                    </Button>
+                                                    <label
+                                                        htmlFor="upload-pm-excel"
+                                                        className={`bg-primary text-primary-foreground hover:bg-primary-hover inline-flex h-9 items-center gap-1.5 rounded-md px-3.5 text-xs font-medium ${
+                                                            terkunciBaFinal ? 'pointer-events-none cursor-not-allowed opacity-50' : 'cursor-pointer'
+                                                        }`}
+                                                    >
+                                                        <Upload className="h-3.5 w-3.5" aria-hidden="true" />
+                                                        <span>{mengunggahExcel ? 'Membaca...' : 'Unggah File Excel'}</span>
+                                                    </label>
+                                                    <input
+                                                        id="upload-pm-excel"
+                                                        type="file"
+                                                        accept=".xlsx,.xls,.csv"
+                                                        className="sr-only"
+                                                        disabled={terkunciBaFinal}
+                                                        onChange={(e) => void pilihExcel(e.target.files?.[0])}
+                                                    />
+                                                </div>
                                             </div>
-                                        )}
 
-                                        {ringkasanExcel && (
-                                            <div className="border-border bg-surface-subtle/60 rounded-xl border px-4 py-2.5 text-xs font-semibold">
-                                                Pratinjau: {ringkasanExcel.total_baris} baris · {ringkasanExcel.valid} valid ·{' '}
-                                                {ringkasanExcel.bermasalah} perlu dicek · {ringkasanExcel.pernah_dibantu} punya riwayat bantuan
-                                            </div>
-                                        )}
+                                            {galatExcel && (
+                                                <div
+                                                    role="alert"
+                                                    className="border-destructive/40 bg-destructive-soft text-destructive rounded-xl border p-3 text-xs"
+                                                >
+                                                    {galatExcel}
+                                                </div>
+                                            )}
 
-                                        {barisExcel.length === 0 ? (
-                                            <EmptyState
-                                                title="Belum Ada Data Excel Diunggah"
-                                                description="Unggah templat Excel yang sudah diisi untuk menampilkan pratinjau penerima manfaat dan riwayat bantuannya."
-                                            />
-                                        ) : (
-                                            <div className="border-border max-h-72 overflow-x-auto overflow-y-auto rounded-xl border">
-                                                <table className="w-full text-left text-xs">
-                                                    <thead className="bg-surface-subtle text-muted-foreground border-b">
-                                                        <tr>
-                                                            <th className="px-3 py-2 font-medium">Nama</th>
-                                                            <th className="px-3 py-2 font-medium">NIK</th>
-                                                            <th className="px-3 py-2 font-medium">Wilayah</th>
-                                                            <th className="px-3 py-2 font-medium">Status / Riwayat</th>
-                                                            <th className="px-3 py-2 text-right font-medium">Hapus</th>
-                                                        </tr>
-                                                    </thead>
-                                                    <tbody className="divide-border divide-y">
-                                                        {barisExcel.map((b, idx) => (
-                                                            <tr key={`${b.nama}-${idx}`}>
-                                                                <td className="text-foreground px-3 py-2 font-medium">{b.nama}</td>
-                                                                <td className="text-muted-foreground px-3 py-2 tabular-nums">
-                                                                    {b.nik_masked ?? 'Tanpa NIK'}
-                                                                </td>
-                                                                <td className="text-muted-foreground px-3 py-2">
-                                                                    {[b.desa_nama, b.kecamatan_nama].filter(Boolean).join(', ') || '-'}
-                                                                </td>
-                                                                <td className="px-3 py-2">
-                                                                    <div className="space-y-1">
-                                                                        {b.galat && b.galat.length > 0 && (
-                                                                            <p className="text-destructive font-medium">{b.galat.join(', ')}</p>
-                                                                        )}
-                                                                        {(b.jumlah_riwayat ?? 0) > 0 ? (
-                                                                            <StatusBadge
-                                                                                status="warning"
-                                                                                variant="warning"
-                                                                                label={`Pernah dibantu ${b.jumlah_riwayat}x (${formatRupiah(b.total_bantuan_sebelumnya ?? 0)})`}
-                                                                            />
-                                                                        ) : (!b.galat || b.galat.length === 0) ? (
-                                                                            <span className="text-success font-medium">Siap diimpor</span>
-                                                                        ) : null}
-                                                                    </div>
-                                                                </td>
-                                                                <td className="px-3 py-2 text-right">
-                                                                    <Button
-                                                                        type="button"
-                                                                        variant="ghost"
-                                                                        size="sm"
-                                                                        className="text-destructive h-7 px-2"
-                                                                        onClick={() => hapusBarisExcel(idx)}
-                                                                    >
-                                                                        <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-                                                                    </Button>
-                                                                </td>
+                                            {ringkasanExcel && (
+                                                <div className="border-border bg-surface-subtle/60 rounded-xl border px-4 py-2.5 text-xs font-semibold">
+                                                    Pratinjau: {ringkasanExcel.total_baris} baris · {ringkasanExcel.valid} valid ·{' '}
+                                                    {ringkasanExcel.bermasalah} perlu dicek · {ringkasanExcel.pernah_dibantu} punya riwayat bantuan
+                                                </div>
+                                            )}
+
+                                            {barisExcel.length === 0 ? (
+                                                <EmptyState
+                                                    title="Belum Ada Data Excel Diunggah"
+                                                    description="Unggah templat Excel yang sudah diisi untuk menampilkan pratinjau penerima manfaat dan riwayat bantuannya."
+                                                />
+                                            ) : (
+                                                <div className="border-border max-h-72 overflow-x-auto overflow-y-auto rounded-xl border">
+                                                    <table className="w-full text-left text-xs">
+                                                        <thead className="bg-surface-subtle text-muted-foreground border-b">
+                                                            <tr>
+                                                                <th className="px-3 py-2 font-medium">Nama</th>
+                                                                <th className="px-3 py-2 font-medium">NIK</th>
+                                                                <th className="px-3 py-2 font-medium">Wilayah &amp; Alamat</th>
+                                                                <th className="px-3 py-2 font-medium">Domisili / Usaha</th>
+                                                                <th className="px-3 py-2 font-medium">Status / Riwayat</th>
+                                                                <th className="px-3 py-2 text-right font-medium">Hapus</th>
                                                             </tr>
-                                                        ))}
-                                                    </tbody>
-                                                </table>
-                                            </div>
-                                        )}
-                                    </div>
-                                )}
+                                                        </thead>
+                                                        <tbody className="divide-border divide-y">
+                                                            {barisExcel.map((b, idx) => (
+                                                                <tr key={`${b.nama}-${idx}`}>
+                                                                    <td className="text-foreground px-3 py-2 font-medium">{b.nama}</td>
+                                                                    <td className="text-muted-foreground px-3 py-2 tabular-nums">
+                                                                        {b.nik_masked ?? 'Tanpa NIK'}
+                                                                    </td>
+                                                                    <td className="text-muted-foreground px-3 py-2">
+                                                                        <p>{[b.desa_nama, b.kecamatan_nama].filter(Boolean).join(', ') || '-'}</p>
+                                                                        {b.alamat && <p className="text-[11px]">{b.alamat}</p>}
+                                                                    </td>
+                                                                    <td className="text-muted-foreground px-3 py-2">
+                                                                        <p>{b.alamat_domisili || '-'}</p>
+                                                                        {b.alamat_usaha && <p className="text-[11px]">Usaha: {b.alamat_usaha}</p>}
+                                                                    </td>
+                                                                    <td className="px-3 py-2">
+                                                                        <div className="space-y-1">
+                                                                            {b.galat && b.galat.length > 0 && (
+                                                                                <p className="text-destructive font-medium">{b.galat.join(', ')}</p>
+                                                                            )}
+                                                                            {(b.jumlah_riwayat ?? 0) > 0 ? (
+                                                                                <StatusBadge
+                                                                                    status="warning"
+                                                                                    variant="warning"
+                                                                                    label={`Pernah dibantu ${b.jumlah_riwayat}x (${formatRupiah(b.total_bantuan_sebelumnya ?? 0)})`}
+                                                                                />
+                                                                            ) : !b.galat || b.galat.length === 0 ? (
+                                                                                <span className="text-success font-medium">Siap diimpor</span>
+                                                                            ) : null}
+                                                                        </div>
+                                                                    </td>
+                                                                    <td className="px-3 py-2 text-right">
+                                                                        <Button
+                                                                            type="button"
+                                                                            variant="ghost"
+                                                                            size="sm"
+                                                                            className="text-destructive h-7 px-2"
+                                                                            onClick={() => hapusBarisExcel(idx)}
+                                                                        >
+                                                                            <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                                                                        </Button>
+                                                                    </td>
+                                                                </tr>
+                                                            ))}
+                                                        </tbody>
+                                                    </table>
+                                                </div>
+                                            )}
+                                        </div>
+                                    )}
+                                </fieldset>
 
                                 <div className="border-border space-y-4 border-t pt-4">
                                     <div className="grid gap-4 sm:grid-cols-2">
@@ -1205,16 +1716,18 @@ export default function PermohonanCreate({
                                         </div>
 
                                         <div className="space-y-1.5">
-                                            <Label htmlFor="p-jumlah-pm">Jumlah Penerima Manfaat (orang)</Label>
+                                            <Label htmlFor="p-jumlah-pm">Jumlah Penerima Manfaat (Otomatis)</Label>
                                             <Input
                                                 id="p-jumlah-pm"
                                                 type="number"
-                                                min={1}
-                                                value={form.data.jumlah_pm}
-                                                onChange={(e) => form.setData('jumlah_pm', Math.max(1, Number(e.target.value) || 1))}
-                                                className="h-9"
-                                                required
+                                                value={jumlahPmOtomatis}
+                                                disabled
+                                                readOnly
+                                                className="bg-surface-subtle h-9 cursor-not-allowed tabular-nums"
                                             />
+                                            <p className="text-muted-foreground text-xs">
+                                                Dihitung otomatis dari daftar penerima manfaat yang ditambahkan.
+                                            </p>
                                         </div>
                                     </div>
 
@@ -1238,7 +1751,7 @@ export default function PermohonanCreate({
                                 <HeaderKartuLangkah
                                     nomor={3}
                                     judul="Program, Perihal & Sumber Dana"
-                                    deskripsi="Tentukan program tujuan dan perihal bantuan. Pengaturan sumber dana awal bersifat opsional."
+                                    deskripsi="Tentukan program tujuan dan perihal bantuan. Jika memilih Program Ekonomi, input Alamat Usaha akan muncul pada penerima manfaat."
                                 />
 
                                 <div className="grid gap-4 sm:grid-cols-2">
@@ -1246,6 +1759,7 @@ export default function PermohonanCreate({
                                         <Label htmlFor="p-program">Program</Label>
                                         <Select
                                             value={form.data.program_id}
+                                            disabled={terkunciBaFinal}
                                             onValueChange={(v) =>
                                                 form.setData((prev) => ({
                                                     ...prev,
@@ -1265,11 +1779,15 @@ export default function PermohonanCreate({
                                                 ))}
                                             </SelectContent>
                                         </Select>
+                                        {form.errors.program_id && <p className="text-destructive text-xs">{form.errors.program_id}</p>}
                                     </div>
 
                                     <div className="space-y-1.5">
                                         <Label htmlFor="p-kegiatan">Kegiatan (Opsional di Awal)</Label>
-                                        <Select value={form.data.kegiatan_id || 'kosong'} onValueChange={(v) => form.setData('kegiatan_id', v === 'kosong' ? '' : v)}>
+                                        <Select
+                                            value={form.data.kegiatan_id || 'kosong'}
+                                            onValueChange={(v) => form.setData('kegiatan_id', v === 'kosong' ? '' : v)}
+                                        >
                                             <SelectTrigger id="p-kegiatan" className="h-9">
                                                 <SelectValue placeholder="Pilih kegiatan..." />
                                             </SelectTrigger>
@@ -1338,6 +1856,7 @@ export default function PermohonanCreate({
                                                 <Label htmlFor="p-sumber">Sumber Dana</Label>
                                                 <Select
                                                     value={form.data.sumber_dana_id || 'belum'}
+                                                    disabled={terkunciBaFinal || multiItemPenyaluran}
                                                     onValueChange={(v) =>
                                                         form.setData((prev) => ({
                                                             ...prev,
@@ -1361,6 +1880,15 @@ export default function PermohonanCreate({
                                                         ))}
                                                     </SelectContent>
                                                 </Select>
+                                                {form.errors.sumber_dana_id && (
+                                                    <p className="text-destructive text-xs">{form.errors.sumber_dana_id}</p>
+                                                )}
+                                                {modeUbahDetail && !terkunciBaFinal && multiItemPenyaluran && (
+                                                    <p className="text-muted-foreground text-xs">
+                                                        Penyaluran memiliki lebih dari satu rincian dana. Ubah sumber dana atau asnaf langsung melalui
+                                                        modul Penyaluran.
+                                                    </p>
+                                                )}
                                             </div>
 
                                             <div className="space-y-1.5">
@@ -1368,7 +1896,7 @@ export default function PermohonanCreate({
                                                 <Select
                                                     value={form.data.asnaf_id || 'kosong'}
                                                     onValueChange={(v) => form.setData('asnaf_id', v === 'kosong' ? '' : v)}
-                                                    disabled={!wajibAsnaf}
+                                                    disabled={!wajibAsnaf || terkunciBaFinal || multiItemPenyaluran}
                                                 >
                                                     <SelectTrigger id="p-asnaf" className="h-9">
                                                         <SelectValue placeholder={wajibAsnaf ? 'Pilih asnaf...' : 'Berlaku jika sumber Zakat'} />
@@ -1387,10 +1915,12 @@ export default function PermohonanCreate({
                                         </div>
 
                                         <label htmlFor="p-via-upz" className="flex cursor-pointer items-center gap-2 text-sm font-medium">
-                                            <Checkbox
+                                            <input
                                                 id="p-via-upz"
+                                                type="checkbox"
                                                 checked={form.data.via_upz}
-                                                onCheckedChange={(checked) => form.setData('via_upz', Boolean(checked))}
+                                                onChange={(e) => form.setData('via_upz', e.target.checked)}
+                                                className="accent-primary h-4 w-4 rounded border"
                                             />
                                             <span>Penyaluran Melalui UPZ (Via UPZ)</span>
                                         </label>
@@ -1446,12 +1976,21 @@ export default function PermohonanCreate({
                                                     const ditandaiHapus = form.data.hapus_dokumen_ids.includes(dok.id);
                                                     return (
                                                         <li key={dok.id} className="flex flex-wrap items-center justify-between gap-2 py-1.5">
-                                                            <span className={ditandaiHapus ? 'text-muted-foreground line-through' : 'text-foreground font-medium'}>
+                                                            <span
+                                                                className={
+                                                                    ditandaiHapus
+                                                                        ? 'text-muted-foreground line-through'
+                                                                        : 'text-foreground font-medium'
+                                                                }
+                                                            >
                                                                 {dok.nama_file}
                                                             </span>
                                                             <div className="flex items-center gap-2">
                                                                 {dok.url_unduh && !ditandaiHapus && (
-                                                                    <a href={dok.url_unduh} className="text-primary inline-flex items-center gap-1 hover:underline">
+                                                                    <a
+                                                                        href={dok.url_unduh}
+                                                                        className="text-primary inline-flex items-center gap-1 hover:underline"
+                                                                    >
                                                                         <FileDown className="h-3.5 w-3.5" aria-hidden="true" />
                                                                         <span>Unduh</span>
                                                                     </a>
@@ -1507,38 +2046,55 @@ export default function PermohonanCreate({
                                     )}
                                 </div>
 
-                                {modeEdit && (
+                                {modeUbahDetail ? (
                                     <div className="space-y-1.5">
-                                        <Label htmlFor="p-catatan-revisi">Catatan Perbaikan untuk Kepala Bagian (Opsional)</Label>
-                                        <Input
-                                            id="p-catatan-revisi"
-                                            value={form.data.catatan_perbaikan}
-                                            onChange={(e) => form.setData('catatan_perbaikan', e.target.value)}
-                                            placeholder="Contoh: NIK dan proposal pemohon sudah diperbaiki..."
-                                            className="h-9"
+                                        <Label htmlFor="p-alasan-perubahan">Alasan Perubahan (Wajib)</Label>
+                                        <textarea
+                                            id="p-alasan-perubahan"
+                                            rows={3}
+                                            value={form.data.alasan_perubahan}
+                                            onChange={(e) => form.setData('alasan_perubahan', e.target.value)}
+                                            placeholder="Jelaskan bagian data yang diperbarui beserta alasannya (minimal 5 karakter)..."
+                                            required
+                                            minLength={5}
+                                            className="border-border-strong bg-card text-foreground placeholder:text-muted-foreground focus-visible:ring-ring w-full rounded-md border px-3 py-2 text-sm focus-visible:ring-2 focus-visible:outline-hidden"
                                         />
+                                        <p className="text-muted-foreground text-xs">
+                                            Dicatat di log audit dan riwayat internal permohonan, tidak ditampilkan pada portal lacak publik.
+                                        </p>
+                                        {form.errors.alasan_perubahan && <p className="text-destructive text-xs">{form.errors.alasan_perubahan}</p>}
                                     </div>
+                                ) : (
+                                    modeEdit && (
+                                        <div className="space-y-1.5">
+                                            <Label htmlFor="p-catatan-revisi">Catatan Perbaikan untuk Kepala Bagian (Opsional)</Label>
+                                            <Input
+                                                id="p-catatan-revisi"
+                                                value={form.data.catatan_perbaikan}
+                                                onChange={(e) => form.setData('catatan_perbaikan', e.target.value)}
+                                                placeholder="Contoh: NIK dan proposal pemohon sudah diperbaiki..."
+                                                className="h-9"
+                                            />
+                                        </div>
+                                    )
                                 )}
                             </section>
                         </div>
 
                         {/* Kolom Kanan Sticky: Ringkasan, Aksi Simpan & Riwayat Bantuan */}
-                        <aside className="space-y-4 lg:col-span-4 lg:sticky lg:top-20">
+                        <aside className="space-y-4 lg:sticky lg:top-20 lg:col-span-4">
                             <section className="bg-card border-border space-y-4 rounded-2xl border p-5">
                                 <div className="flex items-center justify-between gap-2">
                                     <h2 className="text-foreground text-base font-semibold">Ringkasan Pengajuan</h2>
                                     <span className="bg-primary-soft text-primary rounded-full px-2.5 py-0.5 text-[11px] font-medium">
-                                        {modeEdit ? 'Mode Perbaikan' : 'Pengajuan Baru'}
+                                        {modeUbahDetail ? 'Mode Ubah Detail' : modeEdit ? 'Mode Perbaikan' : 'Pengajuan Baru'}
                                     </span>
                                 </div>
 
                                 <dl className="divide-border divide-y text-xs">
                                     <div className="flex items-start justify-between gap-3 py-2">
                                         <dt className="text-muted-foreground">No. Agenda</dt>
-                                        <dd className={`text-right font-semibold tabular-nums ${cekAgenda.duplikat ? 'text-destructive' : 'text-foreground'}`}>
-                                            {form.data.no_agenda.trim() || '-'}
-                                            {cekAgenda.duplikat ? ' (Duplikat)' : ''}
-                                        </dd>
+                                        <dd className="text-foreground text-right font-semibold tabular-nums">{form.data.no_agenda.trim() || '-'}</dd>
                                     </div>
                                     <div className="flex items-start justify-between gap-3 py-2">
                                         <dt className="text-muted-foreground">Tgl. Register</dt>
@@ -1551,7 +2107,7 @@ export default function PermohonanCreate({
                                     <div className="flex items-start justify-between gap-3 py-2">
                                         <dt className="text-muted-foreground">Penerima Manfaat</dt>
                                         <dd className="text-foreground text-right font-medium">
-                                            {namaPmRingkas} ({form.data.jumlah_pm} orang)
+                                            {namaPmRingkas} ({jumlahPmOtomatis} PM)
                                         </dd>
                                     </div>
                                     <div className="flex items-start justify-between gap-3 py-2">
@@ -1585,7 +2141,10 @@ export default function PermohonanCreate({
                                 </dl>
 
                                 {daftarGalat.length > 0 && (
-                                    <div role="alert" className="border-destructive/40 bg-destructive-soft text-destructive rounded-xl border p-3 text-xs">
+                                    <div
+                                        role="alert"
+                                        className="border-destructive/40 bg-destructive-soft text-destructive rounded-xl border p-3 text-xs"
+                                    >
                                         <p className="font-semibold">Periksa kembali data pengajuan berikut:</p>
                                         <ul className="mt-1 list-disc pl-4">
                                             {daftarGalat.map((pesan) => (
@@ -1596,18 +2155,16 @@ export default function PermohonanCreate({
                                 )}
 
                                 <div className="border-border space-y-2.5 border-t pt-4">
-                                    <Button
-                                        type="submit"
-                                        className="h-9 w-full gap-1.5"
-                                        disabled={form.processing || cekAgenda.duplikat || cekAgenda.sedangCek}
-                                    >
+                                    <Button type="submit" className="h-9 w-full gap-1.5" disabled={form.processing}>
                                         {modeEdit ? <Save className="h-4 w-4" aria-hidden="true" /> : <Plus className="h-4 w-4" aria-hidden="true" />}
                                         <span>
                                             {form.processing
                                                 ? 'Menyimpan...'
-                                                : modeEdit
-                                                  ? 'Simpan Perbaikan & Ajukan Ulang'
-                                                  : 'Simpan & Teruskan ke Kepala Bagian'}
+                                                : modeUbahDetail
+                                                  ? 'Simpan Perubahan'
+                                                  : modeEdit
+                                                    ? 'Simpan Perbaikan & Ajukan Ulang'
+                                                    : 'Simpan & Teruskan ke Kepala Bagian'}
                                         </span>
                                     </Button>
                                     <Button asChild type="button" variant="outline" className="h-9 w-full">

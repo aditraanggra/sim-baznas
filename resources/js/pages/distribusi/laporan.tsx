@@ -1,4 +1,4 @@
-import { EmptyState, NominalRupiah, PageHeader, PemilihPeriode, type PeriodeFilter } from '@/components/app';
+import { EmptyState, NominalRupiah, PageHeader, PemilihPeriode, ambilPeriodeQuery, type PeriodeFilter } from '@/components/app';
 import { Button } from '@/components/ui/button';
 import { BarComparisonChart, LineTrendChart, type ChartDatum } from '@/components/ui/chart';
 import { Label } from '@/components/ui/label';
@@ -48,35 +48,39 @@ interface Props {
     filter: {
         sub_bidang?: string;
         program_id?: string;
+        program_nama?: string;
+        jenis_dana_id?: string;
         asnaf_id?: string;
         kecamatan_id?: string;
     };
     program_list: { id: number; nama: string; sub_bidang: string | null }[];
+    jenis_dana_list: { id: number; nama: string }[];
     asnaf_list: { id: number; nama: string }[];
     kecamatan_list: { id: number; nama: string }[];
     bisa_ekspor: boolean;
 }
 
-export default function LaporanPendistribusian({ laporan, filter, program_list, asnaf_list, kecamatan_list, bisa_ekspor }: Props) {
+export default function LaporanPendistribusian({ laporan, filter, program_list, jenis_dana_list, asnaf_list, kecamatan_list, bisa_ekspor }: Props) {
+    const ambilFilterNonPeriode = (f: Props['filter']) => ({
+        sub_bidang: f.sub_bidang ?? '',
+        program_id: f.program_id ?? '',
+        program_nama: f.program_nama ?? '',
+        jenis_dana_id: f.jenis_dana_id ?? '',
+        asnaf_id: f.asnaf_id ?? '',
+        kecamatan_id: f.kecamatan_id ?? '',
+    });
+
     const queryString = new URLSearchParams({
-        jenis: laporan.periode.jenis,
-        tahun: String(laporan.periode.tahun),
-        bulan: String(laporan.periode.bulan ?? ''),
-        triwulan: String(laporan.periode.triwulan ?? ''),
-        semester: String(laporan.periode.semester ?? ''),
-        tanggal: String(laporan.periode.tanggal ?? ''),
-        sub_bidang: filter.sub_bidang ?? '',
-        program_id: filter.program_id ?? '',
-        asnaf_id: filter.asnaf_id ?? '',
-        kecamatan_id: filter.kecamatan_id ?? '',
+        ...ambilFilterNonPeriode(filter),
+        ...ambilPeriodeQuery(laporan.periode),
     }).toString();
 
     const perbarui = (periodeBaru: PeriodeFilter, filterBaru = filter) => {
         router.get(
             route('distribusi.laporan.index'),
             {
-                ...periodeBaru,
-                ...filterBaru,
+                ...ambilFilterNonPeriode(filterBaru),
+                ...ambilPeriodeQuery(periodeBaru),
             },
             { preserveState: true },
         );
@@ -137,7 +141,27 @@ export default function LaporanPendistribusian({ laporan, filter, program_list, 
                 <div className="bg-card border-border space-y-4 rounded-2xl border p-4">
                     <PemilihPeriode value={laporan.periode} onChange={(p) => perbarui(p)} />
 
-                    <div className="grid gap-3 sm:grid-cols-4">
+                    <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+                        <div className="flex flex-col gap-1.5">
+                            <Label htmlFor="lap-jenis-dana">Jenis Dana</Label>
+                            <Select
+                                value={filter.jenis_dana_id || 'semua'}
+                                onValueChange={(v) => perbarui(laporan.periode, { ...filter, jenis_dana_id: v === 'semua' ? '' : v })}
+                            >
+                                <SelectTrigger id="lap-jenis-dana" className="h-9">
+                                    <SelectValue />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    <SelectItem value="semua">Semua Jenis Dana</SelectItem>
+                                    {jenis_dana_list.map((jd) => (
+                                        <SelectItem key={jd.id} value={String(jd.id)}>
+                                            {jd.nama}
+                                        </SelectItem>
+                                    ))}
+                                </SelectContent>
+                            </Select>
+                        </div>
+
                         <div className="flex flex-col gap-1.5">
                             <Label htmlFor="lap-sub">Sub Bidang</Label>
                             <Select
@@ -158,8 +182,8 @@ export default function LaporanPendistribusian({ laporan, filter, program_list, 
                         <div className="flex flex-col gap-1.5">
                             <Label htmlFor="lap-program">Program</Label>
                             <Select
-                                value={filter.program_id || 'semua'}
-                                onValueChange={(v) => perbarui(laporan.periode, { ...filter, program_id: v === 'semua' ? '' : v })}
+                                value={filter.program_nama || 'semua'}
+                                onValueChange={(v) => perbarui(laporan.periode, { ...filter, program_nama: v === 'semua' ? '' : v, program_id: '' })}
                             >
                                 <SelectTrigger id="lap-program" className="h-9">
                                     <SelectValue />
@@ -167,7 +191,7 @@ export default function LaporanPendistribusian({ laporan, filter, program_list, 
                                 <SelectContent>
                                     <SelectItem value="semua">Semua Program</SelectItem>
                                     {program_list.map((pr) => (
-                                        <SelectItem key={pr.id} value={String(pr.id)}>
+                                        <SelectItem key={pr.nama} value={pr.nama}>
                                             {pr.nama}
                                         </SelectItem>
                                     ))}

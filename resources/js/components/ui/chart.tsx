@@ -165,7 +165,7 @@ export function BarComparisonChart({ title, data, isCurrency = false, className 
                                 </span>
                             </div>
                             <div className="bg-surface-subtle mt-1.5 h-2.5 w-full overflow-hidden rounded-full" title={`${item.label}: ${nilaiTeks}`}>
-                                <div className={cn('h-full rounded-full transition-all', tertinggi ? 'bg-primary' : 'bg-chart-bar-idle')} style={{ width: `${persenLebar}%` }} />
+                                <div className="bg-primary h-full rounded-full transition-all" style={{ width: `${persenLebar}%` }} />
                             </div>
                         </div>
                     );

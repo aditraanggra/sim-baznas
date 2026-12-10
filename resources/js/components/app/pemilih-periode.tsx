@@ -14,6 +14,17 @@ export interface PeriodeFilter {
     tanggal?: string;
 }
 
+export function ambilPeriodeQuery(p: PeriodeFilter): Record<string, string> {
+    return {
+        jenis: p.jenis,
+        tahun: String(p.tahun),
+        bulan: p.bulan !== undefined && p.bulan !== null ? String(p.bulan) : '',
+        triwulan: p.triwulan !== undefined && p.triwulan !== null ? String(p.triwulan) : '',
+        semester: p.semester !== undefined && p.semester !== null ? String(p.semester) : '',
+        tanggal: p.tanggal ?? '',
+    };
+}
+
 const pilihanCepat: { kode: JenisPeriode; label: string }[] = [
     { kode: 'harian', label: 'Hari ini' },
     { kode: 'bulanan', label: 'Bulan ini' },

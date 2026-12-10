@@ -1,4 +1,4 @@
-import { InputCari, PageHeader, StatusBadge } from '@/components/app';
+import { InputCari, InputTelepon, PageHeader, StatusBadge } from '@/components/app';
 import { Button } from '@/components/ui/button';
 import { Combobox } from '@/components/ui/combobox';
 import { Input } from '@/components/ui/input';
@@ -401,10 +401,14 @@ export default function UpzIndex({ upz_list, jenis_upz, desa_list, filter, bisa_
                                 <Label htmlFor="upz-pic-nama">Nama PIC (wajib)</Label>
                                 <Input id="upz-pic-nama" required value={form.data.pic_nama} onChange={(e) => form.setData('pic_nama', e.target.value)} className="h-9" />
                             </div>
-                            <div className="space-y-1.5">
-                                <Label htmlFor="upz-pic-telepon">Telepon PIC (wajib)</Label>
-                                <Input id="upz-pic-telepon" required value={form.data.pic_telepon} onChange={(e) => form.setData('pic_telepon', e.target.value)} className="h-9" />
-                            </div>
+                            <InputTelepon
+                                id="upz-pic-telepon"
+                                label="Telepon PIC"
+                                required
+                                value={form.data.pic_telepon}
+                                onChange={(telepon) => form.setData('pic_telepon', telepon)}
+                                error={form.errors.pic_telepon}
+                            />
                         </div>
 
                         <div className="space-y-1.5">

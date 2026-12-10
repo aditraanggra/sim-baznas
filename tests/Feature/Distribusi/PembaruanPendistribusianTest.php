@@ -124,7 +124,13 @@ it('Saldo Dana 6 sumber tersinkronisasi dari penerimaan tanpa KRB/KA/KFT dan mel
         'jenis_pemohon' => 'lembaga',
         'pemohon_nama' => 'DKM Nurul Huda',
         'pemohon_telepon' => '081299990001',
-        'penerima_manfaat' => [['nama' => 'Jamaah DKM Nurul Huda', 'alamat' => 'Cianjur Kota']],
+        'penerima_manfaat' => [
+            ['nama' => 'Jamaah DKM Nurul Huda', 'alamat' => 'Cianjur Kota'],
+            ['nama' => 'Jamaah DKM Nurul Huda 2', 'alamat' => 'Cianjur Kota'],
+            ['nama' => 'Jamaah DKM Nurul Huda 3', 'alamat' => 'Cianjur Kota'],
+            ['nama' => 'Jamaah DKM Nurul Huda 4', 'alamat' => 'Cianjur Kota'],
+            ['nama' => 'Jamaah DKM Nurul Huda 5', 'alamat' => 'Cianjur Kota'],
+        ],
         'jumlah_pm' => 5,
         'program_id' => $program->id,
         'perihal' => 'Bantuan operasional santri yatim',
@@ -357,7 +363,7 @@ it('Pemohon otomatis terisi dari penerima manfaat utama, format nomor pakai tahu
         'perihal' => 'Bantuan pangan warga rentan',
     ]);
 
-    expect($permohonan2026->nomor)->toBe('0001/PNY/BAZNAS-CJR/XI/26/1448')
+    expect($permohonan2026->nomor)->toBe('0001')
         ->and($permohonan2026->pemohon_sama_mustahik)->toBeTrue()
         ->and($permohonan2026->pemohon_nama)->toBe('Ibu Aminah')
         ->and($permohonan2026->pemohon_telepon)->toBe('081277776666');
@@ -415,5 +421,5 @@ it('Pemohon otomatis terisi dari penerima manfaat utama, format nomor pakai tahu
             ->where('tahun_aktif', 2025)
             ->where('ringkasan.total_dicairkan_tahun', 800_000)
             ->where('ringkasan.jumlah_penyaluran_tahun', 1)
-            ->where('ringkasan.jumlah_pm_tahun', 2));
+            ->where('ringkasan.jumlah_pm_tahun', 1));
 });

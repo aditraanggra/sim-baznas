@@ -140,7 +140,7 @@ class MasterDataRegistry
             ],
             'kegiatan' => [
                 'label' => 'Kegiatan',
-                'deskripsi' => 'Daftar kegiatan pendistribusian dan pendayagunaan di bawah setiap program.',
+                'deskripsi' => 'Daftar kegiatan pendistribusian dan pendayagunaan di bawah setiap program beserta standar bantuannya.',
                 'model' => Kegiatan::class,
                 'relasi' => ['program:id,nama'],
                 'urutan_default' => 'kode',
@@ -148,11 +148,24 @@ class MasterDataRegistry
                     ['key' => 'program_id', 'label' => 'Program', 'type' => 'select', 'options_key' => 'program', 'required' => true],
                     ['key' => 'kode', 'label' => 'Kode', 'type' => 'text', 'required' => true, 'max' => 32],
                     ['key' => 'nama', 'label' => 'Nama Kegiatan', 'type' => 'text', 'required' => true, 'max' => 160],
+                    ['key' => 'standar_nominal_min', 'label' => 'Standar Minimal (Rp)', 'type' => 'currency', 'required' => false],
+                    ['key' => 'standar_nominal_maks', 'label' => 'Standar Maksimal (Rp)', 'type' => 'currency', 'required' => false],
+                    ['key' => 'keterangan_standar_bantuan', 'label' => 'Keterangan Standar Bantuan (SOP)', 'type' => 'textarea', 'required' => false, 'max' => 1000],
                 ],
-                'aturan' => fn (?int $id) => [
+                'aturan' => fn (?int $id, array $input = []) => [
                     'program_id' => ['required', 'integer', 'exists:program,id'],
                     'kode' => ['required', 'string', 'max:32', Rule::unique('kegiatan', 'kode')->ignore($id)],
                     'nama' => ['required', 'string', 'max:160'],
+                    'standar_nominal_min' => ['nullable', 'integer', 'min:0'],
+                    'standar_nominal_maks' => array_filter([
+                        'nullable',
+                        'integer',
+                        'min:0',
+                        isset($input['standar_nominal_min']) && $input['standar_nominal_min'] !== '' && $input['standar_nominal_min'] !== null
+                            ? 'gte:standar_nominal_min'
+                            : null,
+                    ]),
+                    'keterangan_standar_bantuan' => ['nullable', 'string', 'max:1000'],
                 ],
             ],
             'metode_bayar' => [

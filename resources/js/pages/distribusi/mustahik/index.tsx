@@ -1,4 +1,14 @@
-import { EmptyState, InputCari, InputNIK, PageHeader, StatusBadge } from '@/components/app';
+import {
+    BagianKetuaLembaga,
+    EmptyState,
+    InputCari,
+    InputNIK,
+    InputTelepon,
+    PageHeader,
+    StatusBadge,
+    type WilayahDesaOpsi,
+    type WilayahKecamatanOpsi,
+} from '@/components/app';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Combobox } from '@/components/ui/combobox';
@@ -37,9 +47,17 @@ type MustahikFormData = {
     nama: string;
     nik: string;
     telepon: string;
+    kecamatan_id: string;
     desa_id: string;
     alamat: string;
+    alamat_domisili: string;
+    alamat_usaha: string;
     penanggung_jawab: string;
+    nik_pj: string;
+    jenis_kelamin_pj: string;
+    alamat_pj: string;
+    kecamatan_pj_id: string;
+    desa_pj_id: string;
     mata_pencaharian: string;
     mata_pencaharian_lainnya: string;
     asnaf_ids: number[];
@@ -60,7 +78,8 @@ interface Props {
     mustahik: { data: MustahikRow[]; current_page: number; last_page: number; total: number };
     filter: { cari: string; verifikasi: string };
     asnaf_list: { id: number; kode: string; nama: string }[];
-    desa_list: { id: number; nama: string; kecamatan: string | null }[];
+    kecamatan_list: WilayahKecamatanOpsi[];
+    desa_list: WilayahDesaOpsi[];
     opsi_mata_pencaharian?: string[];
     bisa_kelola: boolean;
 }
@@ -69,6 +88,7 @@ export default function MustahikIndex({
     mustahik,
     filter,
     asnaf_list,
+    kecamatan_list,
     desa_list,
     opsi_mata_pencaharian = DEFAULT_MATA_PENCAHARIAN,
     bisa_kelola,
@@ -83,13 +103,28 @@ export default function MustahikIndex({
         nama: '',
         nik: '',
         telepon: '',
+        kecamatan_id: '',
         desa_id: '',
         alamat: '',
+        alamat_domisili: '',
+        alamat_usaha: '',
         penanggung_jawab: '',
+        nik_pj: '',
+        jenis_kelamin_pj: '',
+        alamat_pj: '',
+        kecamatan_pj_id: '',
+        desa_pj_id: '',
         mata_pencaharian: '',
         mata_pencaharian_lainnya: '',
         asnaf_ids: [],
     });
+
+    const desaTersedia = React.useMemo(() => {
+        if (!form.data.kecamatan_id) {
+            return desa_list;
+        }
+        return desa_list.filter((d) => String(d.kecamatan_id) === form.data.kecamatan_id);
+    }, [desa_list, form.data.kecamatan_id]);
 
     const jalankanFilter = (tambahan: { cari?: string; verifikasi?: string } = {}) => {
         const nilaiCari = tambahan.cari ?? cari;
@@ -256,7 +291,7 @@ export default function MustahikIndex({
                 )}
 
                 <Dialog open={dialogBuka} onOpenChange={setDialogBuka}>
-                    <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
+                    <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
                         <DialogHeader>
                             <DialogTitle>Tambah Penerima Manfaat</DialogTitle>
                             <DialogDescription>NIK disimpan terenkripsi dan otomatis dicek agar tidak ganda.</DialogDescription>
@@ -272,16 +307,17 @@ export default function MustahikIndex({
                                         </SelectTrigger>
                                         <SelectContent>
                                             <SelectItem value="perorangan">Perorangan</SelectItem>
-                                            <SelectItem value="lembaga">Lembaga / Yayasan</SelectItem>
+                                            <SelectItem value="lembaga">Lembaga / Yayasan / DKM / Sekolah</SelectItem>
                                         </SelectContent>
                                     </Select>
                                 </div>
                                 <div className="space-y-1.5">
-                                    <Label htmlFor="m-nama">Nama Lengkap / Lembaga</Label>
+                                    <Label htmlFor="m-nama">{form.data.jenis === 'lembaga' ? 'Nama Lembaga' : 'Nama Lengkap'}</Label>
                                     <Input
                                         id="m-nama"
                                         value={form.data.nama}
                                         onChange={(e) => form.setData('nama', e.target.value)}
+                                        placeholder={form.data.jenis === 'lembaga' ? 'Contoh: DKM Al-Ikhlas' : 'Nama lengkap...'}
                                         className="h-9"
                                         required
                                     />
@@ -290,27 +326,27 @@ export default function MustahikIndex({
                             </div>
 
                             <div className="grid gap-3 sm:grid-cols-2">
-                                <InputNIK
-                                    id="m-nik"
-                                    label="NIK (16 Digit, Opsional Lembaga)"
-                                    value={form.data.nik}
-                                    onChange={(val) => {
-                                        form.setData('nik', val);
-                                        if (val.length === 16) void cekDuplikat(val);
-                                    }}
-                                    error={form.errors.nik}
-                                />
-                                <div className="space-y-1.5">
-                                    <Label htmlFor="m-telepon">Nomor Telepon / HP</Label>
-                                    <Input
-                                        id="m-telepon"
-                                        value={form.data.telepon}
-                                        onChange={(e) => form.setData('telepon', e.target.value)}
-                                        onBlur={() => void cekDuplikat()}
-                                        placeholder="08..."
-                                        className="h-9"
+                                {form.data.jenis === 'perorangan' && (
+                                    <InputNIK
+                                        id="m-nik"
+                                        label="NIK (16 Digit)"
+                                        value={form.data.nik}
+                                        onChange={(val) => {
+                                            form.setData('nik', val);
+                                            if (val.length === 16) void cekDuplikat(val);
+                                        }}
+                                        error={form.errors.nik}
                                     />
-                                </div>
+                                )}
+                                <InputTelepon
+                                    id="m-telepon"
+                                    label="Nomor Telepon / HP"
+                                    value={form.data.telepon}
+                                    onChange={(val) => form.setData('telepon', val)}
+                                    onBlur={() => void cekDuplikat()}
+                                    error={form.errors.telepon}
+                                    helperText="Hanya angka."
+                                />
                             </div>
 
                             {peringatanDuplikat.length > 0 && (
@@ -326,40 +362,120 @@ export default function MustahikIndex({
                                 </div>
                             )}
 
-                            {form.data.jenis === 'lembaga' && (
+                            <div className="grid gap-3 sm:grid-cols-2">
                                 <div className="space-y-1.5">
-                                    <Label htmlFor="m-pj">Nama Penanggung Jawab</Label>
-                                    <Input
-                                        id="m-pj"
-                                        value={form.data.penanggung_jawab}
-                                        onChange={(e) => form.setData('penanggung_jawab', e.target.value)}
-                                        className="h-9"
+                                    <Label htmlFor="m-kec">
+                                        {form.data.jenis === 'lembaga' ? 'Kecamatan Lembaga' : 'Kecamatan'}
+                                    </Label>
+                                    <Select
+                                        value={form.data.kecamatan_id || 'semua'}
+                                        onValueChange={(v) =>
+                                            form.setData((prev) => ({
+                                                ...prev,
+                                                kecamatan_id: v === 'semua' ? '' : v,
+                                                desa_id: '',
+                                            }))
+                                        }
+                                    >
+                                        <SelectTrigger id="m-kec" className="h-9">
+                                            <SelectValue placeholder="Pilih kecamatan" />
+                                        </SelectTrigger>
+                                        <SelectContent>
+                                            <SelectItem value="semua">Semua Kecamatan</SelectItem>
+                                            {kecamatan_list.map((k) => (
+                                                <SelectItem key={k.id} value={String(k.id)}>
+                                                    {k.nama}
+                                                </SelectItem>
+                                            ))}
+                                        </SelectContent>
+                                    </Select>
+                                </div>
+
+                                <div className="space-y-1.5">
+                                    <Label htmlFor="m-desa">
+                                        {form.data.jenis === 'lembaga' ? 'Kelurahan / Desa Lembaga' : 'Kelurahan / Desa (Cianjur)'}
+                                    </Label>
+                                    <Combobox
+                                        id="m-desa"
+                                        value={form.data.desa_id}
+                                        onChange={(v) => {
+                                            const d = desa_list.find((item) => String(item.id) === v);
+                                            form.setData((prev) => ({
+                                                ...prev,
+                                                desa_id: v,
+                                                kecamatan_id: d ? String(d.kecamatan_id) : prev.kecamatan_id,
+                                            }));
+                                        }}
+                                        placeholder="Pilih desa/kelurahan..."
+                                        options={desaTersedia.map((d) => ({
+                                            value: String(d.id),
+                                            label: d.nama,
+                                            sublabel: d.kecamatan ?? undefined,
+                                        }))}
                                     />
                                 </div>
-                            )}
-
-                            <div className="space-y-1.5">
-                                <Label htmlFor="m-desa">Desa / Kelurahan (Cianjur)</Label>
-                                <Combobox
-                                    value={form.data.desa_id}
-                                    onChange={(v) => form.setData('desa_id', v)}
-                                    placeholder="Pilih desa..."
-                                    options={desa_list.map((d) => ({
-                                        value: String(d.id),
-                                        label: `${d.nama}${d.kecamatan ? ` (Kec. ${d.kecamatan})` : ''}`,
-                                    }))}
-                                />
                             </div>
 
                             <div className="space-y-1.5">
-                                <Label htmlFor="m-alamat">Alamat Lengkap</Label>
+                                <Label htmlFor="m-alamat">
+                                    {form.data.jenis === 'lembaga'
+                                        ? 'Alamat Lembaga (Nama Jalan / Kampung / Gang)'
+                                        : 'Alamat KTP (Nama Jalan / Kampung / Gang)'}
+                                </Label>
                                 <Input
                                     id="m-alamat"
                                     value={form.data.alamat}
                                     onChange={(e) => form.setData('alamat', e.target.value)}
+                                    placeholder="Jl. / Kp. / Gg. / RT / RW..."
                                     className="h-9"
                                 />
                             </div>
+
+                            <div className="grid gap-3 sm:grid-cols-2">
+                                <div className="space-y-1.5">
+                                    <Label htmlFor="m-domisili">Alamat Domisili Saat Ini</Label>
+                                    <Input
+                                        id="m-domisili"
+                                        value={form.data.alamat_domisili}
+                                        onChange={(e) => form.setData('alamat_domisili', e.target.value)}
+                                        placeholder="Kosongkan jika sama dengan alamat utama"
+                                        className="h-9"
+                                    />
+                                </div>
+                                <div className="space-y-1.5">
+                                    <Label htmlFor="m-usaha">Alamat Usaha (Opsional / Bidang Ekonomi)</Label>
+                                    <Input
+                                        id="m-usaha"
+                                        value={form.data.alamat_usaha}
+                                        onChange={(e) => form.setData('alamat_usaha', e.target.value)}
+                                        placeholder="Lokasi tempat usaha..."
+                                        className="h-9"
+                                    />
+                                </div>
+                            </div>
+
+                            {form.data.jenis === 'lembaga' && (
+                                <BagianKetuaLembaga
+                                    idPrefix="m-baru"
+                                    value={{
+                                        penanggung_jawab: form.data.penanggung_jawab,
+                                        nik_pj: form.data.nik_pj,
+                                        jenis_kelamin_pj: form.data.jenis_kelamin_pj,
+                                        alamat_pj: form.data.alamat_pj,
+                                        kecamatan_pj_id: form.data.kecamatan_pj_id,
+                                        desa_pj_id: form.data.desa_pj_id,
+                                    }}
+                                    onChange={(patch) => form.setData((prev) => ({ ...prev, ...patch }))}
+                                    kecamatanList={kecamatan_list}
+                                    desaList={desa_list}
+                                    errors={{
+                                        penanggung_jawab: form.errors.penanggung_jawab,
+                                        nik_pj: form.errors.nik_pj,
+                                        jenis_kelamin_pj: form.errors.jenis_kelamin_pj,
+                                        alamat_pj: form.errors.alamat_pj,
+                                    }}
+                                />
+                            )}
 
                             <div className="grid gap-3 sm:grid-cols-2">
                                 <div className="space-y-1.5">

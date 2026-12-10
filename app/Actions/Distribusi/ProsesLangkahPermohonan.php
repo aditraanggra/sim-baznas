@@ -137,15 +137,20 @@ class ProsesLangkahPermohonan extends Action
 
     private function tutupDisposisiAktif(Permohonan $permohonan, ?string $catatan = null, ?int $nominalUsulan = null): void
     {
+        $pembaruan = [
+            'status' => 'selesai',
+            'catatan' => $catatan,
+            'waktu_tindak_lanjut' => now(),
+        ];
+
+        if ($nominalUsulan !== null) {
+            $pembaruan['nominal_usulan'] = $nominalUsulan;
+        }
+
         Disposisi::query()
             ->where('permohonan_id', $permohonan->id)
             ->where('status', 'aktif')
-            ->update([
-                'status' => 'selesai',
-                'catatan' => $catatan,
-                'nominal_usulan' => $nominalUsulan,
-                'waktu_tindak_lanjut' => now(),
-            ]);
+            ->update($pembaruan);
     }
 
     /**
@@ -467,7 +472,7 @@ class ProsesLangkahPermohonan extends Action
         }
 
         $lama = $permohonan->only(['status_kode', 'langkah_sekarang']);
-        $this->tutupDisposisiAktif($permohonan, $data['catatan'] ?? null, $nominalUsulan);
+        $this->tutupDisposisiAktif($permohonan, $data['catatan'] ?? null);
 
         $permohonan->forceFill([
             'status_kode' => 'acc_ketua',
@@ -535,16 +540,16 @@ class ProsesLangkahPermohonan extends Action
         }
         $this->makerChecker->pastikanBukanPembuat($permohonan->created_by, $user, 'permohonan bantuan ini', izinkanAdmin: true);
 
-        $nominalDisetujui = (int) ($data['nominal_disetujui'] ?? $ajuanWaka?->nominal_usulan ?? $permohonan->nominal_diajukan ?? 0);
+        $nominalDisetujui = (int) ($data['nominal_disetujui'] ?? 0);
         if ($nominalDisetujui < 1) {
             throw ValidationException::withMessages([
-                'nominal_disetujui' => 'Nominal yang disetujui wajib lebih dari Rp 0.',
+                'nominal_disetujui' => 'Nominal ACC Ketua wajib diisi lebih dari Rp 0.',
             ]);
         }
 
         $petugas = $this->validasiPetugasLapangan($data['petugas_lapangan_id'] ?? null);
         $lama = $permohonan->only(['status_kode', 'status_publik', 'langkah_sekarang', 'nominal_disetujui', 'kesiapan_keuangan']);
-        $this->tutupDisposisiAktif($permohonan, $data['catatan'] ?? null, $nominalDisetujui);
+        $this->tutupDisposisiAktif($permohonan, $data['catatan'] ?? null);
 
         $roleStaf = $permohonan->sub_bidang === 'pendayagunaan' ? 'staf_pendayagunaan' : 'staf_pendistribusian';
         $petugasFinalId = $petugas?->id ?? $permohonan->petugas_lapangan_id;
@@ -646,7 +651,7 @@ class ProsesLangkahPermohonan extends Action
         }
 
         $lama = $permohonan->only(['status_kode', 'langkah_sekarang', 'kesiapan_keuangan', 'keuangan_diproses_oleh']);
-        $this->tutupDisposisiAktif($permohonan, $data['catatan'] ?? 'Dana sudah diambil/tersedia dari Bagian Keuangan.', $permohonan->nominal_disetujui);
+        $this->tutupDisposisiAktif($permohonan, $data['catatan'] ?? 'Dana sudah diambil/tersedia dari Bagian Keuangan.');
 
         $permohonan->forceFill([
             'status_kode' => 'dana_tersedia',

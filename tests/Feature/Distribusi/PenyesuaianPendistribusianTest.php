@@ -56,7 +56,7 @@ it('no_agenda otomatis bertambah berurutan meski dikirim dari pratinjau form ata
         ->assertInertia(function (Assert $page) use (&$nomor1): void {
             $props = $page->toArray()['props'];
             $nomor1 = $props['no_agenda_berikutnya'];
-            expect($nomor1)->toStartWith('0001/PNY/');
+            expect($nomor1)->toBe('0001');
         });
 
     // 2. Simpan permohonan memakai nilai prefill no_agenda dari form -> sequence tersinkron ke 1.
@@ -77,7 +77,7 @@ it('no_agenda otomatis bertambah berurutan meski dikirim dari pratinjau form ata
     $this->get(route('distribusi.permohonan.create'))
         ->assertOk()
         ->assertInertia(fn (Assert $page) => $page
-            ->where('no_agenda_berikutnya', fn (string $v) => str_starts_with($v, '0002/PNY/')));
+            ->where('no_agenda_berikutnya', '0002'));
 
     // 4. Petugas mengubah manual ke 0005 -> berikutnya harus melompat ke 0006.
     $nomor5 = preg_replace('/^\d{4}/', '0005', (string) $nomor1);
@@ -97,7 +97,7 @@ it('no_agenda otomatis bertambah berurutan meski dikirim dari pratinjau form ata
     $this->get(route('distribusi.permohonan.create'))
         ->assertOk()
         ->assertInertia(fn (Assert $page) => $page
-            ->where('no_agenda_berikutnya', fn (string $v) => str_starts_with($v, '0006/PNY/')));
+            ->where('no_agenda_berikutnya', '0006'));
 
     // 5. Jika sequence tertinggal di DB sementara 0006 sudah terpakai di tabel permohonan, pratinjau melewati ke 0007.
     $nomor6 = preg_replace('/^\d{4}/', '0006', (string) $nomor1);
@@ -124,7 +124,7 @@ it('no_agenda otomatis bertambah berurutan meski dikirim dari pratinjau form ata
         fn (string $k): bool => Permohonan::cariDuplikatNomor($k) !== null,
         now(),
     );
-    expect($pratinjau)->toStartWith('0007/PNY/');
+    expect($pratinjau)->toBe('0007');
 });
 
 it('validasi duplikat no_agenda real-time dan saat simpan (buat & perbarui)', function (): void {
@@ -372,7 +372,7 @@ it('RBAC Perencanaan RKAT (semua bidang) & Saldo Dana: penuh untuk Kabag bidang/
             ->assertInertia(fn (Assert $p) => $p
                 ->where('bisa_lihat_saldo_dana', true)
                 ->has('saldo_sumber_dana')
-                ->where('ringkasan_saldo', fn ($v) => is_array($v)));
+                ->has('ringkasan_saldo.dana_siap_salur'));
     }
 
     // Ketua, Waka I-IV, & Kabag bidang lain: read-only pada RKAT distribusi & Saldo Dana, Dasbor tetap menampilkan saldo.

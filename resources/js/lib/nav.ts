@@ -23,6 +23,7 @@ import {
     ShieldCheck,
     TrendingDown,
     Upload,
+    UserCheck,
     Users,
     Wallet,
 } from 'lucide-react';
@@ -89,6 +90,7 @@ export const navPerBidang: Record<string, NavGroup[]> = {
         {
             title: 'Layanan & Penyaluran',
             items: [
+                { title: 'Data Pemohon', url: '/distribusi/pemohon', icon: UserCheck },
                 { title: 'Data Penerima Manfaat', url: '/distribusi/mustahik', icon: Users },
                 { title: 'Permohonan Bantuan', url: '/distribusi/permohonan', icon: CheckSquare },
                 { title: 'Disposisi Saya', url: '/distribusi/disposisi-saya', icon: Inbox },

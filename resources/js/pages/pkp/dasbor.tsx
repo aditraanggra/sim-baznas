@@ -473,7 +473,7 @@ export default function PkpDasbor({
                             <div className="text-foreground mt-1 text-sm font-medium tabular-nums">
                                 {formatAngka(kinerja_distribusi.permohonan_selesai)} selesai ·{' '}
                                 {formatAngka(kinerja_distribusi.permohonan_aktif)} proses ·{' '}
-                                {formatAngka(kinerja_distribusi.permohonan_ditolak)} ditolak
+                                {formatAngka(kinerja_distribusi.permohonan_ditolak)} tidak disetujui
                             </div>
                         </div>
                     </div>

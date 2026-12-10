@@ -7,7 +7,6 @@ use App\Models\Concerns\MencatatAudit;
 use App\Models\Disposisi;
 use App\Models\JenisDana;
 use App\Models\Kegiatan;
-use App\Models\Mustahik;
 use App\Models\Permohonan;
 use App\Models\PermohonanDokumen;
 use App\Models\PermohonanStatusLog;
@@ -39,31 +38,48 @@ class PerbaruiPermohonan extends Action
 
     public function jalankan(array $data): Permohonan
     {
-        if (isset($data['no_agenda']) && is_string($data['no_agenda'])) {
-            $data['no_agenda'] = trim($data['no_agenda']);
-        }
+        $data = $this->penerimaManfaatService->normalisasiInputPermohonan($data);
 
         $tervalidasi = validator($data, [
             'permohonan_id' => ['required', 'integer', 'exists:permohonan,id'],
             'no_agenda' => ['nullable', 'string', 'max:64'],
             'tanggal' => ['nullable', 'date'],
             'tanggal_permohonan' => ['nullable', 'date'],
-            'jenis_pemohon' => ['nullable', Rule::in(['perorangan', 'lembaga'])],
+            'jenis_pemohon' => ['nullable', Rule::in(['perorangan', 'lembaga', 'kegiatan_baznas'])],
+            'pemohon_id' => ['nullable', 'integer', 'exists:pemohon,id'],
+            'pemohon_user_id' => ['required_if:jenis_pemohon,kegiatan_baznas', 'nullable', 'integer', 'exists:users,id'],
             'mustahik_id' => ['nullable', 'integer', 'exists:mustahik,id'],
             'penerima_manfaat' => ['nullable', 'array', 'min:1'],
             'penerima_manfaat.*.mustahik_id' => ['nullable', 'integer', 'exists:mustahik,id'],
+            'penerima_manfaat.*.jenis' => ['nullable', Rule::in(['perorangan', 'lembaga'])],
             'penerima_manfaat.*.nama' => ['required_without:penerima_manfaat.*.mustahik_id', 'nullable', 'string', 'max:160'],
             'penerima_manfaat.*.nik' => ['nullable', 'digits:16'],
-            'penerima_manfaat.*.telepon' => ['nullable', 'string', 'max:32'],
+            'penerima_manfaat.*.telepon' => ['nullable', 'string', 'max:32', 'regex:/^[0-9]+$/'],
             'penerima_manfaat.*.alamat' => ['nullable', 'string', 'max:500'],
+            'penerima_manfaat.*.alamat_domisili' => ['nullable', 'string', 'max:500'],
+            'penerima_manfaat.*.alamat_usaha' => ['nullable', 'string', 'max:500'],
             'penerima_manfaat.*.desa_id' => ['nullable', 'integer', 'exists:desa,id'],
             'penerima_manfaat.*.kecamatan_id' => ['nullable', 'integer', 'exists:kecamatan,id'],
+            'penerima_manfaat.*.penanggung_jawab' => ['nullable', 'string', 'max:160'],
+            'penerima_manfaat.*.nik_pj' => ['nullable', 'digits:16'],
+            'penerima_manfaat.*.jenis_kelamin_pj' => ['nullable', Rule::in(['L', 'P'])],
+            'penerima_manfaat.*.alamat_pj' => ['nullable', 'string', 'max:500'],
+            'penerima_manfaat.*.kecamatan_pj_id' => ['nullable', 'integer', 'exists:kecamatan,id'],
+            'penerima_manfaat.*.desa_pj_id' => ['nullable', 'integer', 'exists:desa,id'],
             'jumlah_pm' => ['nullable', 'integer', 'min:1'],
             'pemohon_sama_mustahik' => ['nullable', 'boolean'],
             'pemohon_nama' => ['nullable', 'string', 'max:160'],
-            'pemohon_telepon' => ['nullable', 'string', 'max:32'],
-            'pemohon_hubungan' => ['nullable', 'string', 'max:64'],
+            'pemohon_telepon' => ['nullable', 'string', 'max:32', 'regex:/^[0-9]+$/'],
+            'pemohon_hubungan' => ['nullable', 'string', 'max:100'],
             'pemohon_alamat' => ['nullable', 'string', 'max:500'],
+            'pemohon_kecamatan_id' => ['nullable', 'integer', 'exists:kecamatan,id'],
+            'pemohon_desa_id' => ['nullable', 'integer', 'exists:desa,id'],
+            'pemohon_penanggung_jawab' => ['nullable', 'string', 'max:160'],
+            'pemohon_nik_pj' => ['nullable', 'digits:16'],
+            'pemohon_jenis_kelamin_pj' => ['nullable', Rule::in(['L', 'P'])],
+            'pemohon_alamat_pj' => ['nullable', 'string', 'max:500'],
+            'pemohon_kecamatan_pj_id' => ['nullable', 'integer', 'exists:kecamatan,id'],
+            'pemohon_desa_pj_id' => ['nullable', 'integer', 'exists:desa,id'],
             'rekomendasi' => ['nullable', 'string', 'max:255'],
             'program_id' => ['required', 'integer', 'exists:program,id'],
             'kegiatan_id' => ['nullable', 'integer', 'exists:kegiatan,id'],
@@ -93,7 +109,7 @@ class PerbaruiPermohonan extends Action
             throw new AuthorizationException('Hanya Pelayanan Mustahik atau Admin yang dapat memperbarui permohonan revisi.');
         }
 
-        $daftarInputPm = $this->kumpulkanInputPenerimaManfaat($tervalidasi);
+        $daftarInputPm = $this->penerimaManfaatService->kumpulkanInputPenerimaManfaat($tervalidasi);
         if (empty($daftarInputPm)) {
             throw ValidationException::withMessages([
                 'penerima_manfaat' => 'Minimal satu penerima manfaat harus diisi.',
@@ -132,26 +148,7 @@ class PerbaruiPermohonan extends Action
         }
 
         $jenisPemohon = $tervalidasi['jenis_pemohon'] ?? 'perorangan';
-        $sama = array_key_exists('pemohon_sama_mustahik', $tervalidasi)
-            ? (bool) $tervalidasi['pemohon_sama_mustahik']
-            : ($jenisPemohon === 'perorangan' && count($daftarInputPm) === 1 && empty($tervalidasi['pemohon_nama']));
-
-        $pemohonNama = trim((string) ($tervalidasi['pemohon_nama'] ?? ''));
-        $pemohonTelepon = trim((string) ($tervalidasi['pemohon_telepon'] ?? ''));
-        $pemohonHubungan = trim((string) ($tervalidasi['pemohon_hubungan'] ?? ''));
-        $pemohonAlamat = trim((string) ($tervalidasi['pemohon_alamat'] ?? ''));
-
-        if ($jenisPemohon === 'lembaga' && $pemohonNama === '') {
-            throw ValidationException::withMessages([
-                'pemohon_nama' => 'Nama pemohon / lembaga wajib diisi.',
-            ]);
-        }
-
-        if ($jenisPemohon === 'perorangan' && ! $sama && $pemohonNama === '') {
-            throw ValidationException::withMessages([
-                'pemohon_nama' => 'Nama pemohon wajib diisi apabila berbeda dengan penerima manfaat.',
-            ]);
-        }
+        $jumlahPm = max(1, count($daftarInputPm));
 
         $ajukanUlang = array_key_exists('ajukan_ulang', $tervalidasi) ? (bool) $tervalidasi['ajukan_ulang'] : true;
         $catatanPerbaikan = trim((string) ($tervalidasi['catatan_perbaikan'] ?? ''));
@@ -172,11 +169,7 @@ class PerbaruiPermohonan extends Action
             $sumberDana,
             $jenisDanaId,
             $jenisPemohon,
-            $sama,
-            $pemohonNama,
-            $pemohonTelepon,
-            $pemohonHubungan,
-            $pemohonAlamat,
+            $jumlahPm,
             $ajukanUlang,
             $catatanPerbaikan,
             $noAgenda,
@@ -189,10 +182,7 @@ class PerbaruiPermohonan extends Action
                 ]);
             }
 
-            $mustahikUtama = $this->penerimaManfaatService->sinkronkanKeMaster([
-                ...$daftarInputPm[0],
-                'jenis' => $jenisPemohon,
-            ]);
+            $mustahikUtama = $this->penerimaManfaatService->sinkronkanKeMaster($daftarInputPm[0]);
 
             if (! $mustahikUtama->aktif) {
                 throw ValidationException::withMessages([
@@ -200,10 +190,12 @@ class PerbaruiPermohonan extends Action
                 ]);
             }
 
+            $dataPemohon = $this->penerimaManfaatService->selesaikanDataPemohon($tervalidasi, $mustahikUtama, $jumlahPm);
+
             $lama = $permohonan->only([
-                'nomor', 'tanggal', 'jenis_pemohon', 'mustahik_id', 'pemohon_nama',
-                'program_id', 'kegiatan_id', 'sumber_dana_id', 'asnaf_id',
-                'perihal', 'jumlah_pm', 'nominal_diajukan', 'status_kode', 'langkah_sekarang',
+                'nomor', 'tanggal', 'jenis_pemohon', 'pemohon_id', 'pemohon_user_id',
+                'mustahik_id', 'pemohon_nama', 'program_id', 'kegiatan_id', 'sumber_dana_id',
+                'asnaf_id', 'perihal', 'jumlah_pm', 'nominal_diajukan', 'status_kode', 'langkah_sekarang',
             ]);
 
             if ($noAgenda !== '' && ($duplikat = Permohonan::cariDuplikatNomor($noAgenda, $permohonan->id, kunci: true))) {
@@ -228,19 +220,6 @@ class PerbaruiPermohonan extends Action
             $nominalDiajukan = isset($tervalidasi['nominal_diajukan']) && $tervalidasi['nominal_diajukan'] !== null && (int) $tervalidasi['nominal_diajukan'] > 0
                 ? (int) $tervalidasi['nominal_diajukan']
                 : null;
-
-            $jumlahPm = ! empty($tervalidasi['jumlah_pm'])
-                ? (int) $tervalidasi['jumlah_pm']
-                : count($daftarInputPm);
-
-            $namaPemohonFinal = $pemohonNama !== '' ? $pemohonNama : $mustahikUtama->nama;
-            $teleponPemohonFinal = $pemohonTelepon !== '' ? $pemohonTelepon : $mustahikUtama->telepon;
-            $alamatPemohonFinal = $pemohonAlamat !== '' ? $pemohonAlamat : $mustahikUtama->alamat;
-
-            $samaFinal = $sama
-                && $jenisPemohon === 'perorangan'
-                && count($daftarInputPm) === 1
-                && strcasecmp($namaPemohonFinal, $mustahikUtama->nama) === 0;
 
             $statusBaru = $ajukanUlang ? 'diajukan' : 'revisi_pelayanan';
             $langkahBaru = $ajukanUlang ? 2 : 1;
@@ -273,12 +252,16 @@ class PerbaruiPermohonan extends Action
                 'tanggal' => $tanggalFinal,
                 'tanggal_permohonan' => $tanggalPermohonan,
                 'mustahik_id' => $mustahikUtama->id,
+                'pemohon_id' => $dataPemohon['pemohon_id'],
+                'pemohon_user_id' => $dataPemohon['pemohon_user_id'],
                 'jenis_pemohon' => $jenisPemohon,
-                'pemohon_sama_mustahik' => $samaFinal,
-                'pemohon_nama' => $namaPemohonFinal,
-                'pemohon_telepon' => $teleponPemohonFinal,
-                'pemohon_hubungan' => $samaFinal ? 'Diri Sendiri' : ($pemohonHubungan !== '' ? $pemohonHubungan : ($jenisPemohon === 'lembaga' ? 'Pengurus Lembaga' : 'Perwakilan')),
-                'pemohon_alamat' => $alamatPemohonFinal,
+                'pemohon_sama_mustahik' => $dataPemohon['pemohon_sama_mustahik'],
+                'pemohon_nama' => $dataPemohon['pemohon_nama'],
+                'pemohon_telepon' => $dataPemohon['pemohon_telepon'],
+                'pemohon_hubungan' => $dataPemohon['pemohon_hubungan'],
+                'pemohon_alamat' => $dataPemohon['pemohon_alamat'],
+                'pemohon_kecamatan_id' => $dataPemohon['pemohon_kecamatan_id'],
+                'pemohon_desa_id' => $dataPemohon['pemohon_desa_id'],
                 'rekomendasi' => $rekomendasi,
                 'program_id' => $program->id,
                 'kegiatan_id' => $kegiatanId,
@@ -384,71 +367,18 @@ class PerbaruiPermohonan extends Action
                 $permohonan->id,
                 $lama,
                 $permohonan->only([
-                    'nomor', 'tanggal', 'jenis_pemohon', 'mustahik_id', 'pemohon_nama',
-                    'program_id', 'kegiatan_id', 'sumber_dana_id', 'asnaf_id',
-                    'perihal', 'jumlah_pm', 'nominal_diajukan', 'status_kode', 'langkah_sekarang',
+                    'nomor', 'tanggal', 'jenis_pemohon', 'pemohon_id', 'pemohon_user_id',
+                    'mustahik_id', 'pemohon_nama', 'program_id', 'kegiatan_id', 'sumber_dana_id',
+                    'asnaf_id', 'perihal', 'jumlah_pm', 'nominal_diajukan', 'status_kode', 'langkah_sekarang',
                 ]),
                 $catatanPerbaikan !== '' ? $catatanPerbaikan : null,
             );
 
             return $permohonan->fresh([
-                'mustahik',
-                'penerimaManfaat',
-                'program',
-                'kegiatan',
-                'sumberDana',
-                'disposisi',
-                'statusLog',
-                'dokumen.jenisDokumen',
+                'mustahik', 'pemohon', 'pemohonUser', 'penerimaManfaat',
+                'program', 'kegiatan', 'sumberDana', 'disposisi', 'statusLog', 'dokumen.jenisDokumen',
             ]);
         });
-    }
-
-    /**
-     * @param  array<string, mixed>  $tervalidasi
-     * @return list<array<string, mixed>>
-     */
-    private function kumpulkanInputPenerimaManfaat(array $tervalidasi): array
-    {
-        if (! empty($tervalidasi['penerima_manfaat'])) {
-            $hasil = [];
-            foreach ($tervalidasi['penerima_manfaat'] as $item) {
-                $id = ! empty($item['mustahik_id']) ? (int) $item['mustahik_id'] : null;
-                $nama = trim((string) ($item['nama'] ?? ''));
-                if (! $id && $nama === '') {
-                    continue;
-                }
-                if ($id && $nama === '') {
-                    $nama = Mustahik::find($id)?->nama ?? '';
-                }
-                $hasil[] = [
-                    'mustahik_id' => $id,
-                    'nama' => $nama,
-                    'nik' => $item['nik'] ?? null,
-                    'telepon' => $item['telepon'] ?? null,
-                    'alamat' => $item['alamat'] ?? null,
-                    'desa_id' => $item['desa_id'] ?? null,
-                    'kecamatan_id' => $item['kecamatan_id'] ?? null,
-                ];
-            }
-
-            return $hasil;
-        }
-
-        if (! empty($tervalidasi['mustahik_id'])) {
-            $m = Mustahik::findOrFail($tervalidasi['mustahik_id']);
-
-            return [[
-                'mustahik_id' => $m->id,
-                'nama' => $m->nama,
-                'nik' => null,
-                'alamat' => $m->alamat,
-                'desa_id' => $m->desa_id,
-                'kecamatan_id' => $m->kecamatan_id,
-            ]];
-        }
-
-        return [];
     }
 
     private function simpanLampiran(

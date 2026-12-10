@@ -10,6 +10,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Asnaf;
 use App\Models\Desa;
 use App\Models\JenisDokumen;
+use App\Models\Kecamatan;
 use App\Models\Mustahik;
 use App\Services\BerkasPrivatService;
 use App\Services\IdentitasPribadiService;
@@ -56,8 +57,9 @@ class MustahikController extends Controller
             ]),
             'filter' => ['cari' => $cari, 'verifikasi' => $verifikasi],
             'asnaf_list' => Asnaf::where('aktif', true)->orderBy('urutan')->get(['id', 'kode', 'nama']),
+            'kecamatan_list' => Kecamatan::where('aktif', true)->orderBy('nama')->get(['id', 'nama']),
             'desa_list' => Desa::with('kecamatan:id,nama')->where('aktif', true)->orderBy('nama')->get()
-                ->map(fn (Desa $d) => ['id' => $d->id, 'nama' => $d->nama, 'kecamatan' => $d->kecamatan?->nama]),
+                ->map(fn (Desa $d) => ['id' => $d->id, 'nama' => $d->nama, 'kecamatan_id' => $d->kecamatan_id, 'kecamatan' => $d->kecamatan?->nama]),
             'opsi_mata_pencaharian' => Mustahik::OPSI_MATA_PENCAHARIAN,
             'bisa_kelola' => $request->user()->bolehAksiBidang('distribusi', 'create'),
         ]);
@@ -88,6 +90,8 @@ class MustahikController extends Controller
         $mustahik->load([
             'kecamatan:id,nama',
             'desa:id,nama',
+            'kecamatanPj:id,nama',
+            'desaPj:id,nama',
             'diverifikasiOleh:id,name',
             'asnaf:id,kode,nama',
             'dokumen.jenisDokumen:id,nama',
@@ -96,6 +100,8 @@ class MustahikController extends Controller
             'penyaluran' => fn ($q) => $q->with(['program:id,nama', 'items'])->latest('id')->limit(20),
         ]);
 
+        $bolehLihatNik = $request->user()->hasAnyRole(['admin', 'kabag_pendis_pendag', 'pelayanan_mustahik']);
+
         return Inertia::render('distribusi/mustahik/show', [
             'mustahik' => [
                 'id' => $mustahik->id,
@@ -103,16 +109,24 @@ class MustahikController extends Controller
                 'jenis' => $mustahik->jenis,
                 'nama' => $mustahik->nama,
                 'nik_masked' => $mustahik->nik_masked,
-                'nik_asli' => $request->user()->hasAnyRole(['admin', 'kabag_pendis_pendag', 'pelayanan_mustahik'])
-                    ? $identitas->dekripsi($mustahik->nik_encrypted)
-                    : null,
+                'nik_asli' => $bolehLihatNik ? $identitas->dekripsi($mustahik->nik_encrypted) : null,
                 'telepon' => $mustahik->telepon,
                 'alamat' => $mustahik->alamat,
+                'alamat_domisili' => $mustahik->alamat_domisili,
+                'alamat_usaha' => $mustahik->alamat_usaha,
                 'kecamatan_id' => $mustahik->kecamatan_id,
                 'desa_id' => $mustahik->desa_id,
                 'kecamatan' => $mustahik->kecamatan?->nama,
                 'desa' => $mustahik->desa?->nama,
                 'penanggung_jawab' => $mustahik->penanggung_jawab,
+                'nik_pj_masked' => $mustahik->nik_pj_masked,
+                'nik_pj_asli' => $bolehLihatNik ? $identitas->dekripsi($mustahik->nik_pj_encrypted) : null,
+                'jenis_kelamin_pj' => $mustahik->jenis_kelamin_pj,
+                'alamat_pj' => $mustahik->alamat_pj,
+                'kecamatan_pj_id' => $mustahik->kecamatan_pj_id,
+                'desa_pj_id' => $mustahik->desa_pj_id,
+                'kecamatan_pj' => $mustahik->kecamatanPj?->nama,
+                'desa_pj' => $mustahik->desaPj?->nama,
                 'mata_pencaharian' => $mustahik->mata_pencaharian,
                 'mata_pencaharian_lainnya' => $mustahik->mata_pencaharian_lainnya,
                 'status_verifikasi' => $mustahik->status_verifikasi,

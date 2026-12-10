@@ -37,9 +37,24 @@ class TemplateImporMustahikExport implements Export, WithMultipleSheets
                 public function array(): array
                 {
                     return [
-                        ['kode', 'jenis', 'nama', 'nik', 'telepon', 'kecamatan', 'desa', 'alamat', 'penanggung_jawab', 'mata_pencaharian', 'asnaf'],
-                        ['', 'perorangan', 'Siti Aminah', '3203014405850005', '081398765432', 'Cilaku', 'Sirnagalih', 'Kp. Pasir Hayam RT 02/03', '', 'Pedagang', 'FAKIR,MISKIN'],
-                        ['', 'lembaga', 'DKM Masjid Al-Ikhlas', '', '085211223344', 'Cianjur', 'Solokpandan', 'Jl. KH Abdullah Bin Nuh No. 7', 'Ust. Mansyur', '', 'FISABILILLAH'],
+                        [
+                            'kode', 'jenis', 'nama', 'nik', 'telepon', 'kecamatan', 'desa', 'alamat',
+                            'alamat_domisili', 'alamat_usaha',
+                            'penanggung_jawab', 'nik_pj', 'jenis_kelamin_pj', 'kecamatan_pj', 'desa_pj', 'alamat_pj',
+                            'mata_pencaharian', 'asnaf',
+                        ],
+                        [
+                            '', 'perorangan', 'Siti Aminah', '3203014405850005', '081398765432', 'Cilaku', 'Sirnagalih',
+                            'Kp. Pasir Hayam RT 02/03', 'Kp. Pasir Hayam RT 02/03', 'Pasar Induk Cianjur Blok B',
+                            '', '', '', '', '', '',
+                            'Pedagang', 'FAKIR,MISKIN',
+                        ],
+                        [
+                            '', 'lembaga', 'DKM Masjid Al-Ikhlas', '', '085211223344', 'Cianjur', 'Solokpandan',
+                            'Jl. KH Abdullah Bin Nuh No. 7', 'Jl. KH Abdullah Bin Nuh No. 7', '',
+                            'Ust. Mansyur', '3203011505750001', 'L', 'Cianjur', 'Solokpandan', 'Kp. Solokpandan RT 01/01',
+                            '', 'FISABILILLAH',
+                        ],
                     ];
                 }
 
@@ -49,6 +64,7 @@ class TemplateImporMustahikExport implements Export, WithMultipleSheets
                         'A' => NumberFormat::FORMAT_TEXT,
                         'D' => NumberFormat::FORMAT_TEXT,
                         'E' => NumberFormat::FORMAT_TEXT,
+                        'L' => NumberFormat::FORMAT_TEXT,
                     ];
                 }
 
@@ -62,17 +78,24 @@ class TemplateImporMustahikExport implements Export, WithMultipleSheets
                         'E' => 18,
                         'F' => 18,
                         'G' => 20,
-                        'H' => 34,
-                        'I' => 22,
-                        'J' => 22,
+                        'H' => 30,
+                        'I' => 30,
+                        'J' => 30,
                         'K' => 24,
+                        'L' => 20,
+                        'M' => 16,
+                        'N' => 18,
+                        'O' => 20,
+                        'P' => 30,
+                        'Q' => 22,
+                        'R' => 24,
                     ];
                 }
 
                 public function styles(Worksheet $sheet): ?array
                 {
-                    $sheet->getStyle('A1:K1')->getFont()->setBold(true);
-                    $sheet->getStyle('A1:K1')->getFill()
+                    $sheet->getStyle('A1:R1')->getFont()->setBold(true);
+                    $sheet->getStyle('A1:R1')->getFill()
                         ->setFillType(Fill::FILL_SOLID)
                         ->getStartColor()->setARGB('FFEAF0FF');
 
@@ -96,11 +119,18 @@ class TemplateImporMustahikExport implements Export, WithMultipleSheets
                         ['jenis', 'Opsional', 'Isi "perorangan" atau "lembaga" (default: perorangan).'],
                         ['nama', 'WAJIB', 'Nama lengkap penerima manfaat atau nama lembaga/yayasan (maks. 160 karakter).'],
                         ['nik', 'Opsional', 'Tepat 16 digit angka (format kolom teks agar tidak berubah menjadi notasi ilmiah).'],
-                        ['telepon', 'Opsional', 'Nomor HP / WhatsApp / Telepon.'],
+                        ['telepon', 'Opsional', 'Nomor HP / WhatsApp / Telepon (hanya angka).'],
                         ['kecamatan', 'Disarankan', 'Nama kecamatan di Kabupaten Cianjur (wajib diisi bila nama desa sama dengan kecamatan lain).'],
                         ['desa', 'Opsional', 'Nama desa/kelurahan sesuai daftar referensi di bawah.'],
-                        ['alamat', 'Opsional', 'Alamat lengkap jalan, kampung, RT/RW.'],
-                        ['penanggung_jawab', 'Opsional', 'Nama penanggung jawab (khusus jenis lembaga).'],
+                        ['alamat', 'Opsional', 'Alamat KTP / Alamat lembaga (nama jalan, kampung, gang, RT/RW).'],
+                        ['alamat_domisili', 'Opsional', 'Alamat domisili saat ini.'],
+                        ['alamat_usaha', 'Opsional', 'Alamat usaha (khusus untuk penerima manfaat bidang Ekonomi).'],
+                        ['penanggung_jawab', 'Opsional', 'Nama Ketua / Penanggung Jawab (khusus jenis lembaga).'],
+                        ['nik_pj', 'Opsional', 'NIK Ketua / Penanggung Jawab lembaga (tepat 16 digit angka).'],
+                        ['jenis_kelamin_pj', 'Opsional', 'Jenis kelamin Ketua / Penanggung Jawab lembaga ("L" atau "P").'],
+                        ['kecamatan_pj', 'Opsional', 'Kecamatan tempat tinggal Ketua / Penanggung Jawab lembaga.'],
+                        ['desa_pj', 'Opsional', 'Desa/kelurahan tempat tinggal Ketua / Penanggung Jawab lembaga.'],
+                        ['alamat_pj', 'Opsional', 'Alamat jalan/kampung/gang Ketua / Penanggung Jawab lembaga.'],
                         ['mata_pencaharian', 'Opsional', 'Pilihan baku: '.implode(', ', Mustahik::OPSI_MATA_PENCAHARIAN).'. Nilai lain otomatis dicatat sebagai Lainnya.'],
                         ['asnaf', 'Opsional', 'Kode atau nama asnaf dipisah koma (misal: FAKIR,MISKIN).'],
                         ['', '', ''],
@@ -148,7 +178,7 @@ class TemplateImporMustahikExport implements Export, WithMultipleSheets
                 {
                     $sheet->getStyle('A1')->getFont()->setBold(true)->setSize(12);
                     $sheet->getStyle('A2:C2')->getFont()->setBold(true);
-                    $sheet->getStyle('A15:B16')->getFont()->setBold(true);
+                    $sheet->getStyle('A22:B23')->getFont()->setBold(true);
 
                     return null;
                 }

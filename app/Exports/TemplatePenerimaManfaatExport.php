@@ -20,8 +20,8 @@ class TemplatePenerimaManfaatExport implements FromArray, WithColumnFormatting, 
     public function array(): array
     {
         return [
-            ['Nama', 'NIK', 'Alamat', 'Desa', 'Kecamatan'],
-            ['Siti Aminah', '3203014405850005', 'Kp. Pasir Hayam RT 02/03', 'Sirnagalih', 'Cilaku'],
+            ['Nama', 'NIK', 'Alamat', 'Desa', 'Kecamatan', 'Alamat Domisili', 'Alamat Usaha'],
+            ['Siti Aminah', '3203014405850005', 'Kp. Pasir Hayam RT 02/03', 'Sirnagalih', 'Cilaku', 'Kp. Pasir Hayam RT 02/03', 'Pasar Induk Cianjur Blok B'],
         ];
     }
 
@@ -37,15 +37,17 @@ class TemplatePenerimaManfaatExport implements FromArray, WithColumnFormatting, 
         return [
             'A' => 28,
             'B' => 22,
-            'C' => 36,
-            'D' => 22,
-            'E' => 22,
+            'C' => 34,
+            'D' => 20,
+            'E' => 20,
+            'F' => 34,
+            'G' => 34,
         ];
     }
 
     public function styles(Worksheet $sheet): ?array
     {
-        $sheet->getStyle('A1:E1')->getFont()->setBold(true);
+        $sheet->getStyle('A1:G1')->getFont()->setBold(true);
 
         return null;
     }

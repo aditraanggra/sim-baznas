@@ -8,6 +8,7 @@ use App\Actions\Distribusi\VerifikasiMustahik;
 use App\Models\Asnaf;
 use App\Models\AuditLog;
 use App\Models\Desa;
+use App\Models\Disposisi;
 use App\Models\JenisDokumen;
 use App\Models\Kegiatan;
 use App\Models\Penyaluran;
@@ -25,6 +26,7 @@ use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
+use Inertia\Testing\AssertableInertia as Assert;
 
 beforeEach(function () {
     $this->seed([
@@ -51,7 +53,7 @@ it('PDP-T01 & PDP-T02: mustahik menyimpan NIK terenkripsi, multi-asnaf, dokumen 
         'jenis' => 'perorangan',
         'nama' => 'Siti Aminah',
         'nik' => '3203014405850005',
-        'telepon' => '0812-3456-7890',
+        'telepon' => '081234567890',
         'desa_id' => $desa->id,
         'alamat' => 'Kp. Cianjur Selatan',
         'asnaf_ids' => [$fakir->id, $miskin->id],
@@ -357,4 +359,107 @@ it('PDP-T03 & PDP-T12: permohonan memisahkan data pemohon vs penerima manfaat da
     $pdf = $this->get(route('distribusi.permohonan.tanda-terima', $permohonan));
     $pdf->assertOk()->assertHeader('content-type', 'application/pdf');
     expect($pdf->getContent())->toStartWith('%PDF-');
+});
+
+it('Tahap 5 ACC Ketua mewajibkan nominal_disetujui, menjaga nominal usulan Waka tidak tertimpa, dan menampilkan usulan Waka pada halaman detail', function () {
+    $pelayanan = User::factory()->create(['name' => 'Staf Pelayanan'])->assignRole(['pelayanan_mustahik', 'amil']);
+    $kabag = User::factory()->create(['name' => 'Kabag Pendis'])->assignRole(['kabag_pendis_pendag', 'amil']);
+    $staf = User::factory()->create(['name' => 'Staf Lapangan'])->assignRole(['staf_pendistribusian', 'amil']);
+    $waka2 = User::factory()->create(['name' => 'Wakil Ketua II'])->assignRole(['waka_2', 'amil']);
+    $ketua = User::factory()->create(['name' => 'Ketua BAZNAS'])->assignRole(['ketua', 'amil']);
+
+    $this->actingAs($pelayanan);
+    $mustahik = app(SimpanMustahik::class)->jalankan([
+        'jenis' => 'perorangan',
+        'nama' => 'Si Udin',
+        'telepon' => '081234567800',
+    ]);
+    $program = Program::where('sub_bidang', 'pendistribusian')->firstOrFail();
+    $iftt = SumberDana::where('kode', 'IFTT')->firstOrFail();
+
+    $permohonan = app(BuatPermohonan::class)->jalankan([
+        'tanggal' => now()->toDateString(),
+        'mustahik_id' => $mustahik->id,
+        'program_id' => $program->id,
+        'sumber_dana_id' => $iftt->id,
+        'perihal' => 'Bantuan Biaya Pengobatan',
+    ]);
+
+    $this->actingAs($kabag);
+    app(ProsesLangkahPermohonan::class)->jalankan([
+        'permohonan_id' => $permohonan->id,
+        'sumber_dana_id' => $iftt->id,
+        'waka_tujuan_peran' => 'waka_2',
+        'petugas_lapangan_id' => $staf->id,
+    ]);
+
+    $this->actingAs($staf);
+    app(ProsesLangkahPermohonan::class)->jalankan([
+        'permohonan_id' => $permohonan->id,
+        'catatan_asesmen' => 'Layak dibantu sesuai survei.',
+        'nominal_usulan' => 600_000,
+    ]);
+
+    $this->actingAs($waka2);
+    $permohonan = app(ProsesLangkahPermohonan::class)->jalankan([
+        'permohonan_id' => $permohonan->id,
+        'nominal_usulan' => 800_000,
+        'instruksi' => 'Usul disetujui Rp 800.000 sesuai kebutuhan mendesak.',
+    ]);
+
+    // Halaman detail tahap 5 memuat prop disposisi dengan nominal_usulan dan instruksi Waka.
+    $this->actingAs($ketua)
+        ->get(route('distribusi.permohonan.show', $permohonan))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->component('distribusi/permohonan/show')
+            ->where('permohonan.status_kode', 'acc_ketua')
+            ->where('permohonan.nominal_disetujui', null)
+            ->where('disposisi', function ($disposisi): bool {
+                $waka = collect($disposisi)->firstWhere('langkah', 5);
+
+                return $waka !== null
+                    && $waka['nominal_usulan'] === 800_000
+                    && $waka['instruksi'] === 'Usul disetujui Rp 800.000 sesuai kebutuhan mendesak.';
+            }));
+
+    // Kosong, null, atau 0 ditolak server (tidak fallback ke usulan Waka).
+    foreach ([null, 0] as $nilaiKosong) {
+        $payload = ['permohonan_id' => $permohonan->id];
+        if ($nilaiKosong !== null) {
+            $payload['nominal_disetujui'] = $nilaiKosong;
+        }
+
+        try {
+            app(ProsesLangkahPermohonan::class)->jalankan($payload);
+            $this->fail('Seharusnya menolak ACC Ketua tanpa nominal_disetujui valid.');
+        } catch (ValidationException $e) {
+            expect($e->errors())->toHaveKey('nominal_disetujui');
+        }
+    }
+
+    // Ketua ACC nominal berbeda (1.000.000) tidak menimpa rekomendasi asesmen maupun usulan Waka.
+    $setelahAcc = app(ProsesLangkahPermohonan::class)->jalankan([
+        'permohonan_id' => $permohonan->id,
+        'nominal_disetujui' => 1_000_000,
+        'instruksi' => 'ACC Rp 1.000.000 untuk segera diproses.',
+    ]);
+
+    expect($setelahAcc->status_kode)->toBe('proses_staf')
+        ->and($setelahAcc->nominal_disetujui)->toBe(1_000_000);
+
+    $dispAsesmen = Disposisi::where('permohonan_id', $permohonan->id)->where('langkah', 4)->firstOrFail();
+    $dispWaka = Disposisi::where('permohonan_id', $permohonan->id)->where('langkah', 5)->where('status_dari', 'disposisi_waka')->firstOrFail();
+    $dispKetua = Disposisi::where('permohonan_id', $permohonan->id)->where('langkah', 6)->where('status_dari', 'acc_ketua')->firstOrFail();
+
+    expect($dispAsesmen->nominal_usulan)->toBe(600_000)
+        ->and($dispWaka->nominal_usulan)->toBe(800_000)
+        ->and($dispKetua->nominal_usulan)->toBe(1_000_000);
+
+    // Lembar disposisi PDF tetap merespons 200 OK application/pdf.
+    $pdfRes = $this->actingAs($kabag)
+        ->get(route('distribusi.permohonan.lembar-disposisi', $permohonan))
+        ->assertOk()
+        ->assertHeader('content-type', 'application/pdf');
+    expect($pdfRes->getContent())->toStartWith('%PDF-');
 });

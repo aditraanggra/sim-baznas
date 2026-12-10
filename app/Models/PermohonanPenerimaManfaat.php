@@ -12,9 +12,12 @@ class PermohonanPenerimaManfaat extends Model
     protected $fillable = [
         'permohonan_id',
         'mustahik_id',
+        'jenis',
         'nama',
         'nik_masked',
         'alamat',
+        'alamat_domisili',
+        'alamat_usaha',
         'desa_id',
         'kecamatan_id',
         'urutan',

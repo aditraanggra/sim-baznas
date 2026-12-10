@@ -56,9 +56,31 @@ class ImporEntitasService
         'desa_kelurahan' => 'desa',
         'alamat' => 'alamat',
         'alamat_lengkap' => 'alamat',
+        'alamat_domisili' => 'alamat_domisili',
+        'domisili' => 'alamat_domisili',
+        'alamat_domisili_saat_ini' => 'alamat_domisili',
+        'alamat_usaha' => 'alamat_usaha',
+        'usaha' => 'alamat_usaha',
         'penanggung_jawab' => 'penanggung_jawab',
+        'ketua_lembaga' => 'penanggung_jawab',
+        'nama_ketua' => 'penanggung_jawab',
         'pj' => 'penanggung_jawab',
         'pic' => 'penanggung_jawab',
+        'nik_pj' => 'nik_pj',
+        'nik_ketua' => 'nik_pj',
+        'nik_ketua_pj' => 'nik_pj',
+        'nik_penanggung_jawab' => 'nik_pj',
+        'jenis_kelamin_pj' => 'jenis_kelamin_pj',
+        'jk_pj' => 'jenis_kelamin_pj',
+        'jenis_kelamin_ketua' => 'jenis_kelamin_pj',
+        'kecamatan_pj' => 'kecamatan_pj',
+        'kec_pj' => 'kecamatan_pj',
+        'kecamatan_ketua' => 'kecamatan_pj',
+        'desa_pj' => 'desa_pj',
+        'kelurahan_pj' => 'desa_pj',
+        'desa_ketua' => 'desa_pj',
+        'alamat_pj' => 'alamat_pj',
+        'alamat_ketua' => 'alamat_pj',
         'mata_pencaharian' => 'mata_pencaharian',
         'pekerjaan' => 'mata_pencaharian',
         'profesi' => 'mata_pencaharian',
@@ -411,7 +433,60 @@ class ImporEntitasService
                     $email,
                 ])->filter()->implode(' · ');
             } else {
+                $alamatDomisili = ! empty($dataMentah['alamat_domisili']) ? trim($dataMentah['alamat_domisili']) : null;
+                $alamatUsaha = ! empty($dataMentah['alamat_usaha']) ? trim($dataMentah['alamat_usaha']) : null;
                 $penanggungJawab = ! empty($dataMentah['penanggung_jawab']) ? trim($dataMentah['penanggung_jawab']) : null;
+
+                $nikPjMentah = trim((string) ($dataMentah['nik_pj'] ?? ''));
+                $nikPjBersih = null;
+                if ($nikPjMentah !== '') {
+                    $nikPjDigit = $this->identitas->bersihkanDigit($nikPjMentah);
+                    if (strlen($nikPjDigit) !== 16) {
+                        $galat[] = 'NIK Ketua/Penanggung Jawab harus terdiri dari tepat 16 digit angka.';
+                    } else {
+                        $nikPjBersih = $nikPjDigit;
+                    }
+                }
+
+                $jkPjRaw = Str::upper(trim((string) ($dataMentah['jenis_kelamin_pj'] ?? '')));
+                $jkPj = match ($jkPjRaw) {
+                    'L', 'LAKI-LAKI', 'LAKI LAKI', 'PRIA' => 'L',
+                    'P', 'PEREMPUAN', 'WANITA' => 'P',
+                    '' => null,
+                    default => $jkPjRaw,
+                };
+                if ($jkPj !== null && ! in_array($jkPj, ['L', 'P'], true)) {
+                    $galat[] = 'Jenis kelamin Ketua/Penanggung Jawab harus "L" atau "P".';
+                }
+
+                $namaKecPj = trim((string) ($dataMentah['kecamatan_pj'] ?? ''));
+                $namaDesaPj = trim((string) ($dataMentah['desa_pj'] ?? ''));
+                $kecPjCocok = null;
+                if ($namaKecPj !== '') {
+                    $kecPjCocok = $mapKecamatan[$this->normalisasiNamaWilayah($namaKecPj)] ?? null;
+                    if (! $kecPjCocok) {
+                        $galat[] = "Kecamatan PJ \"{$namaKecPj}\" tidak ditemukan pada master wilayah Kabupaten Cianjur.";
+                    }
+                }
+                $desaPjCocok = null;
+                if ($namaDesaPj !== '') {
+                    $kandidatPj = $mapDesa[$this->normalisasiNamaWilayah($namaDesaPj)] ?? [];
+                    if ($kecPjCocok) {
+                        $desaPjCocok = collect($kandidatPj)->first(fn (Desa $d) => $d->kecamatan_id === $kecPjCocok->id);
+                        if (! $desaPjCocok) {
+                            $galat[] = "Desa PJ \"{$namaDesaPj}\" tidak ditemukan di Kecamatan {$kecPjCocok->nama}.";
+                        }
+                    } elseif (count($kandidatPj) === 1) {
+                        $desaPjCocok = $kandidatPj[0];
+                        $kecPjCocok = $desaPjCocok->kecamatan;
+                    } elseif (count($kandidatPj) > 1) {
+                        $galat[] = "Nama desa PJ \"{$namaDesaPj}\" terdapat di lebih dari satu kecamatan; lengkapi kolom kecamatan_pj.";
+                    } else {
+                        $galat[] = "Desa PJ \"{$namaDesaPj}\" tidak ditemukan pada master wilayah Kabupaten Cianjur.";
+                    }
+                }
+                $alamatPj = ! empty($dataMentah['alamat_pj']) ? trim($dataMentah['alamat_pj']) : null;
+
                 $mpRaw = trim((string) ($dataMentah['mata_pencaharian'] ?? ''));
                 $mpFinal = null;
                 $mpLainnya = null;
@@ -444,7 +519,16 @@ class ImporEntitasService
                 }
 
                 $dataSiap += [
+                    'alamat_domisili' => $alamatDomisili,
+                    'alamat_usaha' => $alamatUsaha,
                     'penanggung_jawab' => $penanggungJawab,
+                    'nik_pj' => $nikPjBersih,
+                    'jenis_kelamin_pj' => $jkPj,
+                    'alamat_pj' => $alamatPj,
+                    '_kecamatan_pj_id' => $kecPjCocok?->id,
+                    '_desa_pj_id' => $desaPjCocok?->id,
+                    'kecamatan_pj' => $kecPjCocok?->nama ?? ($namaKecPj !== '' ? $namaKecPj : null),
+                    'desa_pj' => $desaPjCocok?->nama ?? ($namaDesaPj !== '' ? $namaDesaPj : null),
                     'mata_pencaharian' => $mpFinal,
                     'mata_pencaharian_lainnya' => $mpLainnya,
                     'asnaf' => $asnafMentah !== '' ? $asnafMentah : null,

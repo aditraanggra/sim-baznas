@@ -58,12 +58,14 @@ class TrackingPermohonanController extends Controller
                         'program' => $permohonan->program?->nama ?? '-',
                         'status_publik' => $permohonan->status_publik,
                         'judul_status' => Permohonan::judulPublikUntuk($permohonan->status_publik),
-                        'linimasa' => $permohonan->statusLog->map(fn ($log) => [
-                            'status_publik' => $log->status_publik,
-                            'judul' => $log->judul_publik,
-                            'keterangan' => $log->keterangan_publik ?? '-',
-                            'waktu' => $log->waktu?->format('d/m/Y H:i'),
-                        ])->values()->all(),
+                        'linimasa' => $permohonan->statusLog
+                            ->filter(fn ($log) => $log->keterangan_publik !== null)
+                            ->map(fn ($log) => [
+                                'status_publik' => $log->status_publik,
+                                'judul' => $log->judul_publik,
+                                'keterangan' => $log->keterangan_publik ?? '-',
+                                'waktu' => $log->waktu?->format('d/m/Y H:i'),
+                            ])->values()->all(),
                     ];
                 }
             }

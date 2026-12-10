@@ -22,16 +22,17 @@ class LaporanPendistribusianController extends Controller
 {
     public function index(Request $request, LaporanPendistribusianService $laporanService): Response
     {
-        $filter = $request->only([
-            'jenis', 'tahun', 'bulan', 'triwulan', 'semester', 'tanggal',
-            'sub_bidang', 'program_id', 'jenis_dana_id', 'sumber_dana_id', 'asnaf_id', 'kecamatan_id',
-        ]);
+        $filter = $this->ambilFilter($request);
         $ringkas = $laporanService->ringkas($filter);
 
         return Inertia::render('distribusi/laporan', [
             'laporan' => $ringkas,
             'filter' => $filter,
-            'program_list' => Program::where('aktif', true)->orderBy('kode')->get(['id', 'nama', 'sub_bidang']),
+            'program_list' => Program::where('aktif', true)
+                ->orderBy('nama')
+                ->get(['id', 'nama', 'sub_bidang'])
+                ->unique('nama')
+                ->values(),
             'jenis_dana_list' => JenisDana::where('aktif', true)->orderBy('id')->get(['id', 'nama']),
             'sumber_dana_list' => SumberDana::where('aktif', true)->orderBy('id')->get(['id', 'nama']),
             'asnaf_list' => Asnaf::where('aktif', true)->orderBy('urutan')->get(['id', 'nama']),
@@ -42,10 +43,7 @@ class LaporanPendistribusianController extends Controller
 
     public function pdf(Request $request, LaporanPendistribusianService $laporanService, DokumenPdfService $pdfService): HttpResponse
     {
-        $filter = $request->only([
-            'jenis', 'tahun', 'bulan', 'triwulan', 'semester', 'tanggal',
-            'sub_bidang', 'program_id', 'jenis_dana_id', 'sumber_dana_id', 'asnaf_id', 'kecamatan_id',
-        ]);
+        $filter = $this->ambilFilter($request);
         $ringkas = $laporanService->ringkas($filter);
 
         return $pdfService->unduh('pdf.laporan-pendistribusian', 'laporan-pendistribusian-'.$ringkas['periode']['tahun'].'.pdf', [
@@ -62,15 +60,23 @@ class LaporanPendistribusianController extends Controller
 
     public function excel(Request $request, LaporanPendistribusianService $laporanService): BinaryFileResponse
     {
-        $filter = $request->only([
-            'jenis', 'tahun', 'bulan', 'triwulan', 'semester', 'tanggal',
-            'sub_bidang', 'program_id', 'jenis_dana_id', 'sumber_dana_id', 'asnaf_id', 'kecamatan_id',
-        ]);
+        $filter = $this->ambilFilter($request);
         $ringkas = $laporanService->ringkas($filter);
 
         return Excel::download(
             new LaporanPendistribusianExport($ringkas),
             'laporan-pendistribusian-'.$ringkas['periode']['tahun'].'.xlsx',
         );
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function ambilFilter(Request $request): array
+    {
+        return $request->only([
+            'jenis', 'tahun', 'bulan', 'triwulan', 'semester', 'tanggal',
+            'sub_bidang', 'program_id', 'program_nama', 'jenis_dana_id', 'sumber_dana_id', 'asnaf_id', 'kecamatan_id',
+        ]);
     }
 }
