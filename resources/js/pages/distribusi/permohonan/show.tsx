@@ -1364,9 +1364,11 @@ export default function PermohonanShow({
                                                     <SelectItem value="penerima_manfaat">
                                                         Penerima Manfaat Langsung ({permohonan.mustahik ?? '-'})
                                                     </SelectItem>
-                                                    <SelectItem value="pemohon">
-                                                        Pemohon / Perwakilan ({permohonan.pemohon_nama ?? permohonan.mustahik ?? '-'})
-                                                    </SelectItem>
+                                                    {!permohonan.pemohon_sama_mustahik && (
+                                                        <SelectItem value="pemohon">
+                                                            Pemohon / Perwakilan ({permohonan.pemohon_nama ?? permohonan.mustahik ?? '-'})
+                                                        </SelectItem>
+                                                    )}
                                                     <SelectItem value="orang_lain">Orang Lain (Dengan Kuasa)</SelectItem>
                                                 </SelectContent>
                                             </Select>

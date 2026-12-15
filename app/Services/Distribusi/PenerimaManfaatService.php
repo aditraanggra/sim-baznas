@@ -643,6 +643,7 @@ class PenerimaManfaatService
             }
 
             return [
+                'jenis_pemohon' => 'kegiatan_baznas',
                 'pemohon_id' => $pemohon->id,
                 'pemohon_user_id' => $user->id,
                 'pemohon_sama_mustahik' => false,
@@ -655,7 +656,10 @@ class PenerimaManfaatService
             ];
         }
 
-        if (! empty($tervalidasi['pemohon_id'])) {
+        $eksplisitSama = array_key_exists('pemohon_sama_mustahik', $tervalidasi)
+            && (bool) $tervalidasi['pemohon_sama_mustahik'];
+
+        if (! $eksplisitSama && ! empty($tervalidasi['pemohon_id'])) {
             $pemohon = Pemohon::findOrFail((int) $tervalidasi['pemohon_id']);
             if (! $pemohon->aktif) {
                 throw ValidationException::withMessages([
@@ -671,6 +675,7 @@ class PenerimaManfaatService
             $kecamatanFinal = $pemohonKecamatanId ?? $pemohon->kecamatan_id;
 
             return [
+                'jenis_pemohon' => $jenisPemohon,
                 'pemohon_id' => $pemohon->id,
                 'pemohon_user_id' => null,
                 'pemohon_sama_mustahik' => false,
@@ -683,9 +688,52 @@ class PenerimaManfaatService
             ];
         }
 
-        $sama = array_key_exists('pemohon_sama_mustahik', $tervalidasi)
-            ? (bool) $tervalidasi['pemohon_sama_mustahik']
-            : ($jenisPemohon === 'perorangan' && $jumlahPm === 1 && $pemohonNama === '');
+        $sama = $eksplisitSama
+            || (! array_key_exists('pemohon_sama_mustahik', $tervalidasi)
+                && $jenisPemohon === 'perorangan'
+                && $jumlahPm === 1
+                && $pemohonNama === '');
+
+        if ($sama) {
+            $jenisFinal = $mustahikUtama !== null
+                ? ($mustahikUtama->jenis === 'lembaga' ? 'lembaga' : 'perorangan')
+                : $jenisPemohon;
+
+            $namaFinal = $mustahikUtama?->nama ?? $pemohonNama;
+            $teleponFinal = $pemohonTelepon !== '' ? $pemohonTelepon : $mustahikUtama?->telepon;
+
+            if ($mustahikUtama !== null && $pemohonTelepon !== '' && empty($mustahikUtama->telepon)) {
+                $mustahikUtama->forceFill([
+                    'telepon' => $pemohonTelepon,
+                    'telepon_norm' => $this->identitas->normalisasiTelepon($pemohonTelepon),
+                ])->save();
+            }
+
+            $alamatFinal = $mustahikUtama?->alamat ?: ($pemohonAlamat !== '' ? $pemohonAlamat : null);
+            $kecamatanFinal = $mustahikUtama?->kecamatan_id ?? $pemohonKecamatanId;
+            $desaFinal = $mustahikUtama?->desa_id ?? $pemohonDesaId;
+
+            if ($jenisFinal === 'lembaga') {
+                $hubunganFinal = 'Lembaga Penerima';
+            } elseif ($jumlahPm > 1) {
+                $hubunganFinal = 'Diri Sendiri & Perwakilan';
+            } else {
+                $hubunganFinal = 'Diri Sendiri';
+            }
+
+            return [
+                'jenis_pemohon' => $jenisFinal,
+                'pemohon_id' => null,
+                'pemohon_user_id' => null,
+                'pemohon_sama_mustahik' => $mustahikUtama !== null,
+                'pemohon_nama' => $namaFinal,
+                'pemohon_telepon' => $teleponFinal,
+                'pemohon_hubungan' => $hubunganFinal,
+                'pemohon_alamat' => $alamatFinal,
+                'pemohon_kecamatan_id' => $kecamatanFinal,
+                'pemohon_desa_id' => $desaFinal,
+            ];
+        }
 
         if ($jenisPemohon === 'lembaga' && $pemohonNama === '') {
             throw ValidationException::withMessages([
@@ -693,65 +741,46 @@ class PenerimaManfaatService
             ]);
         }
 
-        if ($jenisPemohon === 'perorangan' && ! $sama && $pemohonNama === '') {
+        if ($jenisPemohon === 'perorangan' && $pemohonNama === '') {
             throw ValidationException::withMessages([
                 'pemohon_nama' => 'Nama pemohon wajib diisi.',
             ]);
         }
 
-        if (! $sama || $jenisPemohon === 'lembaga') {
-            $telpNorm = $this->identitas->normalisasiTelepon($pemohonTelepon);
-            $pemohonEksisting = Pemohon::query()
-                ->where('jenis', $jenisPemohon)
-                ->when($telpNorm !== null, fn ($q) => $q->where('telepon_norm', $telpNorm)->where('nama', 'ilike', $pemohonNama))
-                ->when($telpNorm === null, fn ($q) => $q->where('nama', 'ilike', $pemohonNama))
-                ->first();
+        $telpNorm = $this->identitas->normalisasiTelepon($pemohonTelepon);
+        $pemohonEksisting = Pemohon::query()
+            ->where('jenis', $jenisPemohon)
+            ->when($telpNorm !== null, fn ($q) => $q->where('telepon_norm', $telpNorm)->where('nama', 'ilike', $pemohonNama))
+            ->when($telpNorm === null, fn ($q) => $q->where('nama', 'ilike', $pemohonNama))
+            ->first();
 
-            $pemohonTersimpan = $pemohonEksisting ?? app(SimpanPemohon::class)->jalankan([
-                'jenis' => $jenisPemohon,
-                'nama' => $pemohonNama,
-                'telepon' => $pemohonTelepon !== '' ? $pemohonTelepon : null,
-                'hubungan' => $pemohonHubungan !== '' ? $pemohonHubungan : ($jenisPemohon === 'lembaga' ? 'Pengurus Lembaga' : 'Perwakilan'),
-                'alamat' => $pemohonAlamat !== '' ? $pemohonAlamat : null,
-                'kecamatan_id' => $pemohonKecamatanId,
-                'desa_id' => $pemohonDesaId,
-                'penanggung_jawab' => $tervalidasi['pemohon_penanggung_jawab'] ?? null,
-                'nik_pj' => $tervalidasi['pemohon_nik_pj'] ?? null,
-                'jenis_kelamin_pj' => $tervalidasi['pemohon_jenis_kelamin_pj'] ?? null,
-                'alamat_pj' => $tervalidasi['pemohon_alamat_pj'] ?? null,
-                'kecamatan_pj_id' => $tervalidasi['pemohon_kecamatan_pj_id'] ?? null,
-                'desa_pj_id' => $tervalidasi['pemohon_desa_pj_id'] ?? null,
-            ]);
-
-            return [
-                'pemohon_id' => $pemohonTersimpan->id,
-                'pemohon_user_id' => null,
-                'pemohon_sama_mustahik' => false,
-                'pemohon_nama' => $pemohonNama,
-                'pemohon_telepon' => $pemohonTelepon !== '' ? $pemohonTelepon : null,
-                'pemohon_hubungan' => $pemohonHubungan !== '' ? $pemohonHubungan : ($jenisPemohon === 'lembaga' ? 'Pengurus Lembaga' : 'Perwakilan'),
-                'pemohon_alamat' => $pemohonAlamat !== '' ? $pemohonAlamat : null,
-                'pemohon_kecamatan_id' => $pemohonKecamatanId,
-                'pemohon_desa_id' => $pemohonDesaId,
-            ];
-        }
-
-        // Pemohon sama dengan penerima manfaat tunggal.
-        $namaFinal = $pemohonNama !== '' ? $pemohonNama : ($mustahikUtama?->nama ?? '');
-        $teleponFinal = $pemohonTelepon !== '' ? $pemohonTelepon : $mustahikUtama?->telepon;
-        $alamatFinal = $pemohonAlamat !== '' ? $pemohonAlamat : $mustahikUtama?->alamat;
-        $samaFinal = $mustahikUtama !== null && $jumlahPm === 1 && strcasecmp($namaFinal, $mustahikUtama->nama) === 0;
+        $pemohonTersimpan = $pemohonEksisting ?? app(SimpanPemohon::class)->jalankan([
+            'jenis' => $jenisPemohon,
+            'nama' => $pemohonNama,
+            'telepon' => $pemohonTelepon !== '' ? $pemohonTelepon : null,
+            'hubungan' => $pemohonHubungan !== '' ? $pemohonHubungan : ($jenisPemohon === 'lembaga' ? 'Pengurus Lembaga' : 'Perwakilan'),
+            'alamat' => $pemohonAlamat !== '' ? $pemohonAlamat : null,
+            'kecamatan_id' => $pemohonKecamatanId,
+            'desa_id' => $pemohonDesaId,
+            'penanggung_jawab' => $tervalidasi['pemohon_penanggung_jawab'] ?? null,
+            'nik_pj' => $tervalidasi['pemohon_nik_pj'] ?? null,
+            'jenis_kelamin_pj' => $tervalidasi['pemohon_jenis_kelamin_pj'] ?? null,
+            'alamat_pj' => $tervalidasi['pemohon_alamat_pj'] ?? null,
+            'kecamatan_pj_id' => $tervalidasi['pemohon_kecamatan_pj_id'] ?? null,
+            'desa_pj_id' => $tervalidasi['pemohon_desa_pj_id'] ?? null,
+        ]);
 
         return [
-            'pemohon_id' => null,
+            'jenis_pemohon' => $jenisPemohon,
+            'pemohon_id' => $pemohonTersimpan->id,
             'pemohon_user_id' => null,
-            'pemohon_sama_mustahik' => $samaFinal,
-            'pemohon_nama' => $namaFinal,
-            'pemohon_telepon' => $teleponFinal,
-            'pemohon_hubungan' => $samaFinal ? 'Diri Sendiri' : ($pemohonHubungan !== '' ? $pemohonHubungan : 'Perwakilan'),
-            'pemohon_alamat' => $alamatFinal,
-            'pemohon_kecamatan_id' => $pemohonKecamatanId ?? $mustahikUtama?->kecamatan_id,
-            'pemohon_desa_id' => $pemohonDesaId ?? $mustahikUtama?->desa_id,
+            'pemohon_sama_mustahik' => false,
+            'pemohon_nama' => $pemohonNama,
+            'pemohon_telepon' => $pemohonTelepon !== '' ? $pemohonTelepon : null,
+            'pemohon_hubungan' => $pemohonHubungan !== '' ? $pemohonHubungan : ($jenisPemohon === 'lembaga' ? 'Pengurus Lembaga' : 'Perwakilan'),
+            'pemohon_alamat' => $pemohonAlamat !== '' ? $pemohonAlamat : null,
+            'pemohon_kecamatan_id' => $pemohonKecamatanId,
+            'pemohon_desa_id' => $pemohonDesaId,
         ];
     }
 }

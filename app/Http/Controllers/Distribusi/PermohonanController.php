@@ -350,6 +350,8 @@ class PermohonanController extends Controller
             ? $disposisiAktif->instruksi
             : null;
 
+        $sumberPjPemohon = $permohonan->pemohon_sama_mustahik ? $permohonan->mustahik : $permohonan->pemohon;
+
         return Inertia::render('distribusi/permohonan/show', [
             'permohonan' => [
                 'id' => $permohonan->id,
@@ -381,11 +383,11 @@ class PermohonanController extends Controller
                 'pemohon_hubungan' => $permohonan->pemohon_hubungan,
                 'pemohon_alamat' => $permohonan->pemohon_alamat,
                 'pemohon_wilayah' => trim(($permohonan->pemohonDesa?->nama ? "Desa {$permohonan->pemohonDesa->nama}, " : '').($permohonan->pemohonKecamatan?->nama ?? ''), ', '),
-                'pemohon_penanggung_jawab' => $permohonan->pemohon?->penanggung_jawab,
-                'pemohon_nik_pj_masked' => $permohonan->pemohon?->nik_pj_masked,
-                'pemohon_jenis_kelamin_pj' => $permohonan->pemohon?->jenis_kelamin_pj,
-                'pemohon_alamat_pj' => $permohonan->pemohon?->alamat_pj,
-                'pemohon_wilayah_pj' => trim(($permohonan->pemohon?->desaPj?->nama ? "Desa {$permohonan->pemohon->desaPj->nama}, " : '').($permohonan->pemohon?->kecamatanPj?->nama ?? ''), ', '),
+                'pemohon_penanggung_jawab' => $sumberPjPemohon?->penanggung_jawab,
+                'pemohon_nik_pj_masked' => $sumberPjPemohon?->nik_pj_masked,
+                'pemohon_jenis_kelamin_pj' => $sumberPjPemohon?->jenis_kelamin_pj,
+                'pemohon_alamat_pj' => $sumberPjPemohon?->alamat_pj,
+                'pemohon_wilayah_pj' => trim(($sumberPjPemohon?->desaPj?->nama ? "Desa {$sumberPjPemohon->desaPj->nama}, " : '').($sumberPjPemohon?->kecamatanPj?->nama ?? ''), ', '),
                 'rekomendasi' => $permohonan->rekomendasi,
                 'program_id' => $permohonan->program_id,
                 'program' => $permohonan->program?->nama,

@@ -129,7 +129,7 @@ class UbahDetailPermohonan extends Action
             $dataPemohon = $this->penerimaManfaatService->selesaikanDataPemohon($tervalidasi, $mustahikUtama, $jumlahPm);
 
             $atributAudit = [
-                'nomor', 'tanggal', 'tanggal_permohonan', 'jenis_pemohon', 'pemohon_id', 'pemohon_user_id',
+                'nomor', 'tanggal', 'tanggal_permohonan', 'jenis_pemohon', 'pemohon_sama_mustahik', 'pemohon_id', 'pemohon_user_id',
                 'mustahik_id', 'pemohon_nama', 'rekomendasi', 'program_id', 'kegiatan_id', 'sub_bidang',
                 'jenis_dana_id', 'sumber_dana_id', 'via_upz', 'asnaf_id', 'perihal', 'jumlah_pm',
                 'nominal_diajukan', 'uraian', 'mata_pencaharian', 'mata_pencaharian_lainnya',
@@ -193,7 +193,7 @@ class UbahDetailPermohonan extends Action
                 'mustahik_id' => $mustahikUtama->id,
                 'pemohon_id' => $dataPemohon['pemohon_id'],
                 'pemohon_user_id' => $dataPemohon['pemohon_user_id'],
-                'jenis_pemohon' => $jenisPemohon,
+                'jenis_pemohon' => $dataPemohon['jenis_pemohon'] ?? $jenisPemohon,
                 'pemohon_sama_mustahik' => $dataPemohon['pemohon_sama_mustahik'],
                 'pemohon_nama' => $dataPemohon['pemohon_nama'],
                 'pemohon_telepon' => $dataPemohon['pemohon_telepon'],

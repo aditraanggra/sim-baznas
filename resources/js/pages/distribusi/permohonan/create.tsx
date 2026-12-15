@@ -11,6 +11,7 @@ import {
 } from '@/components/app';
 import { Button } from '@/components/ui/button';
 import { DatePicker } from '@/components/ui/calendar';
+import { Checkbox } from '@/components/ui/checkbox';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
 import { Combobox } from '@/components/ui/combobox';
 import { Input } from '@/components/ui/input';
@@ -276,7 +277,7 @@ export default function PermohonanCreate({
 
     const [modePemohon, setModePemohon] = React.useState<'terdaftar' | 'baru'>(() => {
         if (permohonan_edit?.pemohon_id) return 'terdaftar';
-        if (permohonan_edit?.pemohon_nama) return 'baru';
+        if (permohonan_edit?.pemohon_nama && !permohonan_edit?.pemohon_sama_mustahik) return 'baru';
         return pemohon_list.length > 0 ? 'terdaftar' : 'baru';
     });
 
@@ -369,9 +370,10 @@ export default function PermohonanCreate({
         jenis_pemohon: permohonan_edit ? permohonan_edit.jenis_pemohon : 'perorangan',
         pemohon_id: permohonan_edit?.pemohon_id ?? '',
         pemohon_user_id: permohonan_edit?.pemohon_user_id ?? '',
-        pemohon_sama_mustahik: false,
+        pemohon_sama_mustahik: Boolean(permohonan_edit?.pemohon_sama_mustahik),
         pemohon_nama: permohonan_edit?.pemohon_nama ?? '',
-        pemohon_telepon: permohonan_edit?.pemohon_telepon ?? '',
+        pemohon_telepon:
+            permohonan_edit?.pemohon_telepon || (permohonan_edit?.pemohon_sama_mustahik ? (pmUtamaEdit?.telepon ?? '') : ''),
         pemohon_hubungan: permohonan_edit?.pemohon_hubungan ?? '',
         pemohon_alamat: permohonan_edit?.pemohon_alamat ?? '',
         pemohon_kecamatan_id: permohonan_edit?.pemohon_kecamatan_id ?? '',
@@ -467,6 +469,80 @@ export default function PermohonanCreate({
         [pemohon_list, form.data.pemohon_id],
     );
 
+    const adalahPemohonSamaPm = form.data.jenis_pemohon !== 'kegiatan_baznas' && form.data.pemohon_sama_mustahik;
+
+    const pmUtamaMustahikTerpilih = React.useMemo(
+        () => mustahik_list.find((m) => String(m.id) === daftarPmManual[0]?.mustahik_id) ?? null,
+        [mustahik_list, daftarPmManual],
+    );
+
+    const pmUtamaBarisExcel = React.useMemo(
+        () => barisExcel.find((b) => b.valid !== false && b.nama.trim() !== '') ?? null,
+        [barisExcel],
+    );
+
+    const ringkasanPmUtamaUntukPemohon = React.useMemo(() => {
+        if (modeInputPm === 'excel') {
+            if (!pmUtamaBarisExcel) {
+                return { terisi: false, nama: '', jenis: 'perorangan' as const, telepon: '', wilayahAlamat: '-' };
+            }
+            const mustahikExcel = pmUtamaBarisExcel.mustahik_id
+                ? (mustahik_list.find((m) => String(m.id) === pmUtamaBarisExcel.mustahik_id) ?? null)
+                : null;
+            return {
+                terisi: true,
+                nama: pmUtamaBarisExcel.nama,
+                jenis: 'perorangan' as const,
+                telepon: form.data.pemohon_telepon || mustahikExcel?.telepon || '',
+                wilayahAlamat:
+                    [pmUtamaBarisExcel.desa_nama, pmUtamaBarisExcel.kecamatan_nama].filter(Boolean).join(', ') ||
+                    pmUtamaBarisExcel.alamat ||
+                    '-',
+            };
+        }
+
+        const pm0 = daftarPmManual[0];
+        if (!pm0) {
+            return { terisi: false, nama: '', jenis: 'perorangan' as const, telepon: '', wilayahAlamat: '-' };
+        }
+
+        if (pm0.mode === 'terdaftar') {
+            const terisi = Boolean(pm0.mustahik_id && (pmUtamaMustahikTerpilih || pm0.nama));
+            return {
+                terisi,
+                nama: pmUtamaMustahikTerpilih?.nama ?? pm0.nama,
+                jenis: pmUtamaMustahikTerpilih?.jenis ?? pm0.jenis,
+                telepon: form.data.pemohon_telepon || pmUtamaMustahikTerpilih?.telepon || pm0.telepon || '',
+                wilayahAlamat:
+                    [pmUtamaMustahikTerpilih?.desa_nama ?? pm0.desa_nama, pmUtamaMustahikTerpilih?.kecamatan_nama ?? pm0.kecamatan_nama]
+                        .filter(Boolean)
+                        .join(', ') ||
+                    pmUtamaMustahikTerpilih?.alamat ||
+                    pm0.alamat ||
+                    '-',
+            };
+        }
+
+        const desaNama = desa_list.find((d) => String(d.id) === pm0.desa_id)?.nama ?? null;
+        const kecNama = kecamatan_list.find((k) => String(k.id) === pm0.kecamatan_id)?.nama ?? null;
+        return {
+            terisi: pm0.nama.trim() !== '',
+            nama: pm0.nama.trim(),
+            jenis: pm0.jenis,
+            telepon: pm0.telepon || '',
+            wilayahAlamat: [desaNama, kecNama].filter(Boolean).join(', ') || pm0.alamat || '-',
+        };
+    }, [
+        modeInputPm,
+        pmUtamaBarisExcel,
+        mustahik_list,
+        form.data.pemohon_telepon,
+        daftarPmManual,
+        pmUtamaMustahikTerpilih,
+        desa_list,
+        kecamatan_list,
+    ]);
+
     const ambilRiwayat = React.useCallback(async (params: { mustahik_id?: string; nik?: string }) => {
         if (!params.mustahik_id && (!params.nik || params.nik.length < 16)) {
             setRiwayatSatuan(null);
@@ -540,6 +616,12 @@ export default function PermohonanCreate({
         if (idx === 0 && ditemukan) {
             form.setData((prev) => ({
                 ...prev,
+                ...(prev.pemohon_sama_mustahik && prev.jenis_pemohon !== 'kegiatan_baznas'
+                    ? {
+                          jenis_pemohon: ditemukan.jenis,
+                          pemohon_telepon: ditemukan.telepon ?? '',
+                      }
+                    : {}),
                 mata_pencaharian: ditemukan.mata_pencaharian ?? prev.mata_pencaharian,
                 mata_pencaharian_lainnya:
                     ditemukan.mata_pencaharian === 'Lainnya'
@@ -550,6 +632,69 @@ export default function PermohonanCreate({
             }));
             void ambilRiwayat({ mustahik_id: idStr });
         }
+    };
+
+    const ubahPemohonSamaPm = (checked: boolean) => {
+        if (checked) {
+            const pm0 = daftarPmManual[0];
+            const pm0Terisi = modeInputPm === 'satuan' && Boolean(pm0 && (pm0.mustahik_id || pm0.nama.trim() !== ''));
+            const jenisHasil: 'perorangan' | 'lembaga' =
+                modeInputPm === 'excel'
+                    ? 'perorangan'
+                    : pm0Terisi && pm0
+                      ? pm0.jenis
+                      : form.data.jenis_pemohon === 'lembaga'
+                        ? 'lembaga'
+                        : 'perorangan';
+
+            if (modeInputPm === 'satuan' && !pm0Terisi && pm0 && pm0.jenis !== jenisHasil) {
+                perbaruiPmManual(0, { jenis: jenisHasil });
+            }
+
+            if (jenisHasil === 'lembaga' && modeInputPm === 'excel') {
+                setModeInputPm('satuan');
+            }
+
+            let teleponAwal = '';
+            if (modeInputPm === 'excel') {
+                const mustahikExcel = pmUtamaBarisExcel?.mustahik_id
+                    ? (mustahik_list.find((m) => String(m.id) === pmUtamaBarisExcel.mustahik_id) ?? null)
+                    : null;
+                teleponAwal = form.data.pemohon_telepon || mustahikExcel?.telepon || '';
+            } else if (pm0?.mode === 'terdaftar') {
+                teleponAwal = form.data.pemohon_telepon || pmUtamaMustahikTerpilih?.telepon || pm0.telepon || '';
+            } else if (pm0) {
+                teleponAwal = pm0.telepon || '';
+            }
+
+            form.setData((prev) => ({
+                ...prev,
+                pemohon_sama_mustahik: true,
+                jenis_pemohon: jenisHasil,
+                pemohon_id: '',
+                pemohon_telepon: teleponAwal,
+            }));
+            return;
+        }
+
+        form.setData((prev) => ({
+            ...prev,
+            pemohon_sama_mustahik: false,
+            pemohon_id: '',
+            pemohon_nama: '',
+            pemohon_telepon: '',
+            pemohon_hubungan: '',
+            pemohon_alamat: '',
+            pemohon_kecamatan_id: '',
+            pemohon_desa_id: '',
+        }));
+    };
+
+    const gulirKeKartuPm = () => {
+        const elemen = document.getElementById('kartu-penerima-manfaat');
+        if (!elemen) return;
+        const kurangiGerak = typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        elemen.scrollIntoView({ behavior: kurangiGerak ? 'auto' : 'smooth', block: 'start' });
     };
 
     const tambahBarisPmManual = () => {
@@ -607,6 +752,16 @@ export default function PermohonanCreate({
             }));
             setBarisExcel(daftarBaris);
             setRingkasanExcel(json.ringkasan ?? null);
+
+            if (form.data.pemohon_sama_mustahik && form.data.jenis_pemohon !== 'kegiatan_baznas') {
+                const barisPertamaValid = daftarBaris.find((b) => b.valid !== false && b.nama.trim() !== '');
+                const mustahikCocok = barisPertamaValid?.mustahik_id
+                    ? (mustahik_list.find((m) => String(m.id) === barisPertamaValid.mustahik_id) ?? null)
+                    : null;
+                if (mustahikCocok?.telepon) {
+                    form.setData('pemohon_telepon', mustahikCocok.telepon);
+                }
+            }
         } catch {
             setGalatExcel('Gagal mengunggah dan memeriksa file Excel.');
         } finally {
@@ -633,27 +788,39 @@ export default function PermohonanCreate({
     const kirimPermohonan = (e: React.FormEvent) => {
         e.preventDefault();
 
+        const adalahSamaPm = form.data.jenis_pemohon !== 'kegiatan_baznas' && form.data.pemohon_sama_mustahik;
+        const teleponSamaPm =
+            modeInputPm === 'satuan' && daftarPmManual[0]?.mode === 'baru'
+                ? daftarPmManual[0]?.telepon || null
+                : form.data.pemohon_telepon || null;
+
         const daftarPm =
             modeInputPm === 'excel'
                 ? barisExcel
                       .filter((b) => b.valid !== false && b.nama.trim() !== '')
-                      .map((b) => ({
+                      .map((b, idx) => ({
                           mustahik_id: b.mustahik_id || null,
                           jenis: 'perorangan',
                           nama: b.nama,
                           nik: b.nik || null,
+                          telepon: idx === 0 && adalahSamaPm ? teleponSamaPm : null,
                           alamat: b.alamat || null,
                           alamat_domisili: b.alamat_domisili || null,
                           alamat_usaha: b.alamat_usaha || null,
                           desa_id: b.desa_id || null,
                           kecamatan_id: b.kecamatan_id || null,
                       }))
-                : daftarPmManual.map((pm) => ({
+                : daftarPmManual.map((pm, idx) => ({
                       mustahik_id: pm.mode === 'terdaftar' ? pm.mustahik_id || null : null,
                       jenis: pm.jenis,
                       nama: pm.nama,
                       nik: pm.mode === 'baru' && pm.jenis === 'perorangan' ? pm.nik || null : null,
-                      telepon: pm.mode === 'baru' ? pm.telepon || null : null,
+                      telepon:
+                          pm.mode === 'baru'
+                              ? pm.telepon || null
+                              : idx === 0 && adalahSamaPm
+                                ? teleponSamaPm
+                                : null,
                       alamat: pm.alamat || null,
                       alamat_domisili: pm.alamat_domisili || null,
                       alamat_usaha: adalahBidangEkonomi ? pm.alamat_usaha || null : null,
@@ -668,15 +835,25 @@ export default function PermohonanCreate({
                   }));
 
         form.transform((data) => {
+            const samaPm = data.jenis_pemohon !== 'kegiatan_baznas' && Boolean(data.pemohon_sama_mustahik);
+            const telpSamaPm =
+                modeInputPm === 'satuan' && daftarPmManual[0]?.mode === 'baru'
+                    ? daftarPmManual[0]?.telepon || null
+                    : data.pemohon_telepon || null;
+
             const payloadDasar = {
                 ...data,
-                pemohon_id: data.jenis_pemohon !== 'kegiatan_baznas' && modePemohon === 'terdaftar' ? data.pemohon_id || null : null,
+                pemohon_id: !samaPm && data.jenis_pemohon !== 'kegiatan_baznas' && modePemohon === 'terdaftar' ? data.pemohon_id || null : null,
                 pemohon_user_id: data.jenis_pemohon === 'kegiatan_baznas' ? data.pemohon_user_id || null : null,
-                pemohon_sama_mustahik: false,
-                pemohon_kecamatan_id: data.pemohon_kecamatan_id || null,
-                pemohon_desa_id: data.pemohon_desa_id || null,
-                pemohon_kecamatan_pj_id: data.pemohon_kecamatan_pj_id || null,
-                pemohon_desa_pj_id: data.pemohon_desa_pj_id || null,
+                pemohon_sama_mustahik: samaPm,
+                pemohon_nama: samaPm ? null : data.pemohon_nama,
+                pemohon_telepon: samaPm ? telpSamaPm : data.pemohon_telepon,
+                pemohon_hubungan: samaPm ? null : data.pemohon_hubungan,
+                pemohon_alamat: samaPm ? null : data.pemohon_alamat,
+                pemohon_kecamatan_id: samaPm ? null : data.pemohon_kecamatan_id || null,
+                pemohon_desa_id: samaPm ? null : data.pemohon_desa_id || null,
+                pemohon_kecamatan_pj_id: samaPm ? null : data.pemohon_kecamatan_pj_id || null,
+                pemohon_desa_pj_id: samaPm ? null : data.pemohon_desa_pj_id || null,
                 sumber_dana_id: data.sumber_dana_id || null,
                 kegiatan_id: data.kegiatan_id || null,
                 asnaf_id: wajibAsnaf ? data.asnaf_id || null : null,
@@ -711,6 +888,17 @@ export default function PermohonanCreate({
         [mustahik_list],
     );
 
+    const opsiMustahikPmUtama = React.useMemo(() => {
+        const jenisTarget = form.data.jenis_pemohon === 'lembaga' ? 'lembaga' : 'perorangan';
+        return mustahik_list
+            .filter((m) => m.jenis === jenisTarget)
+            .map((m) => ({
+                value: String(m.id),
+                label: m.nama,
+                sublabel: [m.kode, m.jenis === 'lembaga' ? 'Lembaga' : 'Perorangan', m.nik_masked, m.desa_nama].filter(Boolean).join(' · '),
+            }));
+    }, [mustahik_list, form.data.jenis_pemohon]);
+
     const daftarGalat = Object.values(form.errors as Record<string, string>).filter(Boolean);
     const jumlahLampiranAktif =
         form.data.berkas.length +
@@ -721,11 +909,26 @@ export default function PermohonanCreate({
             const amil = amil_list.find((a) => String(a.id) === form.data.pemohon_user_id);
             return amil ? `${amil.name} (Kegiatan BAZNAS)` : 'Belum dipilih';
         }
+        if (adalahPemohonSamaPm) {
+            return ringkasanPmUtamaUntukPemohon.terisi
+                ? `${ringkasanPmUtamaUntukPemohon.nama} (Sama dengan PM #1)`
+                : 'Mengikuti Penerima Manfaat #1';
+        }
         if (modePemohon === 'terdaftar') {
             return pemohonTerpilih?.nama || 'Belum dipilih';
         }
         return form.data.pemohon_nama.trim() || 'Belum diisi';
-    }, [form.data.jenis_pemohon, form.data.pemohon_user_id, form.data.pemohon_nama, modePemohon, pemohonTerpilih?.nama, amil_list]);
+    }, [
+        form.data.jenis_pemohon,
+        form.data.pemohon_user_id,
+        form.data.pemohon_nama,
+        adalahPemohonSamaPm,
+        ringkasanPmUtamaUntukPemohon.terisi,
+        ringkasanPmUtamaUntukPemohon.nama,
+        modePemohon,
+        pemohonTerpilih?.nama,
+        amil_list,
+    ]);
 
     const namaPmRingkas =
         modeInputPm === 'excel'
@@ -884,13 +1087,13 @@ export default function PermohonanCreate({
 
                                 <div className="border-border space-y-4 border-t pt-4">
                                     <div className="flex flex-wrap items-center justify-between gap-2">
-                                        <h3 className="text-foreground text-sm font-semibold">Data Pemohon (Terpisah dari Penerima Manfaat)</h3>
-                                        {form.data.jenis_pemohon !== 'kegiatan_baznas' && (
+                                        <h3 className="text-foreground text-sm font-semibold">Data Pemohon</h3>
+                                        {form.data.jenis_pemohon !== 'kegiatan_baznas' && !form.data.pemohon_sama_mustahik && (
                                             <div className="border-border bg-surface-subtle inline-flex rounded-lg border p-1">
                                                 <button
                                                     type="button"
                                                     onClick={() => setModePemohon('terdaftar')}
-                                                    className={`h-7 rounded-md px-2.5 text-xs font-medium transition-colors ${
+                                                    className={`h-7 cursor-pointer rounded-md px-2.5 text-xs font-medium transition-colors ${
                                                         modePemohon === 'terdaftar'
                                                             ? 'bg-card text-foreground shadow-xs'
                                                             : 'text-muted-foreground hover:text-foreground'
@@ -904,7 +1107,7 @@ export default function PermohonanCreate({
                                                         setModePemohon('baru');
                                                         form.setData('pemohon_id', '');
                                                     }}
-                                                    className={`h-7 rounded-md px-2.5 text-xs font-medium transition-colors ${
+                                                    className={`h-7 cursor-pointer rounded-md px-2.5 text-xs font-medium transition-colors ${
                                                         modePemohon === 'baru'
                                                             ? 'bg-card text-foreground shadow-xs'
                                                             : 'text-muted-foreground hover:text-foreground'
@@ -922,11 +1125,42 @@ export default function PermohonanCreate({
                                             <Select
                                                 value={form.data.jenis_pemohon}
                                                 onValueChange={(v: 'perorangan' | 'lembaga' | 'kegiatan_baznas') => {
+                                                    if (v === 'kegiatan_baznas') {
+                                                        form.setData((prev) => ({
+                                                            ...prev,
+                                                            jenis_pemohon: v,
+                                                            pemohon_sama_mustahik: false,
+                                                            pemohon_id: '',
+                                                            pemohon_user_id: prev.pemohon_user_id,
+                                                        }));
+                                                        return;
+                                                    }
+
+                                                    let resetTelepon = false;
+                                                    if (form.data.pemohon_sama_mustahik) {
+                                                        const pm0 = daftarPmManual[0];
+                                                        if (pm0?.mode === 'terdaftar') {
+                                                            const mTerpilih = mustahik_list.find((m) => String(m.id) === pm0.mustahik_id);
+                                                            if (mTerpilih && mTerpilih.jenis !== v) {
+                                                                perbaruiPmManual(0, { ...buatDraftPmKosong('terdaftar'), jenis: v });
+                                                                setRiwayatSatuan(null);
+                                                                resetTelepon = true;
+                                                            }
+                                                        } else if (pm0) {
+                                                            perbaruiPmManual(0, { jenis: v });
+                                                        }
+
+                                                        if (v === 'lembaga' && modeInputPm === 'excel') {
+                                                            setModeInputPm('satuan');
+                                                        }
+                                                    }
+
                                                     form.setData((prev) => ({
                                                         ...prev,
                                                         jenis_pemohon: v,
                                                         pemohon_id: '',
-                                                        pemohon_user_id: v === 'kegiatan_baznas' ? prev.pemohon_user_id : '',
+                                                        pemohon_user_id: '',
+                                                        ...(resetTelepon ? { pemohon_telepon: '' } : {}),
                                                     }));
                                                 }}
                                             >
@@ -970,6 +1204,33 @@ export default function PermohonanCreate({
                                         )}
                                     </div>
 
+                                    {form.data.jenis_pemohon !== 'kegiatan_baznas' && (
+                                        <label
+                                            htmlFor="p-pemohon-sama-pm"
+                                            className={`flex min-h-11 cursor-pointer items-start gap-3 rounded-xl border px-3.5 py-2.5 transition-colors ${
+                                                form.data.pemohon_sama_mustahik
+                                                    ? 'border-primary/40 bg-primary-soft/50'
+                                                    : 'border-border bg-surface-subtle/60 hover:bg-surface-subtle'
+                                            }`}
+                                        >
+                                            <Checkbox
+                                                id="p-pemohon-sama-pm"
+                                                checked={form.data.pemohon_sama_mustahik}
+                                                onCheckedChange={(v) => ubahPemohonSamaPm(v === true)}
+                                                className="mt-0.5 cursor-pointer"
+                                            />
+                                            <div className="space-y-0.5">
+                                                <span className="text-foreground block text-sm font-medium">
+                                                    Pemohon adalah Penerima Manfaat
+                                                </span>
+                                                <span className="text-muted-foreground block text-xs">
+                                                    Identitas pemohon diisi otomatis dari Penerima Manfaat #1 pada Kartu 2. Penerima tambahan tetap
+                                                    dapat diisi.
+                                                </span>
+                                            </div>
+                                        </label>
+                                    )}
+
                                     {form.data.jenis_pemohon === 'kegiatan_baznas' ? (
                                         <div className="border-border bg-surface-subtle/60 rounded-xl border p-3.5 text-xs">
                                             <p className="text-foreground font-medium">Pengajuan Internal Kegiatan BAZNAS</p>
@@ -977,6 +1238,69 @@ export default function PermohonanCreate({
                                                 Penanggung jawab dipilih dari daftar amil internal tanpa perlu mengisi alamat atau nomor telepon
                                                 pemohon.
                                             </p>
+                                        </div>
+                                    ) : adalahPemohonSamaPm ? (
+                                        <div className="border-border bg-surface-subtle/60 space-y-3 rounded-xl border p-4">
+                                            <div className="flex flex-wrap items-center justify-between gap-2">
+                                                <div>
+                                                    <p className="text-foreground text-xs font-semibold">
+                                                        Identitas Pemohon Mengikuti Penerima Manfaat #1
+                                                    </p>
+                                                    <p className="text-muted-foreground text-xs">
+                                                        Disimpan ke master Penerima Manfaat tanpa membuat duplikasi di Data Pemohon.
+                                                    </p>
+                                                </div>
+                                                {!ringkasanPmUtamaUntukPemohon.terisi && (
+                                                    <Button
+                                                        type="button"
+                                                        variant="outline"
+                                                        size="sm"
+                                                        className="h-9 cursor-pointer px-3 text-xs"
+                                                        onClick={gulirKeKartuPm}
+                                                    >
+                                                        Isi Penerima Manfaat #1
+                                                    </Button>
+                                                )}
+                                            </div>
+
+                                            {ringkasanPmUtamaUntukPemohon.terisi ? (
+                                                <div className="border-border bg-card grid gap-2 rounded-xl border px-4 py-3 text-xs sm:grid-cols-3">
+                                                    <div>
+                                                        <span className="text-muted-foreground block">Nama / Jenis</span>
+                                                        <span className="text-foreground font-medium">
+                                                            {ringkasanPmUtamaUntukPemohon.nama} (
+                                                            {ringkasanPmUtamaUntukPemohon.jenis === 'lembaga' ? 'Lembaga' : 'Perorangan'})
+                                                        </span>
+                                                    </div>
+                                                    <div>
+                                                        <span className="text-muted-foreground block">Nomor Telepon</span>
+                                                        <span className="text-foreground font-medium tabular-nums">
+                                                            {ringkasanPmUtamaUntukPemohon.telepon || 'Belum diisi'}
+                                                        </span>
+                                                    </div>
+                                                    <div>
+                                                        <span className="text-muted-foreground block">Wilayah &amp; Alamat</span>
+                                                        <span className="text-foreground font-medium">
+                                                            {ringkasanPmUtamaUntukPemohon.wilayahAlamat}
+                                                        </span>
+                                                    </div>
+                                                </div>
+                                            ) : (
+                                                <p className="text-muted-foreground text-xs">
+                                                    Belum ada data Penerima Manfaat #1. Pilih atau input penerima manfaat utama pada Kartu 2 di bawah.
+                                                </p>
+                                            )}
+
+                                            {(modeInputPm === 'excel' || daftarPmManual[0]?.mode === 'terdaftar') && (
+                                                <InputTelepon
+                                                    id="p-telp-pemohon-sama"
+                                                    label="Nomor Telepon Pemohon / PM #1 (Opsional)"
+                                                    value={form.data.pemohon_telepon}
+                                                    onChange={(val) => form.setData('pemohon_telepon', val)}
+                                                    error={form.errors.pemohon_telepon}
+                                                    helperText="Otomatis terisi dari data master Mustahik jika ada. Hanya angka, dipakai untuk verifikasi 4 digit akhir pelacakan publik."
+                                                />
+                                            )}
                                         </div>
                                     ) : modePemohon === 'terdaftar' ? (
                                         <div className="space-y-3">
@@ -1195,7 +1519,7 @@ export default function PermohonanCreate({
                             </section>
 
                             {/* Kartu 2: Data Penerima Manfaat */}
-                            <section className="bg-card border-border space-y-5 rounded-2xl border p-5 sm:p-6">
+                            <section id="kartu-penerima-manfaat" className="bg-card border-border space-y-5 rounded-2xl border p-5 sm:p-6">
                                 <HeaderKartuLangkah
                                     nomor={2}
                                     judul="Data Penerima Manfaat"
@@ -1217,7 +1541,7 @@ export default function PermohonanCreate({
                                                 variant={modeInputPm === 'excel' ? 'default' : 'ghost'}
                                                 size="sm"
                                                 className="h-8 px-3 text-xs"
-                                                disabled={terkunciBaFinal}
+                                                disabled={terkunciBaFinal || (adalahPemohonSamaPm && form.data.jenis_pemohon === 'lembaga')}
                                                 onClick={() => setModeInputPm('excel')}
                                             >
                                                 Upload Excel (Banyak)
@@ -1225,6 +1549,12 @@ export default function PermohonanCreate({
                                         </div>
                                     }
                                 />
+
+                                {adalahPemohonSamaPm && form.data.jenis_pemohon === 'lembaga' && (
+                                    <p className="text-muted-foreground text-xs">
+                                        Mode Lembaga dengan Pemohon sama menggunakan input manual karena templat Excel khusus perorangan.
+                                    </p>
+                                )}
 
                                 <fieldset disabled={terkunciBaFinal} className="space-y-4 disabled:opacity-70">
                                     {modeInputPm === 'satuan' ? (
@@ -1242,11 +1572,16 @@ export default function PermohonanCreate({
                                                                 <span className="text-foreground text-xs font-semibold">
                                                                     Penerima Manfaat #{idx + 1}
                                                                 </span>
+                                                                {idx === 0 && adalahPemohonSamaPm && (
+                                                                    <span className="bg-primary-soft text-primary rounded-md px-2 py-0.5 text-[11px] font-medium">
+                                                                        Juga sebagai Pemohon
+                                                                    </span>
+                                                                )}
                                                                 <div className="flex gap-1.5 text-xs">
                                                                     <button
                                                                         type="button"
                                                                         onClick={() => perbaruiPmManual(idx, { mode: 'terdaftar' })}
-                                                                        className={`h-7 rounded-md border px-2.5 font-medium transition-colors ${
+                                                                        className={`h-7 cursor-pointer rounded-md border px-2.5 font-medium transition-colors ${
                                                                             pm.mode === 'terdaftar'
                                                                                 ? 'border-primary bg-primary-soft text-primary'
                                                                                 : 'border-border bg-card text-muted-foreground hover:text-foreground'
@@ -1257,12 +1592,24 @@ export default function PermohonanCreate({
                                                                     <button
                                                                         type="button"
                                                                         onClick={() => {
+                                                                            const jenisBaru =
+                                                                                idx === 0 &&
+                                                                                adalahPemohonSamaPm &&
+                                                                                form.data.jenis_pemohon === 'lembaga'
+                                                                                    ? 'lembaga'
+                                                                                    : 'perorangan';
                                                                             perbaruiPmManual(idx, {
                                                                                 ...buatDraftPmKosong('baru'),
+                                                                                jenis: jenisBaru,
                                                                             });
-                                                                            if (idx === 0) setRiwayatSatuan(null);
+                                                                            if (idx === 0) {
+                                                                                setRiwayatSatuan(null);
+                                                                                if (adalahPemohonSamaPm) {
+                                                                                    form.setData('pemohon_telepon', '');
+                                                                                }
+                                                                            }
                                                                         }}
-                                                                        className={`inline-flex h-7 items-center gap-1 rounded-md border px-2.5 font-medium transition-colors ${
+                                                                        className={`inline-flex h-7 cursor-pointer items-center gap-1 rounded-md border px-2.5 font-medium transition-colors ${
                                                                             pm.mode === 'baru'
                                                                                 ? 'border-primary bg-primary-soft text-primary'
                                                                                 : 'border-border bg-card text-muted-foreground hover:text-foreground'
@@ -1297,7 +1644,7 @@ export default function PermohonanCreate({
                                                                         value={pm.mustahik_id}
                                                                         onChange={(v) => pilihMasterMustahikBaris(idx, v)}
                                                                         placeholder="Ketik nama, kode, atau NIK..."
-                                                                        options={opsiMustahik}
+                                                                        options={idx === 0 && adalahPemohonSamaPm ? opsiMustahikPmUtama : opsiMustahik}
                                                                         disabled={terkunciBaFinal}
                                                                     />
                                                                 </div>
@@ -1370,9 +1717,12 @@ export default function PermohonanCreate({
                                                                         <Label htmlFor={`pm-jenis-${idx}`}>Jenis Penerima Manfaat</Label>
                                                                         <Select
                                                                             value={pm.jenis}
-                                                                            onValueChange={(v: 'perorangan' | 'lembaga') =>
-                                                                                perbaruiPmManual(idx, { jenis: v })
-                                                                            }
+                                                                            onValueChange={(v: 'perorangan' | 'lembaga') => {
+                                                                                perbaruiPmManual(idx, { jenis: v });
+                                                                                if (idx === 0 && adalahPemohonSamaPm) {
+                                                                                    form.setData('jenis_pemohon', v);
+                                                                                }
+                                                                            }}
                                                                         >
                                                                             <SelectTrigger id={`pm-jenis-${idx}`} className="h-9">
                                                                                 <SelectValue />
@@ -1429,7 +1779,11 @@ export default function PermohonanCreate({
                                                                         label="Nomor Telepon / HP (Opsional)"
                                                                         value={pm.telepon}
                                                                         onChange={(val) => perbaruiPmManual(idx, { telepon: val })}
-                                                                        helperText="Hanya angka."
+                                                                        helperText={
+                                                                            idx === 0 && adalahPemohonSamaPm
+                                                                                ? 'Hanya angka, dipakai juga untuk verifikasi 4 digit akhir pelacakan publik.'
+                                                                                : 'Hanya angka.'
+                                                                        }
                                                                     />
 
                                                                     <div className="space-y-1.5">

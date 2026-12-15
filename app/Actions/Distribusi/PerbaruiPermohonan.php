@@ -193,7 +193,7 @@ class PerbaruiPermohonan extends Action
             $dataPemohon = $this->penerimaManfaatService->selesaikanDataPemohon($tervalidasi, $mustahikUtama, $jumlahPm);
 
             $lama = $permohonan->only([
-                'nomor', 'tanggal', 'jenis_pemohon', 'pemohon_id', 'pemohon_user_id',
+                'nomor', 'tanggal', 'jenis_pemohon', 'pemohon_sama_mustahik', 'pemohon_id', 'pemohon_user_id',
                 'mustahik_id', 'pemohon_nama', 'program_id', 'kegiatan_id', 'sumber_dana_id',
                 'asnaf_id', 'perihal', 'jumlah_pm', 'nominal_diajukan', 'status_kode', 'langkah_sekarang',
             ]);
@@ -254,7 +254,7 @@ class PerbaruiPermohonan extends Action
                 'mustahik_id' => $mustahikUtama->id,
                 'pemohon_id' => $dataPemohon['pemohon_id'],
                 'pemohon_user_id' => $dataPemohon['pemohon_user_id'],
-                'jenis_pemohon' => $jenisPemohon,
+                'jenis_pemohon' => $dataPemohon['jenis_pemohon'] ?? $jenisPemohon,
                 'pemohon_sama_mustahik' => $dataPemohon['pemohon_sama_mustahik'],
                 'pemohon_nama' => $dataPemohon['pemohon_nama'],
                 'pemohon_telepon' => $dataPemohon['pemohon_telepon'],
@@ -367,7 +367,7 @@ class PerbaruiPermohonan extends Action
                 $permohonan->id,
                 $lama,
                 $permohonan->only([
-                    'nomor', 'tanggal', 'jenis_pemohon', 'pemohon_id', 'pemohon_user_id',
+                    'nomor', 'tanggal', 'jenis_pemohon', 'pemohon_sama_mustahik', 'pemohon_id', 'pemohon_user_id',
                     'mustahik_id', 'pemohon_nama', 'program_id', 'kegiatan_id', 'sumber_dana_id',
                     'asnaf_id', 'perihal', 'jumlah_pm', 'nominal_diajukan', 'status_kode', 'langkah_sekarang',
                 ]),

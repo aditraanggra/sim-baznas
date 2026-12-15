@@ -201,14 +201,25 @@
 
     <table class="tabel-info">
         <tr>
-            <th colspan="2">I. Data Pemohon ({{ ($permohonan->jenis_pemohon ?? 'perorangan') === 'lembaga' ? 'Lembaga' : 'Perorangan' }})</th>
+            @php
+                $labelJenisPemohon = match ($permohonan->jenis_pemohon ?? 'perorangan') {
+                    'lembaga' => 'Lembaga',
+                    'kegiatan_baznas' => 'Kegiatan BAZNAS',
+                    default => 'Perorangan',
+                };
+            @endphp
+            <th colspan="2">I. Data Pemohon ({{ $labelJenisPemohon }})</th>
         </tr>
         <tr>
             <td class="lbl">Nama Pemohon</td>
             <td>
                 <strong>{{ $permohonan->namaPemohonEfektif() ?: '-' }}</strong>
                 @if ($permohonan->pemohon_sama_mustahik)
-                    <span>(Diri sendiri / sama dengan penerima manfaat)</span>
+                    @if (($permohonan->jenis_pemohon ?? 'perorangan') === 'lembaga')
+                        <span>(Lembaga penerima manfaat)</span>
+                    @else
+                        <span>(Diri sendiri / sama dengan penerima manfaat)</span>
+                    @endif
                 @else
                     <span>({{ $permohonan->pemohon_hubungan ?: 'Perwakilan' }})</span>
                 @endif

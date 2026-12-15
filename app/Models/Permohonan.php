@@ -93,7 +93,7 @@ class Permohonan extends Model
     public function teleponPemohonEfektif(): ?string
     {
         return $this->pemohon_sama_mustahik
-            ? $this->mustahik?->telepon
+            ? ($this->pemohon_telepon ?: $this->mustahik?->telepon)
             : ($this->pemohon_telepon ?: $this->pemohon?->telepon ?: $this->mustahik?->telepon);
     }
 
