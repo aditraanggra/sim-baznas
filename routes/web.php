@@ -3,6 +3,7 @@
 use App\Http\Controllers\BerkasPrivatController;
 use App\Http\Controllers\NotifikasiController;
 use App\Http\Controllers\PencarianGlobalController;
+use App\Http\Controllers\Pkp\DasborKeuanganController;
 use App\Http\Controllers\Umum\DasborUmumController;
 use App\Models\AuditLog;
 use App\Models\ImportJob;
@@ -38,11 +39,9 @@ Route::middleware(['auth'])->group(function () {
         ->middleware('bidang:umum,view')
         ->name('umum.index');
 
-    foreach ([
-        'keuangan' => ['Keuangan', 'Modul Keuangan & PSAK 109 — dijadwalkan pada Fase 2 (KEU-T01 s.d. KEU-T06).'],
-    ] as $slug => [$judul, $keterangan]) {
-        Route::get("pkp/{$slug}", fn () => Inertia::render('pkp/placeholder', ['judul' => $judul, 'keterangan' => $keterangan]))->name("pkp.{$slug}");
-    }
+    Route::get('pkp/keuangan', [DasborKeuanganController::class, 'index'])
+        ->middleware('bidang:pkp,view')
+        ->name('pkp.keuangan');
 });
 
 Route::get('berkas-privat/{uuid}', [BerkasPrivatController::class, 'unduh'])
@@ -54,6 +53,7 @@ require __DIR__.'/auth.php';
 require __DIR__.'/pengaturan.php';
 require __DIR__.'/rencana.php';
 require __DIR__.'/perencanaan.php';
+require __DIR__.'/keuangan.php';
 require __DIR__.'/pengumpulan.php';
 require __DIR__.'/distribusi.php';
 require __DIR__.'/umum.php';

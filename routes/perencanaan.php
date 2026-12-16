@@ -4,9 +4,11 @@ use App\Http\Controllers\Pkp\ArsipDokumenController;
 use App\Http\Controllers\Pkp\DasborPkpController;
 use App\Http\Controllers\Pkp\LaporanKinerjaController;
 use App\Http\Controllers\Pkp\PemetaanKegiatanController;
+use App\Http\Controllers\Pkp\PlottingPengendalianController;
 use App\Http\Controllers\Pkp\RealisasiController;
 use App\Http\Controllers\Pkp\TahunAnggaranController;
 use App\Http\Controllers\Umum\UpzController;
+use App\Models\KategoriDokumen;
 use Illuminate\Support\Facades\Route;
 
 Route::middleware(['auth', 'bidang:pkp,view'])->prefix('pkp')->name('pkp.')->group(function () {
@@ -17,7 +19,9 @@ Route::middleware(['auth', 'bidang:pkp,view'])->prefix('pkp')->name('pkp.')->gro
     Route::get('laporan-setoran-upz', [UpzController::class, 'laporanSetoran'])->name('laporan-setoran-upz');
 
     // Arsip Dokumen PKP (ARS-T01 / ARS-T03)
-    Route::get('arsip', [ArsipDokumenController::class, 'index'])->name('arsip.index');
+    Route::get('arsip', [ArsipDokumenController::class, 'redirectDefault'])
+        ->defaults('bidang', 'pkp')
+        ->name('arsip.index');
     Route::post('arsip', [ArsipDokumenController::class, 'simpan'])
         ->middleware('bidang:pkp,create')
         ->name('arsip.simpan');
@@ -28,7 +32,13 @@ Route::middleware(['auth', 'bidang:pkp,view'])->prefix('pkp')->name('pkp.')->gro
         ->middleware('bidang:pkp,approve')
         ->name('arsip.cabut');
     Route::get('arsip/{dokumen}/berkas', [ArsipDokumenController::class, 'berkas'])
+        ->whereNumber('dokumen')
+        ->defaults('bidang', 'pkp')
         ->name('arsip.berkas');
+    Route::get('arsip/{kelompok}', [ArsipDokumenController::class, 'index'])
+        ->whereIn('kelompok', KategoriDokumen::slugKelompokValid())
+        ->defaults('bidang', 'pkp')
+        ->name('arsip.kelompok');
 
     // Tahun Anggaran
     Route::post('tahun-anggaran', [TahunAnggaranController::class, 'store'])
@@ -58,6 +68,21 @@ Route::middleware(['auth', 'bidang:pkp,view'])->prefix('pkp')->name('pkp.')->gro
     Route::get('realisasi/excel', [RealisasiController::class, 'eksporExcel'])
         ->middleware('bidang:pkp,export')
         ->name('realisasi.excel');
+
+    // Plotting (Pengendalian) — independen dari RKAT
+    Route::get('plotting', [PlottingPengendalianController::class, 'index'])->name('plotting');
+    Route::post('plotting', [PlottingPengendalianController::class, 'store'])
+        ->middleware('peran:perencanaan,kabag_pkp,admin')
+        ->name('plotting.simpan');
+    Route::post('plotting/kunci', [PlottingPengendalianController::class, 'kunci'])
+        ->middleware('peran:kabag_pkp,waka_3,ketua,admin')
+        ->name('plotting.kunci');
+    Route::get('plotting/pdf', [PlottingPengendalianController::class, 'cetakPdf'])
+        ->middleware('bidang:pkp,print')
+        ->name('plotting.pdf');
+    Route::get('plotting/excel', [PlottingPengendalianController::class, 'eksporExcel'])
+        ->middleware('bidang:pkp,export')
+        ->name('plotting.excel');
 
     // Laporan Kinerja Tahunan & 5 Tahunan (PRC-T07)
     Route::get('kinerja', [LaporanKinerjaController::class, 'index'])->name('kinerja');

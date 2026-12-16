@@ -297,18 +297,20 @@ class MasterDataRegistry
                 ],
             ],
             'kategori_dokumen' => [
-                'label' => 'Kategori Dokumen Perencanaan & Pelaporan',
-                'deskripsi' => 'Kategori arsip resmi BAZNAS (RKAT, RENJA, RENSTRA, Laporan Kinerja, Laporan Keuangan, SOP).',
+                'label' => 'Kategori Dokumen Arsip',
+                'deskripsi' => 'Kategori arsip resmi BAZNAS yang dipetakan ke 5 sub-menu Arsip Dokumen (RENSTRA, RKAT, Laporan Kinerja, Laporan Keuangan, Regulasi).',
                 'model' => KategoriDokumen::class,
                 'urutan_default' => 'urutan',
                 'kolom' => [
                     ['key' => 'kode', 'label' => 'Kode', 'type' => 'text', 'required' => true, 'max' => 32],
                     ['key' => 'nama', 'label' => 'Nama Kategori', 'type' => 'text', 'required' => true, 'max' => 128],
+                    ['key' => 'kelompok', 'label' => 'Kelompok Arsip', 'type' => 'select', 'options_key' => 'kelompok_dokumen', 'required' => true],
                     ['key' => 'urutan', 'label' => 'Urutan', 'type' => 'number', 'required' => true],
                 ],
                 'aturan' => fn (?int $id) => [
                     'kode' => ['required', 'string', 'max:32', Rule::unique('kategori_dokumen', 'kode')->ignore($id)],
                     'nama' => ['required', 'string', 'max:128', Rule::unique('kategori_dokumen', 'nama')->ignore($id)],
+                    'kelompok' => ['required', 'string', Rule::in(KategoriDokumen::kodeKelompokValid())],
                     'urutan' => ['required', 'integer', 'min:0', 'max:999'],
                 ],
             ],
@@ -403,6 +405,8 @@ class MasterDataRegistry
                 ->map(fn ($x) => ['value' => (string) $x->id, 'label' => $x->nama])->all(),
             'kecamatan' => Kecamatan::query()->orderBy('nama')->get(['id', 'nama'])
                 ->map(fn ($x) => ['value' => (string) $x->id, 'label' => $x->nama])->all(),
+            'kelompok_dokumen' => collect(KategoriDokumen::definisiKelompok())
+                ->map(fn (array $item) => ['value' => $item['kode'], 'label' => $item['nama']])->all(),
         ];
     }
 }

@@ -1,6 +1,7 @@
 <?php
 
 use App\Actions\Rkat\RkatBidangAction;
+use App\Http\Controllers\Pkp\ArsipDokumenController;
 use App\Http\Controllers\RkatBidangController;
 use App\Http\Controllers\Umum\ArsipSuratController;
 use App\Http\Controllers\Umum\AsetController;
@@ -9,6 +10,7 @@ use App\Http\Controllers\Umum\SuratKeluarController;
 use App\Http\Controllers\Umum\SuratMasukController;
 use App\Http\Controllers\Umum\TemplateSuratController;
 use App\Http\Controllers\Umum\UpzController;
+use App\Models\KategoriDokumen;
 use App\Services\Umum\AksesAsetService;
 use Illuminate\Support\Facades\Route;
 
@@ -170,4 +172,16 @@ Route::middleware(['auth', 'bidang:umum,view'])
                     ->whereNumber('aset')
                     ->name('stiker-pdf');
             });
+
+        Route::get('arsip', [ArsipDokumenController::class, 'redirectDefault'])
+            ->defaults('bidang', 'umum')
+            ->name('arsip.index');
+        Route::get('arsip/{dokumen}/berkas', [ArsipDokumenController::class, 'berkas'])
+            ->whereNumber('dokumen')
+            ->defaults('bidang', 'umum')
+            ->name('arsip.berkas');
+        Route::get('arsip/{kelompok}', [ArsipDokumenController::class, 'index'])
+            ->whereIn('kelompok', KategoriDokumen::slugKelompokValid())
+            ->defaults('bidang', 'umum')
+            ->name('arsip.kelompok');
     });

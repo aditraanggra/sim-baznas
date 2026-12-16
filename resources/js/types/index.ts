@@ -21,6 +21,7 @@ export interface NavItem {
     isActive?: boolean;
     badge?: number | string;
     badgeVariant?: 'default' | 'attention';
+    children?: NavItem[];
 }
 
 export interface BidangInfo {

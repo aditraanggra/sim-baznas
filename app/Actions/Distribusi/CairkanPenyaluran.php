@@ -8,6 +8,7 @@ use App\Models\Concerns\MencatatAudit;
 use App\Models\Penyaluran;
 use App\Models\User;
 use App\Services\BerkasPrivatService;
+use App\Services\Keuangan\GeneratorJurnalService;
 use App\Services\SaldoDanaService;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Http\UploadedFile;
@@ -101,6 +102,8 @@ class CairkanPenyaluran extends Action
                 $penyaluran->only(['status', 'dicairkan_oleh', 'bukti_serah_terima_id', 'peringatan_saldo']),
                 $tervalidasi['catatan'] ?? null,
             );
+
+            app(GeneratorJurnalService::class)->buatUntukPenyaluran($penyaluran);
 
             return $penyaluran->fresh(['items.sumberDana', 'items.asnaf', 'items.bentukBantuan', 'mustahik', 'program']);
         });

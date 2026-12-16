@@ -7,6 +7,7 @@ use App\Models\Aset;
 use App\Models\Concerns\MencatatAudit;
 use App\Models\PenyusutanAset;
 use App\Models\PeriodeAkuntansi;
+use App\Services\Keuangan\GeneratorJurnalService;
 use App\Services\Umum\AksesAsetService;
 use App\Services\Umum\PenyusutanAsetService;
 use Illuminate\Auth\Access\AuthorizationException;
@@ -110,6 +111,10 @@ class JalankanPenyusutanPeriode extends Action
                     'total_susut' => $totalSusut,
                 ],
             );
+
+            if ($totalSusut > 0) {
+                app(GeneratorJurnalService::class)->buatUntukPenyusutanPeriode($periode);
+            }
 
             return [
                 'periode' => $periode->fresh(),

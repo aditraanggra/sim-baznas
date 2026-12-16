@@ -5,6 +5,7 @@ import { Label } from '@/components/ui/label';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useDebouncedSearch } from '@/hooks/use-debounce';
 import { PublicLayout } from '@/layouts/public-layout';
+import { cn } from '@/lib/utils';
 import { router } from '@inertiajs/react';
 import { Archive, Download, Eye, FileText, Gauge, Printer } from 'lucide-react';
 import * as React from 'react';
@@ -20,12 +21,28 @@ interface DokumenPublikItem {
     ringkasan: string | null;
     kategori: string | null;
     kategori_id: number;
+    kelompok?: string | null;
     bidang: string | null;
     ukuran: number;
     nama_berkas: string;
     url_lihat: string;
     url_cetak: string;
     url_unduh: string;
+}
+
+interface KelompokArsipItem {
+    kode: string;
+    slug: string;
+    nama: string;
+    pakai_chip: boolean;
+    jumlah: number;
+}
+
+interface ChipRegulasiItem {
+    id: number;
+    kode: string;
+    nama: string;
+    jumlah: number;
 }
 
 interface Props {
@@ -43,10 +60,15 @@ interface Props {
     arsip: {
         filter: {
             q: string;
+            kelompok: string;
             kategori_id: number | null;
             tahun_arsip: number | null;
         };
-        daftar_kategori: { id: number; kode: string; nama: string }[];
+        daftar_kategori: { id: number; kode: string; nama: string; kelompok?: string }[];
+        daftar_kelompok: KelompokArsipItem[];
+        total_semua_kelompok: number;
+        chip_regulasi: ChipRegulasiItem[];
+        total_regulasi: number;
         daftar_tahun: number[];
         dokumen: DokumenPublikItem[];
     } | null;
@@ -63,6 +85,7 @@ function formatUkuranBerkas(bytes: number): string {
 export default function PortalPimpinan({ token, tautan, tab_aktif, kinerja, arsip, url_pdf_kinerja }: Props) {
     const [tab, setTab] = React.useState<'kinerja' | 'arsip'>(tab_aktif);
     const [q, setQ] = React.useState(arsip?.filter.q ?? '');
+    const [kelompok, setKelompok] = React.useState(arsip?.filter.kelompok ?? '');
     const [kategoriId, setKategoriId] = React.useState(arsip?.filter.kategori_id ? String(arsip.filter.kategori_id) : '');
     const [tahunArsip, setTahunArsip] = React.useState(arsip?.filter.tahun_arsip ? String(arsip.filter.tahun_arsip) : '');
     const [pratinjau, setPratinjau] = React.useState<{
@@ -83,6 +106,7 @@ export default function PortalPimpinan({ token, tautan, tab_aktif, kinerja, arsi
                 tab: nextTab,
                 tahun_kinerja: kinerja?.tahun_terpilih,
                 q: q || undefined,
+                kelompok: kelompok || undefined,
                 kategori_id: kategoriId || undefined,
                 tahun_arsip: tahunArsip || undefined,
             },
@@ -97,6 +121,7 @@ export default function PortalPimpinan({ token, tautan, tab_aktif, kinerja, arsi
                 tab: 'kinerja',
                 tahun_kinerja: tahunBaru,
                 q: q || undefined,
+                kelompok: kelompok || undefined,
                 kategori_id: kategoriId || undefined,
                 tahun_arsip: tahunArsip || undefined,
             },
@@ -104,8 +129,9 @@ export default function PortalPimpinan({ token, tautan, tab_aktif, kinerja, arsi
         );
     };
 
-    const jalankanFilterArsip = (tambahan: { q?: string; kategoriId?: string; tahunArsip?: string } = {}) => {
+    const jalankanFilterArsip = (tambahan: { q?: string; kelompok?: string; kategoriId?: string; tahunArsip?: string } = {}) => {
         const nilaiQ = tambahan.q ?? q;
+        const nilaiKelompok = tambahan.kelompok ?? kelompok;
         const nilaiKategori = tambahan.kategoriId ?? kategoriId;
         const nilaiTahun = tambahan.tahunArsip ?? tahunArsip;
         router.get(
@@ -114,6 +140,7 @@ export default function PortalPimpinan({ token, tautan, tab_aktif, kinerja, arsi
                 tab: 'arsip',
                 tahun_kinerja: kinerja?.tahun_terpilih,
                 q: nilaiQ || undefined,
+                kelompok: nilaiKelompok || undefined,
                 kategori_id: nilaiKategori || undefined,
                 tahun_arsip: nilaiTahun || undefined,
             },
@@ -133,18 +160,32 @@ export default function PortalPimpinan({ token, tautan, tab_aktif, kinerja, arsi
         triggerImmediate(q);
     };
 
+    const pilihKelompok = (slug: string) => {
+        const nextKategori = slug === 'regulasi' ? kategoriId : '';
+        setKelompok(slug);
+        setKategoriId(nextKategori);
+        markSynced(q);
+        jalankanFilterArsip({ kelompok: slug, kategoriId: nextKategori });
+    };
+
+    const pilihKategoriRegulasi = (idBaru: string) => {
+        setKategoriId(idBaru);
+        markSynced(q);
+        jalankanFilterArsip({ kelompok: 'regulasi', kategoriId: idBaru });
+    };
+
     const panelArsip = arsip ? (
         <div className="space-y-5">
-            <section className="bg-card border-border rounded-2xl border p-4 shadow-xs">
-                <div className="mb-3">
+            <section className="bg-card border-border rounded-2xl border p-4 shadow-xs sm:p-5">
+                <div className="mb-4">
                     <h2 className="text-foreground text-base font-semibold">Portal Arsip Dokumen Resmi</h2>
                     <p className="text-muted-foreground mt-0.5 text-xs">
-                        Dokumen perencanaan, pelaporan kinerja, laporan keuangan, dan prosedur operasional resmi yang telah disahkan dan siap dicetak atau diunduh dalam format PDF.
+                        Dokumen perencanaan, pelaporan kinerja, laporan keuangan, dan regulasi resmi yang telah disahkan dan siap dicetak atau diunduh dalam format PDF.
                     </p>
                 </div>
 
                 <form onSubmit={terapkanFilterArsip} className="grid gap-3 sm:grid-cols-12 sm:items-end">
-                    <div className="flex flex-col gap-1.5 sm:col-span-5">
+                    <div className="flex flex-col gap-1.5 sm:col-span-7">
                         <Label htmlFor="cari-arsip-pimpinan" className="text-xs">
                             Kata Kunci (Judul / Nomor)
                         </Label>
@@ -153,35 +194,11 @@ export default function PortalPimpinan({ token, tautan, tab_aktif, kinerja, arsi
                             value={q}
                             onChange={setQ}
                             onClear={() => triggerImmediate('')}
-                            placeholder="Cari RKAT, rencana strategis, laporan keuangan..."
+                            placeholder="Cari RENSTRA, RKAT, laporan keuangan, atau regulasi..."
                         />
                     </div>
 
                     <div className="flex flex-col gap-1.5 sm:col-span-3">
-                        <Label htmlFor="filter-kategori-pimpinan" className="text-xs">
-                            Kategori Dokumen
-                        </Label>
-                        <select
-                            id="filter-kategori-pimpinan"
-                            value={kategoriId}
-                            onChange={(e) => {
-                                const nilai = e.target.value;
-                                setKategoriId(nilai);
-                                markSynced(q);
-                                jalankanFilterArsip({ kategoriId: nilai });
-                            }}
-                            className="border-input bg-card text-foreground focus-visible:ring-ring flex h-9 w-full rounded-md border px-3 text-sm focus-visible:ring-2 focus-visible:outline-hidden"
-                        >
-                            <option value="">Semua Kategori</option>
-                            {arsip.daftar_kategori.map((k) => (
-                                <option key={k.id} value={k.id}>
-                                    {k.nama}
-                                </option>
-                            ))}
-                        </select>
-                    </div>
-
-                    <div className="flex flex-col gap-1.5 sm:col-span-2">
                         <Label htmlFor="filter-tahun-pimpinan" className="text-xs">
                             Tahun
                         </Label>
@@ -194,7 +211,7 @@ export default function PortalPimpinan({ token, tautan, tab_aktif, kinerja, arsi
                                 markSynced(q);
                                 jalankanFilterArsip({ tahunArsip: nilai });
                             }}
-                            className="border-input bg-card text-foreground focus-visible:ring-ring flex h-9 w-full rounded-md border px-3 text-sm focus-visible:ring-2 focus-visible:outline-hidden"
+                            className="border-input bg-card text-foreground focus-visible:ring-ring flex h-9 w-full cursor-pointer rounded-md border px-3 text-sm focus-visible:ring-2 focus-visible:outline-hidden"
                         >
                             <option value="">Semua Tahun</option>
                             {arsip.daftar_tahun.map((thn) => (
@@ -211,6 +228,97 @@ export default function PortalPimpinan({ token, tautan, tab_aktif, kinerja, arsi
                         </Button>
                     </div>
                 </form>
+
+                {/* Filter Kelompok Dokumen */}
+                <div className="border-border mt-4 space-y-3 border-t pt-3.5">
+                    <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Kelompok dokumen arsip">
+                        <button
+                            type="button"
+                            onClick={() => pilihKelompok('')}
+                            aria-pressed={kelompok === ''}
+                                className={cn(
+                                'inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-md border px-3 py-1.5 text-xs transition-colors focus-visible:ring-2 focus-visible:outline-hidden',
+                                kelompok === ''
+                                    ? 'bg-brand border-brand font-semibold text-white'
+                                    : 'bg-surface-subtle border-border text-muted-foreground hover:text-foreground hover:border-border-strong font-medium',
+                            )}
+                        >
+                            <span>Semua</span>
+                            <span className={cn('tabular-nums', kelompok === '' ? 'text-white/90' : 'text-muted-foreground')}>
+                                · {arsip.total_semua_kelompok}
+                            </span>
+                        </button>
+
+                        {arsip.daftar_kelompok.map((item) => {
+                            const aktif = kelompok === item.slug;
+                            return (
+                                <button
+                                    key={item.kode}
+                                    type="button"
+                                    onClick={() => pilihKelompok(item.slug)}
+                                    aria-pressed={aktif}
+                                    className={cn(
+                                        'inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-md border px-3 py-1.5 text-xs transition-colors focus-visible:ring-2 focus-visible:outline-hidden',
+                                        aktif
+                                            ? 'bg-brand border-brand font-semibold text-white'
+                                            : 'bg-surface-subtle border-border text-muted-foreground hover:text-foreground hover:border-border-strong font-medium',
+                                    )}
+                                >
+                                    <span>{item.nama}</span>
+                                    <span className={cn('tabular-nums', aktif ? 'text-white/90' : 'text-muted-foreground')}>
+                                        · {item.jumlah}
+                                    </span>
+                                </button>
+                            );
+                        })}
+                    </div>
+
+                    {/* Chip Sub-Kategori khusus saat kelompok Regulasi aktif */}
+                    {kelompok === 'regulasi' && arsip.chip_regulasi.length > 0 && (
+                        <div className="bg-surface-subtle border-border flex flex-wrap items-center gap-2 rounded-xl border p-2.5" role="group" aria-label="Kategori regulasi">
+                            <span className="text-muted-foreground px-1 text-xs font-medium">Kategori Regulasi:</span>
+                            <button
+                                type="button"
+                                onClick={() => pilihKategoriRegulasi('')}
+                                aria-pressed={kategoriId === ''}
+                                className={cn(
+                                    'inline-flex min-h-8 cursor-pointer items-center gap-1.5 rounded-md border px-2.5 py-1 text-xs font-medium transition-colors focus-visible:ring-2 focus-visible:outline-hidden',
+                                    kategoriId === ''
+                                        ? 'bg-brand border-brand text-white'
+                                        : 'bg-card border-border text-muted-foreground hover:text-foreground',
+                                )}
+                            >
+                                <span>Semua Regulasi</span>
+                                <span className={cn('tabular-nums', kategoriId === '' ? 'text-white/90' : 'text-muted-foreground')}>
+                                    · {arsip.total_regulasi}
+                                </span>
+                            </button>
+
+                            {arsip.chip_regulasi.map((chip) => {
+                                const aktif = kategoriId === String(chip.id);
+                                return (
+                                    <button
+                                        key={chip.id}
+                                        type="button"
+                                        onClick={() => pilihKategoriRegulasi(String(chip.id))}
+                                        aria-pressed={aktif}
+                                        className={cn(
+                                            'inline-flex min-h-8 cursor-pointer items-center gap-1.5 rounded-md border px-2.5 py-1 text-xs font-medium transition-colors focus-visible:ring-2 focus-visible:outline-hidden',
+                                            aktif
+                                                ? 'bg-brand border-brand text-white'
+                                                : 'bg-card border-border text-muted-foreground hover:text-foreground',
+                                        )}
+                                    >
+                                        <span>{chip.nama}</span>
+                                        <span className={cn('tabular-nums', aktif ? 'text-white/90' : 'text-muted-foreground')}>
+                                            · {chip.jumlah}
+                                        </span>
+                                    </button>
+                                );
+                            })}
+                        </div>
+                    )}
+                </div>
             </section>
 
             {arsip.dokumen.length === 0 ? (

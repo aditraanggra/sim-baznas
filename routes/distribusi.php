@@ -8,7 +8,9 @@ use App\Http\Controllers\Distribusi\MustahikController;
 use App\Http\Controllers\Distribusi\PemohonController;
 use App\Http\Controllers\Distribusi\PermohonanController;
 use App\Http\Controllers\Distribusi\SaldoDanaController;
+use App\Http\Controllers\Pkp\ArsipDokumenController;
 use App\Http\Controllers\RkatBidangController;
+use App\Models\KategoriDokumen;
 use Illuminate\Support\Facades\Route;
 
 Route::middleware(['auth', 'bidang:distribusi,view'])
@@ -134,4 +136,16 @@ Route::middleware(['auth', 'bidang:distribusi,view'])
         Route::get('laporan/excel', [LaporanPendistribusianController::class, 'excel'])
             ->middleware('bidang:distribusi,export')
             ->name('laporan.excel');
+
+        Route::get('arsip', [ArsipDokumenController::class, 'redirectDefault'])
+            ->defaults('bidang', 'distribusi')
+            ->name('arsip.index');
+        Route::get('arsip/{dokumen}/berkas', [ArsipDokumenController::class, 'berkas'])
+            ->whereNumber('dokumen')
+            ->defaults('bidang', 'distribusi')
+            ->name('arsip.berkas');
+        Route::get('arsip/{kelompok}', [ArsipDokumenController::class, 'index'])
+            ->whereIn('kelompok', KategoriDokumen::slugKelompokValid())
+            ->defaults('bidang', 'distribusi')
+            ->name('arsip.kelompok');
     });

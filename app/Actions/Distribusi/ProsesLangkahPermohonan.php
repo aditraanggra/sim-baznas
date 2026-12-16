@@ -18,6 +18,7 @@ use App\Models\Program;
 use App\Models\SumberDana;
 use App\Models\User;
 use App\Services\BerkasPrivatService;
+use App\Services\Keuangan\GeneratorJurnalService;
 use App\Services\MakerChecker;
 use App\Services\NotifikasiService;
 use App\Services\PenomoranService;
@@ -955,6 +956,8 @@ class ProsesLangkahPermohonan extends Action
             $penyaluran->only(['nomor', 'status', 'permohonan_id', 'tanggal']),
             "Pencairan permohonan {$permohonan->nomor}",
         );
+
+        app(GeneratorJurnalService::class)->buatUntukPenyaluran($penyaluran);
 
         return $penyaluran;
     }

@@ -7,6 +7,7 @@ use App\Actions\Distribusi\CairkanPenyaluran;
 use App\Actions\Distribusi\SetujuiPenyaluran;
 use App\Actions\Distribusi\SimpanMustahik;
 use App\Actions\Distribusi\SimpanPenyaluran;
+use App\Actions\Master\SimpanMasterGenerik;
 use App\Actions\Pengaturan\BuatTautanAkses;
 use App\Actions\Pengaturan\CabutTautanAkses;
 use App\Actions\Pengaturan\PutarTautanAkses;
@@ -442,4 +443,240 @@ it('LKP-T01: Portal Laporan Kinerja Pimpinan menyajikan agregat ZIS akurat per t
     $pdfInternal = $this->get(route('pkp.kinerja.pdf', ['tahun' => 2026]));
     $pdfInternal->assertOk();
     expect($pdfInternal->headers->get('content-type'))->toContain('application/pdf');
+});
+
+it('ARS-T04: Menu Arsip Dokumen tersedia di 4 modul dengan 5 sub-menu, amil hanya melihat dokumen disahkan, UPZ ditolak 403', function () {
+    Storage::fake('private');
+
+    $kabagPkp = User::factory()->create()->assignRole(['kabag_pkp', 'amil']);
+    $pengumpul = User::factory()->create()->assignRole(['pelayanan_muzakki', 'amil']);
+    $stafDist = User::factory()->create()->assignRole(['staf_pendistribusian', 'amil']);
+    $adminArsip = User::factory()->create()->assignRole(['admin_arsip', 'amil']);
+    $upz = User::factory()->create()->assignRole(['upz']);
+
+    $katRenstra = KategoriDokumen::where('kode', 'RENSTRA')->firstOrFail();
+    $katRkat = KategoriDokumen::where('kode', 'RKAT')->firstOrFail();
+    $katKinerja = KategoriDokumen::where('kode', 'LAP_KINERJA')->firstOrFail();
+    $katAudited = KategoriDokumen::where('kode', 'LAP_KEU_AUDITED')->firstOrFail();
+    $katUnaudited = KategoriDokumen::where('kode', 'LAP_KEU_UNAUDITED')->firstOrFail();
+    $katSop = KategoriDokumen::where('kode', 'SOP')->firstOrFail();
+
+    $this->actingAs($kabagPkp);
+    $renstraDraft = app(SimpanDokumenArsip::class)->jalankan([
+        'kategori_dokumen_id' => $katRenstra->id,
+        'tahun' => 2026,
+        'judul' => 'RENSTRA Draft 2026',
+        'berkas' => buatPdfPalsu('renstra-draft.pdf'),
+        'sahkan_langsung' => false,
+    ]);
+    $renstraSah = app(SimpanDokumenArsip::class)->jalankan([
+        'kategori_dokumen_id' => $katRenstra->id,
+        'tahun' => 2026,
+        'judul' => 'RENSTRA Sah 2026',
+        'berkas' => buatPdfPalsu('renstra-sah.pdf'),
+        'sahkan_langsung' => true,
+    ]);
+    app(SimpanDokumenArsip::class)->jalankan([
+        'kategori_dokumen_id' => $katRkat->id,
+        'tahun' => 2026,
+        'judul' => 'RKAT Sah 2026',
+        'berkas' => buatPdfPalsu('rkat-sah.pdf'),
+        'sahkan_langsung' => true,
+    ]);
+    app(SimpanDokumenArsip::class)->jalankan([
+        'kategori_dokumen_id' => $katKinerja->id,
+        'tahun' => 2026,
+        'judul' => 'Laporan Kinerja Sah 2026',
+        'berkas' => buatPdfPalsu('kinerja-sah.pdf'),
+        'sahkan_langsung' => true,
+    ]);
+    app(SimpanDokumenArsip::class)->jalankan([
+        'kategori_dokumen_id' => $katAudited->id,
+        'tahun' => 2025,
+        'judul' => 'Lapkeu Audited 2025',
+        'berkas' => buatPdfPalsu('lapkeu-audited.pdf'),
+        'sahkan_langsung' => true,
+    ]);
+    app(SimpanDokumenArsip::class)->jalankan([
+        'kategori_dokumen_id' => $katUnaudited->id,
+        'tahun' => 2026,
+        'judul' => 'Lapkeu Unaudited 2026',
+        'berkas' => buatPdfPalsu('lapkeu-unaudited.pdf'),
+        'sahkan_langsung' => true,
+    ]);
+    app(SimpanDokumenArsip::class)->jalankan([
+        'kategori_dokumen_id' => $katSop->id,
+        'tahun' => 2026,
+        'judul' => 'SOP Penerimaan ZIS',
+        'berkas' => buatPdfPalsu('sop-zis.pdf'),
+        'sahkan_langsung' => true,
+    ]);
+
+    // Redirect default arsip ke sub-menu renstra di masing-masing modul.
+    $this->actingAs($pengumpul)
+        ->get(route('pengumpulan.arsip.index'))
+        ->assertRedirect(route('pengumpulan.arsip.kelompok', ['kelompok' => 'renstra']));
+    $this->actingAs($kabagPkp)
+        ->get(route('pkp.arsip.index'))
+        ->assertRedirect(route('pkp.arsip.kelompok', ['kelompok' => 'renstra']));
+
+    // Amil modul pengumpulan, distribusi, umum melihat dokumen disahkan saja & mode_kelola = false.
+    foreach ([
+        [$pengumpul, 'pengumpulan'],
+        [$stafDist, 'distribusi'],
+        [$adminArsip, 'umum'],
+    ] as [$aktor, $bidangKode]) {
+        $this->actingAs($aktor)
+            ->get(route("{$bidangKode}.arsip.kelompok", ['kelompok' => 'renstra']))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('pkp/arsip/index')
+                ->where('bidang_kode', $bidangKode)
+                ->where('akses.mode_kelola', false)
+                ->where('kelompok_aktif.pakai_chip', false)
+                ->has('dokumen', 1)
+                ->where('dokumen.0.judul', 'RENSTRA Sah 2026')
+                ->where('log_terbaru', []));
+
+        // Laporan Keuangan menampilkan gabungan Audited & Unaudited dengan filter tahun.
+        $this->actingAs($aktor)
+            ->get(route("{$bidangKode}.arsip.kelompok", ['kelompok' => 'laporan-keuangan']))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('kelompok_aktif.pakai_chip', false)
+                ->where('chip_kategori', [])
+                ->has('dokumen', 2));
+
+        $this->actingAs($aktor)
+            ->get(route("{$bidangKode}.arsip.kelompok", ['kelompok' => 'laporan-keuangan', 'tahun' => 2025]))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->has('dokumen', 1)
+                ->where('dokumen.0.judul', 'Lapkeu Audited 2025'));
+
+        // Berkas dokumen disahkan bisa diakses, sedangkan berkas draft ditolak 404.
+        $this->actingAs($aktor)
+            ->get(route("{$bidangKode}.arsip.berkas", ['dokumen' => $renstraSah->id, 'aksi' => 'lihat']))
+            ->assertOk();
+        $this->actingAs($aktor)
+            ->get(route("{$bidangKode}.arsip.berkas", ['dokumen' => $renstraDraft->id, 'aksi' => 'lihat']))
+            ->assertNotFound();
+    }
+
+    // Pengelola PKP melihat draft + disahkan dan mode_kelola = true.
+    $this->actingAs($kabagPkp)
+        ->get(route('pkp.arsip.kelompok', ['kelompok' => 'renstra']))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('akses.mode_kelola', true)
+            ->has('dokumen', 2));
+
+    // Akun UPZ eksternal ditolak 403 di seluruh endpoint arsip umum.
+    $this->actingAs($upz)->get(route('umum.arsip.index'))->assertForbidden();
+    $this->actingAs($upz)->get(route('umum.arsip.kelompok', ['kelompok' => 'regulasi']))->assertForbidden();
+    $this->actingAs($upz)->get(route('umum.arsip.berkas', ['dokumen' => $renstraSah->id]))->assertForbidden();
+});
+
+it('ARS-T05: Sub-menu Regulasi menampilkan chip kategori dinamis dengan hitungan akurat, kategori lama nonaktif, dan Portal Pimpinan tersinkronisasi', function () {
+    Storage::fake('private');
+
+    $admin = User::factory()->create()->assignRole(['admin', 'amil']);
+    $kabagPkp = User::factory()->create()->assignRole(['kabag_pkp', 'amil']);
+
+    // Sisipkan kategori lama dalam kondisi aktif lalu jalankan seeder ulang: harus dinonaktifkan tanpa hard delete.
+    KategoriDokumen::updateOrCreate(['kode' => 'RENJA'], ['nama' => 'RENJA', 'kelompok' => KategoriDokumen::KELOMPOK_RKAT, 'urutan' => 98, 'aktif' => true]);
+    KategoriDokumen::updateOrCreate(['kode' => 'LAINNYA'], ['nama' => 'Dokumen Lainnya', 'kelompok' => KategoriDokumen::KELOMPOK_REGULASI, 'urutan' => 99, 'aktif' => true]);
+    $this->seed(KategoriDokumenSeeder::class);
+
+    // Kategori lama RENJA dan LAINNYA nonaktif; 5 kategori Regulasi aktif.
+    expect(KategoriDokumen::where('kode', 'RENJA')->value('aktif'))->toBeFalse()
+        ->and(KategoriDokumen::where('kode', 'LAINNYA')->value('aktif'))->toBeFalse()
+        ->and(KategoriDokumen::where('kelompok', KategoriDokumen::KELOMPOK_REGULASI)->where('aktif', true)->count())->toBe(5);
+
+    $katSop = KategoriDokumen::where('kode', 'SOP')->firstOrFail();
+    $katPeraturan = KategoriDokumen::where('kode', 'PERATURAN')->firstOrFail();
+    $katJuklak = KategoriDokumen::where('kode', 'JUKLAK_JUKNIS')->firstOrFail();
+
+    $this->actingAs($kabagPkp);
+    app(SimpanDokumenArsip::class)->jalankan([
+        'kategori_dokumen_id' => $katSop->id,
+        'tahun' => 2026,
+        'judul' => 'SOP Layanan Mustahik',
+        'berkas' => buatPdfPalsu('sop-mustahik.pdf'),
+        'sahkan_langsung' => true,
+    ]);
+    app(SimpanDokumenArsip::class)->jalankan([
+        'kategori_dokumen_id' => $katSop->id,
+        'tahun' => 2025,
+        'judul' => 'SOP Penerimaan UPZ',
+        'berkas' => buatPdfPalsu('sop-upz.pdf'),
+        'sahkan_langsung' => true,
+    ]);
+    app(SimpanDokumenArsip::class)->jalankan([
+        'kategori_dokumen_id' => $katPeraturan->id,
+        'tahun' => 2026,
+        'judul' => 'Peraturan BAZNAS No 1',
+        'berkas' => buatPdfPalsu('perbaznas-1.pdf'),
+        'sahkan_langsung' => true,
+    ]);
+    app(SimpanDokumenArsip::class)->jalankan([
+        'kategori_dokumen_id' => $katJuklak->id,
+        'tahun' => 2026,
+        'judul' => 'Juklak Pendayagunaan',
+        'berkas' => buatPdfPalsu('juklak.pdf'),
+        'sahkan_langsung' => true,
+    ]);
+
+    // Tambah kategori Regulasi baru lewat MasterData, harus langsung menjadi chip filter.
+    $this->actingAs($admin);
+    $kategoriBaru = app(SimpanMasterGenerik::class)->jalankan([
+        'jenis' => 'kategori_dokumen',
+        'kode' => 'SURAT_EDARAN',
+        'nama' => 'Surat Edaran',
+        'kelompok' => KategoriDokumen::KELOMPOK_REGULASI,
+        'urutan' => 11,
+    ]);
+
+    // Buka halaman Regulasi tanpa filter: 6 chip kategori, total_chip = 4.
+    $this->get(route('pkp.arsip.kelompok', ['kelompok' => 'regulasi']))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('kelompok_aktif.pakai_chip', true)
+            ->where('total_chip', 4)
+            ->has('chip_kategori', 6)
+            ->where('chip_kategori.0.kode', 'SOP')
+            ->where('chip_kategori.0.jumlah', 2)
+            ->where('chip_kategori.1.kode', 'PERATURAN')
+            ->where('chip_kategori.1.jumlah', 1)
+            ->where('chip_kategori.5.id', $kategoriBaru->id)
+            ->where('chip_kategori.5.jumlah', 0)
+            ->has('dokumen', 4));
+
+    // Klik chip SOP: dokumen terfilter jadi 2, namun hitungan chip tetap menampilkan keseluruhan (total_chip = 4).
+    $this->get(route('pkp.arsip.kelompok', ['kelompok' => 'regulasi', 'kategori_id' => $katSop->id]))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('total_chip', 4)
+            ->has('dokumen', 2));
+
+    // Portal Pimpinan tersinkronisasi dengan 5 kelompok & chip regulasi.
+    $tautan = app(BuatTautanAkses::class)->jalankan([
+        'label' => 'Arsip Pimpinan Terpadu',
+        'jenis' => TautanAkses::JENIS_ARSIP,
+    ]);
+    auth()->logout();
+
+    $this->get(route('akses.portal', [
+        'token' => $tautan['token_mentah'],
+        'kelompok' => 'regulasi',
+        'kategori_id' => $katPeraturan->id,
+    ]))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->has('arsip.daftar_kelompok', 5)
+            ->where('arsip.total_semua_kelompok', 4)
+            ->where('arsip.total_regulasi', 4)
+            ->has('arsip.chip_regulasi', 6)
+            ->has('arsip.dokumen', 1)
+            ->where('arsip.dokumen.0.judul', 'Peraturan BAZNAS No 1'));
 });

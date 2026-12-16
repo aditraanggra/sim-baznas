@@ -2,6 +2,7 @@ import { NavMain } from '@/components/nav-main';
 import { NavUser } from '@/components/nav-user';
 import { Sidebar, SidebarContent, SidebarFooter, SidebarHeader, SidebarMenu, SidebarMenuButton, SidebarMenuItem } from '@/components/ui/sidebar';
 import {
+    bolehLihatKeuangan,
     bolehLihatRkatDanSaldo,
     deteksiBidangAktif,
     navPengaturan,
@@ -37,6 +38,7 @@ export function AppSidebar() {
     const bolehLihatTemplate = peran.some((p) => PERAN_PENUH_SURAT.has(p));
     const bolehLihatAset = !adalahUpzEksternal && peran.some((p) => PERAN_LIHAT_ASET.has(p));
     const bolehLihatRkatSaldo = bolehLihatRkatDanSaldo(peran);
+    const bolehAksesKeuangan = !adalahUpzEksternal && bolehLihatKeuangan(peran);
     const bidangAktif = deteksiBidangAktif(page.url);
 
     let groups = bidangAktif.kode === 'pengaturan' ? navPengaturanGroups : (navPerBidang[bidangAktif.kode] ?? []);
@@ -78,6 +80,17 @@ export function AppSidebar() {
                         !(item.url === '/umum/surat/template' && !bolehLihatTemplate) &&
                         !(item.url === '/umum/rkat' && (adalahUpzEksternal || !bolehLihatRkatSaldo)),
                 ),
+            }))
+            .filter((g) => g.items.length > 0);
+    } else if (bidangAktif.kode === 'pkp') {
+        groups = groups.filter((g) => !((g.title === 'Keuangan' || g.title === 'Posisi Keuangan') && !bolehAksesKeuangan));
+    }
+
+    if (adalahUpzEksternal) {
+        groups = groups
+            .map((g) => ({
+                ...g,
+                items: g.items.filter((item) => !item.url.endsWith('/arsip')),
             }))
             .filter((g) => g.items.length > 0);
     }

@@ -19,15 +19,88 @@ use Symfony\Component\HttpFoundation\Response as HttpResponse;
 
 class ArsipDokumenController extends Controller
 {
-    public function index(Request $request): Response
-    {
-        $user = $request->user();
-        $q = trim((string) $request->query('q', ''));
-        $kategoriId = $request->filled('kategori_id') ? (int) $request->query('kategori_id') : null;
-        $tahun = $request->filled('tahun') ? (int) $request->query('tahun') : null;
-        $status = (string) $request->query('status', 'semua');
+    private const BIDANG_VALID = ['pengumpulan', 'distribusi', 'umum', 'pkp'];
 
-        $daftarDokumen = DokumenArsip::query()
+    public function redirectDefault(Request $request, string $bidang = 'pkp'): RedirectResponse
+    {
+        abort_unless(in_array($bidang, self::BIDANG_VALID, true), 404);
+
+        $user = $request->user();
+        abort_if(! $user || $user->adalahUpzEksternal(), 403, 'Akses arsip dokumen hanya untuk amil internal.');
+
+        return redirect()->route("{$bidang}.arsip.kelompok", ['kelompok' => 'renstra']);
+    }
+
+    public function index(Request $request, string $kelompok = 'renstra', string $bidang = 'pkp'): Response
+    {
+        abort_unless(in_array($bidang, self::BIDANG_VALID, true), 404);
+
+        $user = $request->user();
+        abort_if(! $user || $user->adalahUpzEksternal(), 403, 'Akses arsip dokumen hanya untuk amil internal.');
+
+        $metaKelompok = KategoriDokumen::dariSlug($kelompok);
+        abort_if($metaKelompok === null, 404, 'Kelompok arsip dokumen tidak dikenal.');
+
+        $bolehTulis = $bidang === 'pkp' && $user->bolehAksiBidang('pkp', 'create');
+        $bolehSah = $bidang === 'pkp' && $user->bolehAksiBidang('pkp', 'approve');
+        $modeKelola = $bolehTulis || $bolehSah;
+
+        $q = trim((string) $request->query('q', ''));
+        $tahun = $request->filled('tahun') ? (int) $request->query('tahun') : null;
+        $status = $modeKelola ? (string) $request->query('status', 'semua') : DokumenArsip::STATUS_DISAHKAN;
+
+        $daftarKategori = KategoriDokumen::query()
+            ->where('aktif', true)
+            ->where('kelompok', $metaKelompok['kode'])
+            ->orderBy('urutan')
+            ->orderBy('id')
+            ->get(['id', 'kode', 'nama']);
+
+        $kategoriId = null;
+        if ($metaKelompok['pakai_chip'] && $request->filled('kategori_id')) {
+            $kandidatKategoriId = (int) $request->query('kategori_id');
+            if ($daftarKategori->contains('id', $kandidatKategoriId)) {
+                $kategoriId = $kandidatKategoriId;
+            }
+        }
+
+        $baseQuery = DokumenArsip::query()
+            ->whereHas('kategori', fn ($query) => $query->where('kelompok', $metaKelompok['kode']))
+            ->when(! $modeKelola, fn ($query) => $query->where('status', DokumenArsip::STATUS_DISAHKAN))
+            ->when(
+                $modeKelola && in_array($status, [DokumenArsip::STATUS_DRAFT, DokumenArsip::STATUS_DISAHKAN, DokumenArsip::STATUS_DICABUT], true),
+                fn ($query) => $query->where('status', $status),
+            )
+            ->when($q !== '', function ($query) use ($q): void {
+                $query->where(function ($sub) use ($q): void {
+                    $sub->where('judul', 'ilike', "%{$q}%")
+                        ->orWhere('nomor', 'ilike', "%{$q}%")
+                        ->orWhere('ringkasan', 'ilike', "%{$q}%");
+                });
+            })
+            ->when($tahun !== null, fn ($query) => $query->where('tahun', $tahun));
+
+        $chipKategori = [];
+        $totalChip = 0;
+        if ($metaKelompok['pakai_chip']) {
+            $totalChip = (int) (clone $baseQuery)->count();
+            $hitunganPerKategori = (clone $baseQuery)
+                ->selectRaw('kategori_dokumen_id, COUNT(*) as jumlah')
+                ->groupBy('kategori_dokumen_id')
+                ->pluck('jumlah', 'kategori_dokumen_id');
+
+            $chipKategori = $daftarKategori
+                ->map(fn (KategoriDokumen $k) => [
+                    'id' => $k->id,
+                    'kode' => $k->kode,
+                    'nama' => $k->nama,
+                    'jumlah' => (int) ($hitunganPerKategori[$k->id] ?? 0),
+                ])
+                ->values()
+                ->all();
+        }
+
+        $daftarDokumen = (clone $baseQuery)
             ->with([
                 'kategori:id,kode,nama',
                 'bidang:id,nama',
@@ -37,19 +110,7 @@ class ArsipDokumenController extends Controller
                 'pencabut:id,name',
                 'indukVersi:id,judul,versi',
             ])
-            ->when($q !== '', function ($query) use ($q): void {
-                $query->where(function ($sub) use ($q): void {
-                    $sub->where('judul', 'ilike', "%{$q}%")
-                        ->orWhere('nomor', 'ilike', "%{$q}%")
-                        ->orWhere('ringkasan', 'ilike', "%{$q}%");
-                });
-            })
             ->when($kategoriId !== null, fn ($query) => $query->where('kategori_dokumen_id', $kategoriId))
-            ->when($tahun !== null, fn ($query) => $query->where('tahun', $tahun))
-            ->when(
-                in_array($status, [DokumenArsip::STATUS_DRAFT, DokumenArsip::STATUS_DISAHKAN, DokumenArsip::STATUS_DICABUT], true),
-                fn ($query) => $query->where('status', $status),
-            )
             ->orderByDesc('tahun')
             ->orderByDesc('id')
             ->get()
@@ -77,51 +138,63 @@ class ArsipDokumenController extends Controller
                 'disahkan_at' => $d->disahkan_at?->timezone('Asia/Jakarta')->format('d/m/Y H:i'),
                 'pencabut' => $d->pencabut?->name,
                 'alasan_cabut' => $d->alasan_cabut,
-                'url_lihat' => route('pkp.arsip.berkas', ['dokumen' => $d->id, 'aksi' => 'lihat']),
-                'url_cetak' => route('pkp.arsip.berkas', ['dokumen' => $d->id, 'aksi' => 'cetak']),
-                'url_unduh' => route('pkp.arsip.berkas', ['dokumen' => $d->id, 'aksi' => 'unduh']),
+                'url_lihat' => route("{$bidang}.arsip.berkas", ['dokumen' => $d->id, 'aksi' => 'lihat']),
+                'url_cetak' => route("{$bidang}.arsip.berkas", ['dokumen' => $d->id, 'aksi' => 'cetak']),
+                'url_unduh' => route("{$bidang}.arsip.berkas", ['dokumen' => $d->id, 'aksi' => 'unduh']),
             ])
             ->all();
 
         $daftarTahun = DokumenArsip::query()
+            ->whereHas('kategori', fn ($query) => $query->where('kelompok', $metaKelompok['kode']))
+            ->when(! $modeKelola, fn ($query) => $query->where('status', DokumenArsip::STATUS_DISAHKAN))
             ->distinct()
             ->orderByDesc('tahun')
             ->pluck('tahun')
             ->all();
 
-        $logTerbaru = AksesDokumenLog::query()
-            ->with(['dokumen:id,judul,nomor,versi', 'tautanAkses:id,label', 'user:id,name'])
-            ->where('konteks', 'arsip')
-            ->latest('waktu')
-            ->limit(15)
-            ->get()
-            ->map(fn (AksesDokumenLog $log) => [
-                'id' => $log->id,
-                'dokumen_judul' => $log->dokumen?->judul ?? '-',
-                'dokumen_versi' => $log->dokumen?->versi,
-                'aksi' => $log->aksi,
-                'pelaku' => $log->user?->name ?? ($log->tautanAkses ? "Tautan: {$log->tautanAkses->label}" : 'Tamu'),
-                'waktu' => $log->waktu?->timezone('Asia/Jakarta')->format('d/m/Y H:i'),
-                'ip_address' => $log->ip_address,
-            ])
-            ->all();
+        $logTerbaru = [];
+        if ($modeKelola) {
+            $logTerbaru = AksesDokumenLog::query()
+                ->with(['dokumen:id,judul,nomor,versi', 'tautanAkses:id,label', 'user:id,name'])
+                ->where('konteks', 'arsip')
+                ->whereHas('dokumen.kategori', fn ($query) => $query->where('kelompok', $metaKelompok['kode']))
+                ->latest('waktu')
+                ->limit(15)
+                ->get()
+                ->map(fn (AksesDokumenLog $log) => [
+                    'id' => $log->id,
+                    'dokumen_judul' => $log->dokumen?->judul ?? '-',
+                    'dokumen_versi' => $log->dokumen?->versi,
+                    'aksi' => $log->aksi,
+                    'pelaku' => $log->user?->name ?? ($log->tautanAkses ? "Tautan: {$log->tautanAkses->label}" : 'Tamu'),
+                    'waktu' => $log->waktu?->timezone('Asia/Jakarta')->format('d/m/Y H:i'),
+                    'ip_address' => $log->ip_address,
+                ])
+                ->all();
+        }
 
         return Inertia::render('pkp/arsip/index', [
-            'bidang' => config('sisfozis.bidang.pkp'),
+            'bidang' => config("sisfozis.bidang.{$bidang}"),
+            'bidang_kode' => $bidang,
+            'kelompok_aktif' => $metaKelompok,
+            'route_index' => route("{$bidang}.arsip.kelompok", ['kelompok' => $metaKelompok['slug']]),
             'filter' => [
                 'q' => $q,
                 'kategori_id' => $kategoriId,
                 'tahun' => $tahun,
                 'status' => $status,
             ],
-            'daftar_kategori' => KategoriDokumen::where('aktif', true)->orderBy('urutan')->get(['id', 'kode', 'nama']),
-            'daftar_bidang' => Bidang::where('aktif', true)->orderBy('urutan')->get(['id', 'kode', 'nama']),
+            'daftar_kategori' => $daftarKategori->values()->all(),
+            'chip_kategori' => $chipKategori,
+            'total_chip' => $totalChip,
+            'daftar_bidang' => $modeKelola ? Bidang::where('aktif', true)->orderBy('urutan')->get(['id', 'kode', 'nama']) : [],
             'daftar_tahun' => $daftarTahun,
             'dokumen' => $daftarDokumen,
             'log_terbaru' => $logTerbaru,
             'akses' => [
-                'boleh_tulis' => $user?->bolehAksiBidang('pkp', 'create') ?? false,
-                'boleh_sah' => $user?->bolehAksiBidang('pkp', 'approve') ?? false,
+                'boleh_tulis' => $bolehTulis,
+                'boleh_sah' => $bolehSah,
+                'mode_kelola' => $modeKelola,
             ],
         ]);
     }
@@ -153,8 +226,18 @@ class ArsipDokumenController extends Controller
         return back()->with('sukses', 'Dokumen arsip PKP berhasil dicabut dari peredaran aktif.');
     }
 
-    public function berkas(Request $request, DokumenArsip $dokumen): HttpResponse
+    public function berkas(Request $request, DokumenArsip $dokumen, string $bidang = 'pkp'): HttpResponse
     {
+        abort_unless(in_array($bidang, self::BIDANG_VALID, true), 404);
+
+        $user = $request->user();
+        abort_if(! $user || $user->adalahUpzEksternal(), 403, 'Akses arsip dokumen hanya untuk amil internal.');
+
+        $modeKelola = $bidang === 'pkp' && ($user->bolehAksiBidang('pkp', 'create') || $user->bolehAksiBidang('pkp', 'approve'));
+        if (! $modeKelola) {
+            abort_unless($dokumen->status === DokumenArsip::STATUS_DISAHKAN, 404, 'Dokumen tidak tersedia untuk diakses.');
+        }
+
         $berkas = $dokumen->berkas;
         abort_unless($berkas !== null && Storage::disk($berkas->disk)->exists($berkas->path), 404, 'Berkas fisik tidak ditemukan.');
 
@@ -165,7 +248,7 @@ class ArsipDokumenController extends Controller
         AksesDokumenLog::create([
             'dokumen_arsip_id' => $dokumen->id,
             'tautan_akses_id' => null,
-            'user_id' => $request->user()?->id,
+            'user_id' => $user->id,
             'konteks' => 'arsip',
             'aksi' => $aksi,
             'tahun_filter' => $dokumen->tahun,

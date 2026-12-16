@@ -1,5 +1,15 @@
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
-import { SidebarGroup, SidebarGroupLabel, SidebarMenu, SidebarMenuButton, SidebarMenuItem, useSidebar } from '@/components/ui/sidebar';
+import {
+    SidebarGroup,
+    SidebarGroupLabel,
+    SidebarMenu,
+    SidebarMenuButton,
+    SidebarMenuItem,
+    SidebarMenuSub,
+    SidebarMenuSubButton,
+    SidebarMenuSubItem,
+    useSidebar,
+} from '@/components/ui/sidebar';
 import { cn } from '@/lib/utils';
 import { type NavGroup } from '@/types';
 import { Link, usePage } from '@inertiajs/react';
@@ -68,7 +78,7 @@ export function NavMain({
 
     const urlAktifTerpanjang =
         all
-            .flatMap((g) => g.items)
+            .flatMap((g) => g.items.flatMap((item) => (item.children ? [item, ...item.children] : [item])))
             .map((item) => normalisasiPath(item.url))
             .filter((itemPath) => cocokkanMenu(currentPath, itemPath))
             .sort((a, b) => b.length - a.length)[0] ?? null;
@@ -91,7 +101,11 @@ export function NavMain({
         <>
             {all.map((group) => {
                 const kunciGrup = `${bidangKode}:${group.title}`;
-                const grupMemuatItemAktif = group.items.some((item) => normalisasiPath(item.url) === urlAktifTerpanjang);
+                const grupMemuatItemAktif = group.items.some(
+                    (item) =>
+                        normalisasiPath(item.url) === urlAktifTerpanjang ||
+                        (item.children?.some((sub) => normalisasiPath(sub.url) === urlAktifTerpanjang) ?? false),
+                );
                 const terbuka = modeIkonTerlipat || grupMemuatItemAktif || (stateGrup[kunciGrup] ?? true);
 
                 return (
@@ -113,7 +127,117 @@ export function NavMain({
                             <CollapsibleContent>
                                 <SidebarMenu>
                                     {group.items.map((item) => {
+                                        const subItems = item.children ?? [];
+                                        const punyaSub = subItems.length > 0;
+                                        const childAktif = subItems.some((sub) => normalisasiPath(sub.url) === urlAktifTerpanjang);
                                         const aktif = normalisasiPath(item.url) === urlAktifTerpanjang;
+
+                                        if (punyaSub) {
+                                            if (modeIkonTerlipat) {
+                                                const ikonAktif = aktif || childAktif;
+                                                return (
+                                                    <SidebarMenuItem key={item.url} className="relative">
+                                                        {ikonAktif && (
+                                                            <span
+                                                                aria-hidden="true"
+                                                                className="absolute top-1.5 bottom-1.5 left-0 z-10 w-[3px] rounded-r-full"
+                                                                style={{ backgroundColor: accentColor }}
+                                                            />
+                                                        )}
+                                                        <SidebarMenuButton
+                                                            asChild
+                                                            isActive={ikonAktif}
+                                                            tooltip={item.title}
+                                                            className={cn(
+                                                                'h-10 rounded-md pl-3 text-sm font-medium',
+                                                                ikonAktif
+                                                                    ? 'bg-primary-soft text-primary-hover hover:bg-primary-soft hover:text-primary-hover font-semibold'
+                                                                    : 'text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground',
+                                                            )}
+                                                        >
+                                                            <Link href={subItems[0].url} prefetch>
+                                                                {item.icon && <item.icon />}
+                                                                <span className="flex-1 truncate">{item.title}</span>
+                                                            </Link>
+                                                        </SidebarMenuButton>
+                                                    </SidebarMenuItem>
+                                                );
+                                            }
+
+                                            const kunciItem = `${bidangKode}:item:${item.url}`;
+                                            const itemTerbuka = childAktif || aktif || (stateGrup[kunciItem] ?? false);
+
+                                            return (
+                                                <Collapsible
+                                                    key={item.url}
+                                                    open={itemTerbuka}
+                                                    onOpenChange={(next) => ubahStatusGrup(kunciItem, next)}
+                                                    asChild
+                                                >
+                                                    <SidebarMenuItem className="relative">
+                                                        {childAktif && !itemTerbuka && (
+                                                            <span
+                                                                aria-hidden="true"
+                                                                className="absolute top-1.5 bottom-1.5 left-0 z-10 w-[3px] rounded-r-full"
+                                                                style={{ backgroundColor: accentColor }}
+                                                            />
+                                                        )}
+                                                        <CollapsibleTrigger asChild>
+                                                            <SidebarMenuButton
+                                                                type="button"
+                                                                tooltip={item.title}
+                                                                aria-expanded={itemTerbuka}
+                                                                className={cn(
+                                                                    'h-10 cursor-pointer rounded-md pl-3 text-sm font-medium',
+                                                                    childAktif
+                                                                        ? 'text-primary-hover hover:bg-sidebar-accent font-semibold'
+                                                                        : 'text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground',
+                                                                )}
+                                                            >
+                                                                {item.icon && <item.icon />}
+                                                                <span className="flex-1 truncate">{item.title}</span>
+                                                                <ChevronDown
+                                                                    className={cn(
+                                                                        'h-3.5 w-3.5 shrink-0 transition-transform duration-150',
+                                                                        !itemTerbuka && '-rotate-90',
+                                                                    )}
+                                                                    aria-hidden="true"
+                                                                />
+                                                            </SidebarMenuButton>
+                                                        </CollapsibleTrigger>
+
+                                                        <CollapsibleContent>
+                                                            <SidebarMenuSub>
+                                                                {subItems.map((sub) => {
+                                                                    const subAktif = normalisasiPath(sub.url) === urlAktifTerpanjang;
+                                                                    return (
+                                                                        <SidebarMenuSubItem key={sub.url} className="relative">
+                                                                            {subAktif && (
+                                                                                <span
+                                                                                    aria-hidden="true"
+                                                                                    className="absolute top-1.5 bottom-1.5 -left-2.5 z-10 w-[3px] rounded-r-full"
+                                                                                    style={{ backgroundColor: accentColor }}
+                                                                                />
+                                                                            )}
+                                                                            <SidebarMenuSubButton
+                                                                                asChild
+                                                                                isActive={subAktif}
+                                                                                className="h-9 text-sm"
+                                                                            >
+                                                                                <Link href={sub.url} prefetch>
+                                                                                    <span>{sub.title}</span>
+                                                                                </Link>
+                                                                            </SidebarMenuSubButton>
+                                                                        </SidebarMenuSubItem>
+                                                                    );
+                                                                })}
+                                                            </SidebarMenuSub>
+                                                        </CollapsibleContent>
+                                                    </SidebarMenuItem>
+                                                </Collapsible>
+                                            );
+                                        }
+
                                         return (
                                             <SidebarMenuItem key={item.url} className="relative">
                                                 {aktif && (

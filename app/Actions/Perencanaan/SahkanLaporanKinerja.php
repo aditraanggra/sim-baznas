@@ -156,7 +156,12 @@ class SahkanLaporanKinerja extends PerencanaanAction
 
             $kategori = KategoriDokumen::firstOrCreate(
                 ['kode' => 'LAP_KINERJA'],
-                ['nama' => 'Laporan Kinerja', 'urutan' => 4, 'aktif' => true],
+                [
+                    'nama' => 'Laporan Kinerja',
+                    'kelompok' => KategoriDokumen::KELOMPOK_LAPORAN_KINERJA,
+                    'urutan' => 3,
+                    'aktif' => true,
+                ],
             );
             $bidangPkpId = Bidang::where('kode', 'pkp')->value('id');
 

@@ -45,7 +45,7 @@ export default function AppSidebarLayout({ children, breadcrumbs = [] }: { child
             <AppSidebar />
             <AppContent variant="sidebar">
                 <AppSidebarHeader breadcrumbs={breadcrumbs} />
-                <main className="mx-auto w-full max-w-[1440px] flex-1">{children}</main>
+                <main className="mx-auto w-full min-w-0 max-w-[1440px] flex-1">{children}</main>
             </AppContent>
             <Toaster />
         </AppShell>

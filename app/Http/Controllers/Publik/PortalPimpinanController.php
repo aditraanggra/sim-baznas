@@ -61,11 +61,16 @@ class PortalPimpinanController extends Controller
         $arsip = null;
         if ($tautan->bolehArsip()) {
             $q = trim((string) $request->query('q', ''));
+            $kelompokSlug = trim((string) $request->query('kelompok', ''));
+            $metaKelompok = $kelompokSlug !== '' ? KategoriDokumen::dariSlug($kelompokSlug) : null;
             $kategoriId = $request->filled('kategori_id') ? (int) $request->query('kategori_id') : null;
             $tahunArsip = $request->filled('tahun_arsip') ? (int) $request->query('tahun_arsip') : null;
 
-            $daftarDokumen = DokumenArsip::query()
-                ->with(['kategori:id,kode,nama', 'bidang:id,nama', 'berkas:id,uuid,nama_asli,ukuran'])
+            if ($metaKelompok !== null && ! $metaKelompok['pakai_chip']) {
+                $kategoriId = null;
+            }
+
+            $baseArsipQuery = DokumenArsip::query()
                 ->where('status', DokumenArsip::STATUS_DISAHKAN)
                 ->when($q !== '', function ($query) use ($q): void {
                     $query->where(function ($sub) use ($q): void {
@@ -74,8 +79,57 @@ class PortalPimpinanController extends Controller
                             ->orWhere('ringkasan', 'ilike', "%{$q}%");
                     });
                 })
+                ->when($tahunArsip !== null, fn ($query) => $query->where('tahun', $tahunArsip));
+
+            $totalSemuaKelompok = (int) (clone $baseArsipQuery)->count();
+            $hitunganPerKelompok = (clone $baseArsipQuery)
+                ->join('kategori_dokumen', 'kategori_dokumen.id', '=', 'dokumen_arsip.kategori_dokumen_id')
+                ->selectRaw('kategori_dokumen.kelompok as kelompok_kode, COUNT(*) as jumlah')
+                ->groupBy('kategori_dokumen.kelompok')
+                ->pluck('jumlah', 'kelompok_kode');
+
+            $daftarKelompok = collect(KategoriDokumen::definisiKelompok())
+                ->map(fn (array $item) => [
+                    'kode' => $item['kode'],
+                    'slug' => $item['slug'],
+                    'nama' => $item['nama'],
+                    'pakai_chip' => $item['pakai_chip'],
+                    'jumlah' => (int) ($hitunganPerKelompok[$item['kode']] ?? 0),
+                ])
+                ->values()
+                ->all();
+
+            $kategoriRegulasi = KategoriDokumen::query()
+                ->where('aktif', true)
+                ->where('kelompok', KategoriDokumen::KELOMPOK_REGULASI)
+                ->orderBy('urutan')
+                ->orderBy('id')
+                ->get(['id', 'kode', 'nama']);
+
+            $hitunganRegulasi = (clone $baseArsipQuery)
+                ->whereHas('kategori', fn ($query) => $query->where('kelompok', KategoriDokumen::KELOMPOK_REGULASI))
+                ->selectRaw('kategori_dokumen_id, COUNT(*) as jumlah')
+                ->groupBy('kategori_dokumen_id')
+                ->pluck('jumlah', 'kategori_dokumen_id');
+
+            $totalRegulasi = (int) ($hitunganPerKelompok[KategoriDokumen::KELOMPOK_REGULASI] ?? 0);
+            $chipRegulasi = $kategoriRegulasi
+                ->map(fn (KategoriDokumen $k) => [
+                    'id' => $k->id,
+                    'kode' => $k->kode,
+                    'nama' => $k->nama,
+                    'jumlah' => (int) ($hitunganRegulasi[$k->id] ?? 0),
+                ])
+                ->values()
+                ->all();
+
+            $daftarDokumen = (clone $baseArsipQuery)
+                ->with(['kategori:id,kode,nama,kelompok', 'bidang:id,nama', 'berkas:id,uuid,nama_asli,ukuran'])
+                ->when(
+                    $metaKelompok !== null,
+                    fn ($query) => $query->whereHas('kategori', fn ($sub) => $sub->where('kelompok', $metaKelompok['kode'])),
+                )
                 ->when($kategoriId !== null, fn ($query) => $query->where('kategori_dokumen_id', $kategoriId))
-                ->when($tahunArsip !== null, fn ($query) => $query->where('tahun', $tahunArsip))
                 ->orderByDesc('tahun')
                 ->orderByDesc('tanggal_pengesahan')
                 ->orderByDesc('id')
@@ -91,6 +145,7 @@ class PortalPimpinanController extends Controller
                     'ringkasan' => $d->ringkasan,
                     'kategori' => $d->kategori?->nama,
                     'kategori_id' => $d->kategori_dokumen_id,
+                    'kelompok' => $d->kategori?->kelompok,
                     'bidang' => $d->bidang?->nama,
                     'ukuran' => $d->berkas?->ukuran ?? 0,
                     'nama_berkas' => $d->berkas?->nama_asli ?? 'dokumen.pdf',
@@ -110,10 +165,15 @@ class PortalPimpinanController extends Controller
             $arsip = [
                 'filter' => [
                     'q' => $q,
+                    'kelompok' => $metaKelompok ? $metaKelompok['slug'] : '',
                     'kategori_id' => $kategoriId,
                     'tahun_arsip' => $tahunArsip,
                 ],
-                'daftar_kategori' => KategoriDokumen::where('aktif', true)->orderBy('urutan')->get(['id', 'kode', 'nama']),
+                'daftar_kategori' => KategoriDokumen::where('aktif', true)->orderBy('urutan')->get(['id', 'kode', 'nama', 'kelompok']),
+                'daftar_kelompok' => $daftarKelompok,
+                'total_semua_kelompok' => $totalSemuaKelompok,
+                'chip_regulasi' => $chipRegulasi,
+                'total_regulasi' => $totalRegulasi,
                 'daftar_tahun' => $tahunTersedia,
                 'dokumen' => $daftarDokumen,
             ];

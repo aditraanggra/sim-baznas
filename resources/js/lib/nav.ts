@@ -1,8 +1,13 @@
-import { type NavGroup } from '@/types';
+import { type NavGroup, type NavItem } from '@/types';
 import {
     Archive,
+    ArrowLeftRight,
+    Banknote,
+    BookCheck,
     BookOpen,
+    BookText,
     Building2,
+    CalendarRange,
     CheckSquare,
     Coins,
     Database,
@@ -13,11 +18,15 @@ import {
     Gauge,
     Inbox,
     KeyRound,
+    Landmark,
     LayoutGrid,
+    ListTree,
     Mail,
     Package,
     PlusCircle,
+    Printer,
     Receipt,
+    Scale,
     ScrollText,
     Send,
     ShieldCheck,
@@ -41,8 +50,27 @@ export const PERAN_LIHAT_RKAT_DAN_SALDO = new Set([
     'kabag_sau',
 ]);
 
+export const PERAN_LIHAT_KEUANGAN = new Set([
+    'keuangan',
+    'kabag_pkp',
+    'perencanaan',
+    'waka_3',
+    'ketua',
+    'admin',
+    'waka_1',
+    'waka_2',
+    'waka_4',
+    'kabag_pengumpulan',
+    'kabag_pendis_pendag',
+    'kabag_sau',
+]);
+
 export function bolehLihatRkatDanSaldo(peran: string[]): boolean {
     return peran.some((p) => PERAN_LIHAT_RKAT_DAN_SALDO.has(p));
+}
+
+export function bolehLihatKeuangan(peran: string[]): boolean {
+    return peran.some((p) => PERAN_LIHAT_KEUANGAN.has(p));
 }
 
 export const BIDANG_META: Record<string, { kode: string; nama: string; warna: string; url: string }> = {
@@ -52,6 +80,21 @@ export const BIDANG_META: Record<string, { kode: string; nama: string; warna: st
     pkp: { kode: 'pkp', nama: 'Perencanaan, Keuangan dan Pelaporan', warna: '#5B21B6', url: '/pkp' },
     pengaturan: { kode: 'pengaturan', nama: 'Administrasi Sistem', warna: '#259148', url: '/pengaturan/pengguna' },
 };
+
+export function buatMenuArsipDokumen(bidang: 'pengumpulan' | 'distribusi' | 'umum' | 'pkp'): NavItem {
+    return {
+        title: 'Arsip Dokumen',
+        url: `/${bidang}/arsip`,
+        icon: Archive,
+        children: [
+            { title: 'RENSTRA', url: `/${bidang}/arsip/renstra` },
+            { title: 'RKAT', url: `/${bidang}/arsip/rkat` },
+            { title: 'Laporan Kinerja', url: `/${bidang}/arsip/laporan-kinerja` },
+            { title: 'Laporan Keuangan', url: `/${bidang}/arsip/laporan-keuangan` },
+            { title: 'Regulasi', url: `/${bidang}/arsip/regulasi` },
+        ],
+    };
+}
 
 export const navPerBidang: Record<string, NavGroup[]> = {
     pengumpulan: [
@@ -75,6 +118,7 @@ export const navPerBidang: Record<string, NavGroup[]> = {
             items: [
                 { title: 'Berita Acara Harian', url: '/pengumpulan/berita-acara', icon: FileCheck },
                 { title: 'Laporan Penerimaan', url: '/pengumpulan/laporan', icon: FileSpreadsheet },
+                buatMenuArsipDokumen('pengumpulan'),
             ],
         },
     ],
@@ -101,6 +145,7 @@ export const navPerBidang: Record<string, NavGroup[]> = {
             items: [
                 { title: 'Berita Acara Harian', url: '/distribusi/berita-acara', icon: FileCheck },
                 { title: 'Laporan Pendistribusian', url: '/distribusi/laporan', icon: FileSpreadsheet },
+                buatMenuArsipDokumen('distribusi'),
             ],
         },
     ],
@@ -123,6 +168,7 @@ export const navPerBidang: Record<string, NavGroup[]> = {
                 { title: 'Surat Keluar', url: '/umum/surat/keluar', icon: Send },
                 { title: 'Arsip & Agenda Surat', url: '/umum/surat/arsip', icon: Archive },
                 { title: 'Templat & Jenis Surat', url: '/umum/surat/template', icon: FileText },
+                buatMenuArsipDokumen('umum'),
             ],
         },
         {
@@ -146,14 +192,31 @@ export const navPerBidang: Record<string, NavGroup[]> = {
             title: 'Evaluasi & Pelaporan',
             items: [
                 { title: 'RKAT vs Realisasi', url: '/pkp/realisasi', icon: FileSpreadsheet },
+                { title: 'Plotting (Pengendalian)', url: '/pkp/plotting', icon: CalendarRange },
                 { title: 'Laporan Kinerja', url: '/pkp/kinerja', icon: Gauge },
-                { title: 'Arsip Dokumen', url: '/pkp/arsip', icon: Archive },
+                buatMenuArsipDokumen('pkp'),
                 { title: 'Laporan Setoran UPZ', url: '/pkp/laporan-setoran-upz', icon: Coins },
             ],
         },
         {
             title: 'Keuangan',
-            items: [{ title: 'Keuangan', url: '/pkp/keuangan', icon: Wallet }],
+            items: [
+                { title: 'Dasbor Keuangan', url: '/pkp/keuangan', icon: Wallet },
+                { title: 'Bagan Akun (COA)', url: '/pkp/keuangan/coa', icon: ListTree },
+                { title: 'Buku Kas Umum (BKU)', url: '/pkp/keuangan/bku', icon: BookText },
+                { title: 'Pengeluaran Kas', url: '/pkp/keuangan/pengeluaran', icon: ArrowLeftRight },
+                { title: 'Cash Opname', url: '/pkp/keuangan/cash-opname', icon: Banknote },
+                { title: 'Jurnal Umum', url: '/pkp/keuangan/jurnal', icon: BookCheck },
+                { title: 'Buku Besar & Neraca Saldo', url: '/pkp/keuangan/buku-besar', icon: Scale },
+                { title: 'Laporan PSAK 109', url: '/pkp/keuangan/laporan', icon: FileCheck },
+            ],
+        },
+        {
+            title: 'Posisi Keuangan',
+            items: [
+                { title: 'Format Cetak', url: '/pkp/keuangan/posisi-keuangan/format-cetak', icon: Printer },
+                { title: 'Saldo Rekening', url: '/pkp/keuangan/posisi-keuangan/saldo-rekening', icon: Landmark },
+            ],
         },
     ],
 };

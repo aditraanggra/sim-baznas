@@ -6,7 +6,9 @@ use App\Http\Controllers\Pengumpulan\DasborPengumpulanController;
 use App\Http\Controllers\Pengumpulan\LaporanPenerimaanController;
 use App\Http\Controllers\Pengumpulan\MuzakkiController;
 use App\Http\Controllers\Pengumpulan\PenerimaanController;
+use App\Http\Controllers\Pkp\ArsipDokumenController;
 use App\Http\Controllers\RkatBidangController;
+use App\Models\KategoriDokumen;
 use Illuminate\Support\Facades\Route;
 
 Route::middleware(['auth', 'bidang:pengumpulan,view'])
@@ -86,4 +88,16 @@ Route::middleware(['auth', 'bidang:pengumpulan,view'])
         Route::get('laporan/excel', [LaporanPenerimaanController::class, 'excel'])
             ->middleware('bidang:pengumpulan,export')
             ->name('laporan.excel');
+
+        Route::get('arsip', [ArsipDokumenController::class, 'redirectDefault'])
+            ->defaults('bidang', 'pengumpulan')
+            ->name('arsip.index');
+        Route::get('arsip/{dokumen}/berkas', [ArsipDokumenController::class, 'berkas'])
+            ->whereNumber('dokumen')
+            ->defaults('bidang', 'pengumpulan')
+            ->name('arsip.berkas');
+        Route::get('arsip/{kelompok}', [ArsipDokumenController::class, 'index'])
+            ->whereIn('kelompok', KategoriDokumen::slugKelompokValid())
+            ->defaults('bidang', 'pengumpulan')
+            ->name('arsip.kelompok');
     });

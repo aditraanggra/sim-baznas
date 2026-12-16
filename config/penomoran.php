@@ -19,6 +19,12 @@ return [
         'mustahik' => 'MST',
         'pemohon' => 'PMH',
         'upz' => 'UPZ',
+        'pengeluaran_kas' => 'KKL',
+        'cash_opname' => 'OPN',
+        'jurnal' => 'JRN',
+        'jurnal_balik' => 'JRB',
+        'saldo_awal' => 'JSA',
+        'laporan_keuangan' => 'LKE',
     ],
 
     // Format nomor dapat diganti sewaktu-waktu tanpa mengubah kode Action atau database (K15).
@@ -39,6 +45,12 @@ return [
         'mustahik' => 'MST-{tahun}-{urut:5}',
         'pemohon' => 'PMH-{tahun}-{urut:5}',
         'upz' => 'UPZ-{tahun}-{urut:4}',
+        'pengeluaran_kas' => 'KKL/{lembaga}/{tahun}/{romawi_bulan}/{urut:4}',
+        'cash_opname' => 'OPN/{lembaga}/{tahun}/{romawi_bulan}/{urut:4}',
+        'jurnal' => 'JRN/{lembaga}/{tahun}/{romawi_bulan}/{urut:5}',
+        'jurnal_balik' => 'JRB/{lembaga}/{tahun}/{romawi_bulan}/{urut:4}',
+        'saldo_awal' => 'JSA/{lembaga}/{tahun}/{urut:3}',
+        'laporan_keuangan' => '{urut:4}/{jenis}/{lembaga}/{romawi_bulan}/{tahun}',
         'default' => '{jenis}/{lembaga}/{tahun}/{romawi_bulan}/{urut:4}',
     ],
 ];

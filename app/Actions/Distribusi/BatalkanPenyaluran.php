@@ -6,6 +6,7 @@ use App\Actions\Action;
 use App\Models\BeritaAcaraPenyaluran;
 use App\Models\Concerns\MencatatAudit;
 use App\Models\Penyaluran;
+use App\Services\Keuangan\GeneratorJurnalService;
 use App\Services\MakerChecker;
 use App\Services\PenomoranService;
 use Illuminate\Support\Facades\Auth;
@@ -62,6 +63,8 @@ class BatalkanPenyaluran extends Action
                 ['status' => 'batal', 'alasan_batal' => $tervalidasi['alasan']],
                 $tervalidasi['alasan'],
             );
+
+            app(GeneratorJurnalService::class)->tanganiPembatalanSumber('penyaluran', $penyaluran->id, $tervalidasi['alasan']);
 
             // Q-06: bila masuk Berita Acara final, tandai BA lama digantikan dan terbitkan BA Revisi.
             if ($baLamaId !== null) {

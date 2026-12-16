@@ -21,11 +21,20 @@ function angkaKeKata(n: number): string {
     return `${angkaKeKata(Math.floor(n / 1_000_000_000_000))} triliun${n % 1_000_000_000_000 ? ` ${angkaKeKata(n % 1_000_000_000_000)}` : ''}`;
 }
 
+function formatNilaiRupiahInput(nilai: number): string {
+    if (nilai < 0) {
+        return `-${formatAngka(Math.abs(nilai))}`;
+    }
+
+    return formatAngka(nilai);
+}
+
 export interface InputRupiahProps {
     id?: string;
     label?: string;
     value: number | null;
     onChange: (nilai: number) => void;
+    allowNegative?: boolean;
     required?: boolean;
     disabled?: boolean;
     error?: string;
@@ -40,6 +49,7 @@ export function InputRupiah({
     label,
     value,
     onChange,
+    allowNegative = false,
     required = false,
     disabled = false,
     error,
@@ -50,16 +60,39 @@ export function InputRupiah({
 }: InputRupiahProps) {
     const generatedId = React.useId();
     const inputId = id ?? generatedId;
-    const nilaiTerformat = value === null || value === undefined ? '' : formatAngka(value);
+    const [sedangFokus, setSedangFokus] = React.useState(false);
+    const [tandaMinusSementara, setTandaMinusSementara] = React.useState(false);
+
+    const nilaiTerformat = React.useMemo(() => {
+        if (value === null || value === undefined) {
+            return tandaMinusSementara ? '-' : '';
+        }
+        if (value === 0) {
+            if (sedangFokus) {
+                return tandaMinusSementara ? '-' : '';
+            }
+            return '0';
+        }
+        return formatNilaiRupiahInput(value);
+    }, [value, sedangFokus, tandaMinusSementara]);
 
     const tanganiUbah = (e: React.ChangeEvent<HTMLInputElement>) => {
-        const hanyaDigit = e.target.value.replace(/\D+/g, '');
+        const raw = e.target.value;
+        const inginNegatif = allowNegative && /^[-−]/.test(raw.trim());
+        const hanyaDigit = raw.replace(/\D+/g, '').slice(0, 15);
         if (hanyaDigit === '') {
+            setTandaMinusSementara(inginNegatif);
             onChange(0);
             return;
         }
-        const angka = Number.parseInt(hanyaDigit, 10);
-        onChange(Number.isNaN(angka) ? 0 : angka);
+        const angkaAbs = Number.parseInt(hanyaDigit, 10);
+        if (Number.isNaN(angkaAbs) || angkaAbs === 0) {
+            setTandaMinusSementara(inginNegatif);
+            onChange(0);
+            return;
+        }
+        setTandaMinusSementara(false);
+        onChange(inginNegatif ? -angkaAbs : angkaAbs);
     };
 
     return (
@@ -79,6 +112,11 @@ export function InputRupiah({
                     inputMode="numeric"
                     value={nilaiTerformat}
                     onChange={tanganiUbah}
+                    onFocus={() => setSedangFokus(true)}
+                    onBlur={() => {
+                        setSedangFokus(false);
+                        setTandaMinusSementara(false);
+                    }}
                     placeholder={placeholder}
                     disabled={disabled}
                     aria-invalid={Boolean(error)}

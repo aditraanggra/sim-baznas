@@ -26,6 +26,8 @@ class RekeningBank extends Model
     protected function casts(): array
     {
         return [
+            'jenis_dana_id' => 'integer',
+            'coa_id' => 'integer',
             'aktif' => 'boolean',
         ];
     }
@@ -33,5 +35,10 @@ class RekeningBank extends Model
     public function jenisDana(): BelongsTo
     {
         return $this->belongsTo(JenisDana::class, 'jenis_dana_id');
+    }
+
+    public function coa(): BelongsTo
+    {
+        return $this->belongsTo(Coa::class, 'coa_id');
     }
 }

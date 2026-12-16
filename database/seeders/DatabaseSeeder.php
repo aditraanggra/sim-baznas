@@ -22,6 +22,8 @@ class DatabaseSeeder extends Seeder
             AdministrasiSeeder::class,
             AsetMasterSeeder::class,
             KategoriDokumenSeeder::class,
+            CoaPsak109Seeder::class,
+            TemplateJurnalSeeder::class,
         ]);
     }
 }

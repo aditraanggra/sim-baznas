@@ -7,6 +7,7 @@ use App\Models\BeritaAcaraPenerimaan;
 use App\Models\Concerns\MencatatAudit;
 use App\Models\PembatalanPenerimaan;
 use App\Models\Penerimaan;
+use App\Services\Keuangan\GeneratorJurnalService;
 use App\Services\MakerChecker;
 use App\Services\NotifikasiService;
 use App\Services\PenomoranService;
@@ -83,6 +84,8 @@ class SetujuiPembatalanPenerimaan extends Action
                     ['status' => 'batal'],
                     $pembatalan->alasan,
                 );
+
+                app(GeneratorJurnalService::class)->tanganiPembatalanSumber('penerimaan', $penerimaan->id, $pembatalan->alasan);
 
                 // Q-06: bila masuk ke Berita Acara final, terbitkan Berita Acara Revisi bernomor baru.
                 if ($baLamaId !== null) {

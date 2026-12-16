@@ -7,6 +7,7 @@ use App\Models\BeritaAcaraPenerimaan;
 use App\Models\Concerns\MencatatAudit;
 use App\Models\Kwitansi;
 use App\Models\Penerimaan;
+use App\Services\Keuangan\GeneratorJurnalService;
 use App\Services\PenomoranService;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -85,6 +86,8 @@ class FinalkanPenerimaan extends Action
                     'total' => $penerimaan->totalRupiah(),
                 ],
             );
+
+            app(GeneratorJurnalService::class)->buatUntukPenerimaan($penerimaan);
 
             return $penerimaan->fresh(['muzakki', 'upz', 'metodeBayar', 'rekening', 'items.sumberDana.jenisDana', 'kwitansi']);
         });

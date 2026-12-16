@@ -21,6 +21,9 @@ class SumberDana extends Model
         'jenis_dana_id',
         'dana_kelompok_id',
         'terikat',
+        'coa_penerimaan_id',
+        'coa_penyaluran_id',
+        'coa_hak_amil_id',
         'aktif',
         'created_by',
     ];
@@ -28,7 +31,12 @@ class SumberDana extends Model
     protected function casts(): array
     {
         return [
+            'jenis_dana_id' => 'integer',
+            'dana_kelompok_id' => 'integer',
             'terikat' => 'boolean',
+            'coa_penerimaan_id' => 'integer',
+            'coa_penyaluran_id' => 'integer',
+            'coa_hak_amil_id' => 'integer',
             'aktif' => 'boolean',
         ];
     }
@@ -41,6 +49,21 @@ class SumberDana extends Model
     public function danaKelompok(): BelongsTo
     {
         return $this->belongsTo(DanaKelompok::class, 'dana_kelompok_id');
+    }
+
+    public function coaPenerimaan(): BelongsTo
+    {
+        return $this->belongsTo(Coa::class, 'coa_penerimaan_id');
+    }
+
+    public function coaPenyaluran(): BelongsTo
+    {
+        return $this->belongsTo(Coa::class, 'coa_penyaluran_id');
+    }
+
+    public function coaHakAmil(): BelongsTo
+    {
+        return $this->belongsTo(Coa::class, 'coa_hak_amil_id');
     }
 
     public function pengaturanSaldo(): HasOne
