@@ -13,8 +13,8 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import AppLayout from '@/layouts/app-layout';
-import { type BreadcrumbItem } from '@/types';
-import { Head, Link, router } from '@inertiajs/react';
+import { type BreadcrumbItem, type SharedData } from '@/types';
+import { Head, Link, router, usePage } from '@inertiajs/react';
 import { ArrowLeft, Ban, CheckCircle2, FileDown, FileText, Pencil, Send } from 'lucide-react';
 import * as React from 'react';
 
@@ -38,6 +38,21 @@ interface Props {
         coa_lawan: string;
         pos_anggaran: string | null;
         aset: string | null;
+        permohonan: {
+            id: number;
+            nomor: string;
+            status_kode: string;
+            status_label: string;
+            mustahik: string;
+            program: string;
+            adalah_dicairkan: boolean;
+        } | null;
+        tambahan_dana?: {
+            id: number;
+            urutan: number;
+            alasan: string;
+            status: string;
+        } | null;
         jumlah: number;
         catatan: string | null;
         berkas_bukti: { nama: string; url: string } | null;
@@ -53,6 +68,7 @@ interface Props {
     };
     akses: {
         boleh_kelola: boolean;
+        boleh_finalkan_penyaluran: boolean;
         boleh_setujui: boolean;
         boleh_batal: boolean;
     };
@@ -66,6 +82,7 @@ const LABEL_STATUS: Record<string, string> = {
 };
 
 export default function PengeluaranShow({ pengeluaran, akses }: Props) {
+    const akuntansiAktif = Boolean(usePage<SharedData>().props.fitur?.akuntansi_psak109);
     const breadcrumbs: BreadcrumbItem[] = [
         { title: 'PKP', href: '/pkp' },
         { title: 'Keuangan', href: '/pkp/keuangan' },
@@ -82,6 +99,14 @@ export default function PengeluaranShow({ pengeluaran, akses }: Props) {
     const ajukanPersetujuan = () => {
         setSedangProses(true);
         router.post(`/pkp/keuangan/pengeluaran/${pengeluaran.id}/ajukan`, {}, {
+            preserveScroll: true,
+            onFinish: () => setSedangProses(false),
+        });
+    };
+
+    const finalkanPenyaluran = () => {
+        setSedangProses(true);
+        router.post(`/pkp/keuangan/pengeluaran/${pengeluaran.id}/finalkan-penyaluran`, {}, {
             preserveScroll: true,
             onFinish: () => setSedangProses(false),
         });
@@ -140,18 +165,26 @@ export default function PengeluaranShow({ pengeluaran, akses }: Props) {
                             </Button>
 
                             {pengeluaran.status === 'draft' && akses.boleh_kelola && (
-                                <>
-                                    <Button asChild variant="outline" className="h-9 gap-1.5">
-                                        <Link href={`/pkp/keuangan/pengeluaran/${pengeluaran.id}/ubah`}>
-                                            <Pencil className="h-4 w-4" aria-hidden="true" />
-                                            <span>Ubah</span>
-                                        </Link>
-                                    </Button>
-                                    <Button type="button" className="h-9 gap-1.5" disabled={sedangProses} onClick={ajukanPersetujuan}>
-                                        <Send className="h-4 w-4" aria-hidden="true" />
-                                        <span>Ajukan Persetujuan</span>
-                                    </Button>
-                                </>
+                                <Button asChild variant="outline" className="h-9 gap-1.5">
+                                    <Link href={`/pkp/keuangan/pengeluaran/${pengeluaran.id}/ubah`}>
+                                        <Pencil className="h-4 w-4" aria-hidden="true" />
+                                        <span>Ubah</span>
+                                    </Link>
+                                </Button>
+                            )}
+
+                            {pengeluaran.status === 'draft' && akses.boleh_kelola && !akses.boleh_finalkan_penyaluran && (
+                                <Button type="button" className="h-9 gap-1.5" disabled={sedangProses} onClick={ajukanPersetujuan}>
+                                    <Send className="h-4 w-4" aria-hidden="true" />
+                                    <span>Ajukan Persetujuan</span>
+                                </Button>
+                            )}
+
+                            {akses.boleh_finalkan_penyaluran && (
+                                <Button type="button" className="h-9 gap-1.5" disabled={sedangProses} onClick={finalkanPenyaluran}>
+                                    <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
+                                    <span>Finalkan &amp; Serahkan Dana</span>
+                                </Button>
                             )}
 
                             {(pengeluaran.status === 'draft' || pengeluaran.status === 'menunggu_persetujuan') && akses.boleh_setujui && (
@@ -203,14 +236,18 @@ export default function PengeluaranShow({ pengeluaran, akses }: Props) {
                                 {pengeluaran.sumber_dana ? ` (${pengeluaran.sumber_dana})` : ''}
                             </dd>
                         </div>
-                        <div>
-                            <dt className="text-muted-foreground text-xs">Akun COA Kas / Bank Keluar</dt>
-                            <dd className="text-foreground mt-0.5 font-medium">{pengeluaran.coa_kas}</dd>
-                        </div>
-                        <div>
-                            <dt className="text-muted-foreground text-xs">Akun COA Lawan / Tujuan</dt>
-                            <dd className="text-foreground mt-0.5 font-medium">{pengeluaran.coa_lawan}</dd>
-                        </div>
+                        {akuntansiAktif && (
+                            <>
+                                <div>
+                                    <dt className="text-muted-foreground text-xs">Akun COA Kas / Bank Keluar</dt>
+                                    <dd className="text-foreground mt-0.5 font-medium">{pengeluaran.coa_kas}</dd>
+                                </div>
+                                <div>
+                                    <dt className="text-muted-foreground text-xs">Akun COA Lawan / Tujuan</dt>
+                                    <dd className="text-foreground mt-0.5 font-medium">{pengeluaran.coa_lawan}</dd>
+                                </div>
+                            </>
+                        )}
                         <div>
                             <dt className="text-muted-foreground text-xs">Metode &amp; Rekening Sumber</dt>
                             <dd className="text-foreground mt-0.5 font-medium">
@@ -233,6 +270,29 @@ export default function PengeluaranShow({ pengeluaran, akses }: Props) {
                             <div>
                                 <dt className="text-muted-foreground text-xs">Tautan Aset</dt>
                                 <dd className="text-foreground mt-0.5 font-medium">{pengeluaran.aset}</dd>
+                            </div>
+                        )}
+                        {pengeluaran.permohonan && (
+                            <div className="sm:col-span-2">
+                                <dt className="text-muted-foreground text-xs">Permohonan Bantuan Terkait</dt>
+                                <dd className="text-foreground mt-0.5 flex flex-wrap items-center gap-2 font-medium">
+                                    <Link href={`/distribusi/permohonan/${pengeluaran.permohonan.id}`} className="text-primary font-mono hover:underline">
+                                        {pengeluaran.permohonan.nomor}
+                                    </Link>
+                                    <span>· {pengeluaran.permohonan.mustahik} ({pengeluaran.permohonan.program})</span>
+                                    <StatusBadge status={pengeluaran.permohonan.status_kode} label={pengeluaran.permohonan.status_label} />
+                                    {pengeluaran.tambahan_dana && (
+                                        <StatusBadge
+                                            status="info"
+                                            label={`Tambahan Dana (Adendum ke-${pengeluaran.tambahan_dana.urutan})`}
+                                        />
+                                    )}
+                                </dd>
+                                {pengeluaran.tambahan_dana && (
+                                    <dd className="text-muted-foreground mt-1 text-xs">
+                                        Alasan tambahan: {pengeluaran.tambahan_dana.alasan}
+                                    </dd>
+                                )}
                             </div>
                         )}
                         <div className="sm:col-span-2">
@@ -302,6 +362,10 @@ export default function PengeluaranShow({ pengeluaran, akses }: Props) {
                         <AlertDialogDescription>
                             Status transaksi akan diubah menjadi Dibatalkan dan dikeluarkan dari BKU serta realisasi RKAT. Data tidak dihapus demi
                             jejak audit.
+                            {pengeluaran.permohonan?.status_kode === 'dana_tersedia' &&
+                                (pengeluaran.tambahan_dana
+                                    ? ` Pembatalan Pengeluaran Kas Tambahan ini mengembalikan status Adendum ke-${pengeluaran.tambahan_dana.urutan} menjadi Menunggu Penyerahan Keuangan (permohonan tetap berada di Tahap 7).`
+                                    : ' Karena transaksi ini sudah memindahkan permohonan ke Tahap 7, pembatalan akan otomatis mengembalikan permohonan ke Tahap 6 (Proses Staff & Keuangan).')}
                         </AlertDialogDescription>
                     </AlertDialogHeader>
 

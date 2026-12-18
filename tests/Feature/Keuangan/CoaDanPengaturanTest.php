@@ -26,6 +26,8 @@ use PhpOffice\PhpSpreadsheet\Spreadsheet;
 use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
 
 beforeEach(function () {
+    config()->set('sisfozis.fitur.akuntansi_psak109', true);
+
     $this->seed([
         PeranSeeder::class,
         BidangSeeder::class,

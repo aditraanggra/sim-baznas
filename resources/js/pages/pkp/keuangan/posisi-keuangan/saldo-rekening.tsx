@@ -20,7 +20,7 @@ import { labelStatusUmum } from '@/lib/rkat-label';
 import { cn } from '@/lib/utils';
 import { type BreadcrumbItem } from '@/types';
 import { Head, Link, router } from '@inertiajs/react';
-import { AlertTriangle, Archive, CheckCircle2, Lock, Plus, Printer, Save, Trash2, Unlock } from 'lucide-react';
+import { AlertTriangle, Archive, ArrowDownToLine, CheckCircle2, Lock, Plus, Printer, Save, Trash2, Unlock } from 'lucide-react';
 import * as React from 'react';
 
 const breadcrumbs: BreadcrumbItem[] = [
@@ -67,11 +67,26 @@ interface LaporanDetail {
     alasan_buka_kunci: string | null;
 }
 
+interface RekapRekeningCutoff {
+    tanggal_cutoff: string;
+    total_kas_bank: number;
+    rincian_bank: {
+        rekening_bank_id: number;
+        bank: string;
+        no_rekening: string;
+        atas_nama: string;
+        jenis_dana: string | null;
+        saldo_akhir: number;
+        belum_mulai: boolean;
+    }[];
+}
+
 interface Props {
     daftar_laporan: DaftarLaporanItem[];
     laporan_terpilih: LaporanDetail | null;
     tampilkan_arsip: boolean;
     mode_buat_baru: boolean;
+    rekap_rekening_cutoff?: RekapRekeningCutoff | null;
     template_baru: {
         tanggal_periode: string;
         tanggal_cutoff: string;
@@ -127,6 +142,7 @@ export default function SaldoRekeningPage({
     laporan_terpilih,
     tampilkan_arsip,
     mode_buat_baru,
+    rekap_rekening_cutoff = null,
     template_baru,
     saran_saldo_awal,
     hak_akses,
@@ -140,12 +156,35 @@ export default function SaldoRekeningPage({
     const [dialogBukaKunci, setDialogBukaKunci] = React.useState(false);
     const [alasanBukaKunci, setAlasanBukaKunci] = React.useState('');
     const [dialogArsip, setDialogArsip] = React.useState(false);
+    const [rekapCutoff, setRekapCutoff] = React.useState<RekapRekeningCutoff | null>(rekap_rekening_cutoff);
+    const [memuatRekap, setMemuatRekap] = React.useState(false);
 
     React.useEffect(() => {
         setForm(stateAwalForm(mode_buat_baru ? null : laporan_terpilih, template_baru));
         setKotor(false);
         setErrorPesan(null);
-    }, [laporan_terpilih, mode_buat_baru, template_baru]);
+        setRekapCutoff(rekap_rekening_cutoff);
+    }, [laporan_terpilih, mode_buat_baru, template_baru, rekap_rekening_cutoff]);
+
+    React.useEffect(() => {
+        if (!form.tanggal_cutoff) return;
+        if (rekapCutoff?.tanggal_cutoff === form.tanggal_cutoff) return;
+
+        const controller = new AbortController();
+        setMemuatRekap(true);
+        fetch(`${route('pkp.keuangan.rekap-rekening.saldo-cutoff')}?tanggal=${encodeURIComponent(form.tanggal_cutoff)}`, {
+            headers: { Accept: 'application/json' },
+            signal: controller.signal,
+        })
+            .then((res) => (res.ok ? res.json() : null))
+            .then((data: RekapRekeningCutoff | null) => {
+                if (data) setRekapCutoff(data);
+            })
+            .catch(() => {})
+            .finally(() => setMemuatRekap(false));
+
+        return () => controller.abort();
+    }, [form.tanggal_cutoff, rekapCutoff?.tanggal_cutoff]);
 
     const statusDokumen = mode_buat_baru ? 'draft' : (laporan_terpilih?.status ?? 'draft');
     const bisaEdit = hak_akses.kelola && statusDokumen === 'draft';
@@ -608,11 +647,28 @@ export default function SaldoRekeningPage({
 
                         {/* D. Saldo Rekening & Kas Tunai */}
                         <section className="bg-card border-border rounded-2xl border p-5 shadow-sm">
-                            <div className="mb-3">
-                                <h2 className="text-foreground text-base font-semibold">D. Saldo Rekening Bank & Kas Tunai</h2>
-                                <p className="text-muted-foreground text-xs">
-                                    Isi saldo Kas Bank (Saldo Rekening) dan Kas Tunai yang akan ditampilkan pada Seksi D Format Cetak.
-                                </p>
+                            <div className="mb-3 flex flex-wrap items-start justify-between gap-2">
+                                <div>
+                                    <h2 className="text-foreground text-base font-semibold">D. Saldo Rekening Bank & Kas Tunai</h2>
+                                    <p className="text-muted-foreground text-xs">
+                                        Isi saldo Kas Bank (Saldo Rekening) dan Kas Tunai yang akan ditampilkan pada Seksi D Format Cetak.
+                                    </p>
+                                </div>
+                                {bisaEdit && rekapCutoff && (
+                                    <Button
+                                        type="button"
+                                        variant="outline"
+                                        size="sm"
+                                        disabled={memuatRekap}
+                                        className="h-8 gap-1.5 text-xs"
+                                        onClick={() => perbaruiForm((p) => ({ ...p, kas_bank: rekapCutoff.total_kas_bank }))}
+                                    >
+                                        <ArrowDownToLine className="h-3.5 w-3.5" aria-hidden="true" />
+                                        <span>
+                                            Ambil dari Rekap Rekening ({formatRupiah(rekapCutoff.total_kas_bank)})
+                                        </span>
+                                    </Button>
+                                )}
                             </div>
 
                             <div className="grid gap-4 sm:grid-cols-2">
@@ -633,6 +689,45 @@ export default function SaldoRekeningPage({
                                     onChange={(val) => perbaruiForm((p) => ({ ...p, kas_tunai: val }))}
                                 />
                             </div>
+
+                            {rekapCutoff && rekapCutoff.rincian_bank.length > 0 && (
+                                <div className="bg-surface-subtle border-border mt-4 space-y-2 rounded-xl border p-3.5 text-xs">
+                                    <div className="flex flex-wrap items-center justify-between gap-2">
+                                        <span className="text-foreground font-semibold">
+                                            Pratinjau Saldo Akhir per Bank (Rekap Rekening s.d. {rekapCutoff.tanggal_cutoff})
+                                        </span>
+                                        <Link
+                                            href={route('pkp.keuangan.rekap-rekening.index')}
+                                            className="text-primary font-medium hover:underline"
+                                        >
+                                            Buka Rekap Transaksi Rekening
+                                        </Link>
+                                    </div>
+                                    <div className="grid gap-1.5 sm:grid-cols-2">
+                                        {rekapCutoff.rincian_bank.map((b) => (
+                                            <div
+                                                key={b.rekening_bank_id}
+                                                className="bg-card border-border flex items-center justify-between gap-2 rounded-lg border px-2.5 py-1.5"
+                                            >
+                                                <div className="min-w-0">
+                                                    <p className="text-foreground truncate font-medium">
+                                                        {b.bank} ({b.no_rekening})
+                                                    </p>
+                                                    {b.jenis_dana && <p className="text-muted-foreground text-[11px]">{b.jenis_dana}</p>}
+                                                </div>
+                                                <span
+                                                    className={cn(
+                                                        'shrink-0 font-semibold tabular-nums',
+                                                        b.saldo_akhir < 0 ? 'text-destructive' : 'text-foreground',
+                                                    )}
+                                                >
+                                                    {formatRupiah(b.saldo_akhir)}
+                                                </span>
+                                            </div>
+                                        ))}
+                                    </div>
+                                </div>
+                            )}
 
                             <div className="bg-surface-subtle border-border mt-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border px-4 py-2.5 text-sm">
                                 <span className="font-medium">Jumlah Saldo Dana (D)</span>

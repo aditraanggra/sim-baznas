@@ -18,6 +18,7 @@ use App\Models\KategoriAset;
 use App\Models\KondisiAset;
 use App\Models\User;
 use App\Services\BerkasPrivatService;
+use App\Services\FiturService;
 use App\Services\Pdf\DokumenPdfService;
 use App\Services\QrCodeSvg;
 use App\Services\Umum\AksesAsetService;
@@ -377,7 +378,10 @@ class AsetController extends Controller
             'total_nilai_buku' => (int) collect($items)->sum('nilai_buku'),
         ];
 
-        return Excel::download(new DaftarAsetExport($items, $ringkasan), 'daftar-inventaris-aset.xlsx');
+        return Excel::download(
+            new DaftarAsetExport($items, $ringkasan, FiturService::penyusutanAsetAktif()),
+            'daftar-inventaris-aset.xlsx',
+        );
     }
 
     public function exportPdf(Request $request, AksesAsetService $akses, DokumenPdfService $pdfService): HttpResponse
@@ -399,6 +403,7 @@ class AsetController extends Controller
             'judul' => 'DAFTAR INVENTARIS ASET LEMBAGA',
             'items' => $items,
             'filter' => $filter,
+            'sertakan_penyusutan' => FiturService::penyusutanAsetAktif(),
             'ringkasan' => [
                 'jumlah_baris' => count($items),
                 'total_perolehan' => (int) $koleksi->sum('nilai_perolehan'),

@@ -414,6 +414,7 @@ it('KEU-T04: cash opname menghitung pecahan BIGINT terhadap snapshot saldo buku,
     expect($resPdf->headers->get('content-type'))->toContain('application/pdf');
 
     // Tutup periode Desember 2026 -> transaksi pengeluaran dan opname baru di Desember 2026 ditolak
+    config()->set('sisfozis.fitur.akuntansi_psak109', true);
     PeriodeAkuntansi::create([
         'tahun' => 2026,
         'bulan' => 12,

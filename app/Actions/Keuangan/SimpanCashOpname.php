@@ -7,6 +7,8 @@ use App\Models\CashOpname;
 use App\Models\CashOpnameDetail;
 use App\Models\Coa;
 use App\Models\Concerns\MencatatAudit;
+use App\Models\KeuanganPengaturan;
+use App\Services\FiturService;
 use App\Services\Keuangan\AksesKeuanganService;
 use App\Services\Keuangan\BkuService;
 use App\Services\PenomoranService;
@@ -39,10 +41,12 @@ class SimpanCashOpname extends Action
             ]);
         }
 
+        $akuntansiAktif = FiturService::akuntansiAktif();
+
         $tervalidasi = validator($data, [
             'tanggal' => ['required', 'date'],
             'jenis_kas' => ['required', Rule::in(CashOpname::JENIS_KAS)],
-            'coa_kas_id' => ['required', 'integer', 'exists:coa,id'],
+            'coa_kas_id' => [Rule::requiredIf($akuntansiAktif), 'nullable', 'integer', 'exists:coa,id'],
             'petugas_id' => ['required', 'integer', 'exists:users,id'],
             'saksi_id' => ['required', 'integer', 'exists:users,id', 'different:petugas_id'],
             'catatan' => ['nullable', 'string', 'max:2000'],
@@ -53,6 +57,20 @@ class SimpanCashOpname extends Action
         ])->validate();
 
         $this->bku->pastikanPeriodeTerbuka($tervalidasi['tanggal']);
+
+        if (empty($tervalidasi['coa_kas_id'])) {
+            $coaDefaultId = KeuanganPengaturan::aktif()?->coa_kas_tunai_id
+                ?? Coa::where('kode', '1101.01')->where('aktif', true)->where('bisa_diposting', true)->value('id')
+                ?? Coa::where('sub_tipe', 'kas')->where('aktif', true)->where('bisa_diposting', true)->value('id');
+
+            if (! $coaDefaultId) {
+                throw ValidationException::withMessages([
+                    'coa_kas_id' => 'Akun kas default belum tersedia di sistem.',
+                ]);
+            }
+
+            $tervalidasi['coa_kas_id'] = (int) $coaDefaultId;
+        }
 
         $coa = Coa::findOrFail((int) $tervalidasi['coa_kas_id']);
         if (! $coa->aktif || ! $coa->bisa_diposting) {

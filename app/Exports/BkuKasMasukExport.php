@@ -33,7 +33,7 @@ class BkuKasMasukExport implements FromArray, WithColumnWidths, WithStyles, With
         $data = [
             ['BUKU KAS UMUM - KAS MASUK BAZNAS KABUPATEN CIANJUR', '', '', '', '', '', '', '', ''],
             ['Periode: '.$this->periodeLabel, '', '', '', '', '', '', '', ''],
-            ['No', 'Tanggal', 'Nomor Transaksi', 'Nomor Kwitansi', 'Muzakki', 'Kelompok Dana', 'Sumber Dana', 'Kas / Rekening', 'Keterangan', 'Jumlah (Rp)'],
+            ['No', 'Tanggal', 'Nomor Transaksi', 'Nomor Kwitansi', 'Muzakki / Penyetor', 'Kelompok Dana', 'Sumber Dana', 'Kas / Rekening', 'Keterangan', 'Jumlah (Rp)'],
         ];
 
         $total = 0;

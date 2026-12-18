@@ -24,19 +24,52 @@
             <td class="titik">:</td>
             <td>{{ $pengeluaran->metodeBayar?->nama ?? '-' }}</td>
         </tr>
-        <tr>
-            <td class="label">Akun Kas / Bank Keluar</td>
-            <td class="titik">:</td>
-            <td>{{ $pengeluaran->coaKas?->kode }} - {{ $pengeluaran->coaKas?->nama }}</td>
-            <td class="label">Akun Lawan / Tujuan</td>
-            <td class="titik">:</td>
-            <td>{{ $pengeluaran->coaLawan?->kode }} - {{ $pengeluaran->coaLawan?->nama }}</td>
-        </tr>
+        @if (\App\Services\FiturService::akuntansiAktif())
+            <tr>
+                <td class="label">Akun Kas / Bank Keluar</td>
+                <td class="titik">:</td>
+                <td>{{ $pengeluaran->coaKas?->kode }} - {{ $pengeluaran->coaKas?->nama }}</td>
+                <td class="label">Akun Lawan / Tujuan</td>
+                <td class="titik">:</td>
+                <td>{{ $pengeluaran->coaLawan?->kode }} - {{ $pengeluaran->coaLawan?->nama }}</td>
+            </tr>
+        @else
+            <tr>
+                <td class="label">Sumber Kas / Bank</td>
+                <td class="titik">:</td>
+                <td>
+                    {{ $pengeluaran->rekening ? "{$pengeluaran->rekening->bank} ({$pengeluaran->rekening->no_rekening})" : 'Kas Tunai Bendahara' }}
+                </td>
+                @if ($pengeluaran->jenis === 'mutasi_kas_bank')
+                    <td class="label">Tujuan Mutasi</td>
+                    <td class="titik">:</td>
+                    <td>
+                        {{ $pengeluaran->rekeningTujuan ? "{$pengeluaran->rekeningTujuan->bank} ({$pengeluaran->rekeningTujuan->no_rekening})" : 'Kas Tunai Bendahara' }}
+                    </td>
+                @else
+                    <td class="label">Sumber Dana</td>
+                    <td class="titik">:</td>
+                    <td>{{ $pengeluaran->sumberDana?->nama ?? '-' }}</td>
+                @endif
+            </tr>
+        @endif
         @if ($pengeluaran->posAnggaran)
             <tr>
                 <td class="label">Pos Anggaran RKAT</td>
                 <td class="titik">:</td>
                 <td colspan="4">{{ $pengeluaran->posAnggaran->kode }} - {{ $pengeluaran->posAnggaran->nama }}</td>
+            </tr>
+        @endif
+        @if ($pengeluaran->permohonan)
+            <tr>
+                <td class="label">Permohonan Bantuan</td>
+                <td class="titik">:</td>
+                <td colspan="4">
+                    {{ $pengeluaran->permohonan->nomor }} ({{ $pengeluaran->permohonan->mustahik?->nama ?? '-' }})
+                    @if ($pengeluaran->tambahanDana)
+                        , Tambahan Dana (Adendum ke-{{ $pengeluaran->tambahanDana->urutan }})
+                    @endif
+                </td>
             </tr>
         @endif
         <tr>

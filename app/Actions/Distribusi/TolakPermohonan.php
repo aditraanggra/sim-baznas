@@ -41,6 +41,14 @@ class TolakPermohonan extends Action
                 ]);
             }
 
+            $pengeluaranAktif = $permohonan->pengeluaranKasAktif()->first();
+            if ($pengeluaranAktif !== null) {
+                $refPengeluaran = $pengeluaranAktif->nomor ?: "Draf #{$pengeluaranAktif->id}";
+                throw ValidationException::withMessages([
+                    'status_kode' => "Permohonan ini memiliki Pengeluaran Kas aktif ({$refPengeluaran} · status {$pengeluaranAktif->status}). Batalkan transaksi tersebut di modul Keuangan terlebih dahulu.",
+                ]);
+            }
+
             $lama = $permohonan->only(['status_kode', 'status_publik', 'langkah_sekarang']);
 
             Disposisi::query()

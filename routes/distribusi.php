@@ -102,6 +102,12 @@ Route::middleware(['auth', 'bidang:distribusi,view'])
             ->name('permohonan.rollback');
         Route::post('permohonan/{permohonan}/tolak', [PermohonanController::class, 'tolak'])
             ->name('permohonan.tolak');
+        Route::post('permohonan/{permohonan}/tambahan-dana', [PermohonanController::class, 'ajukanTambahanDana'])
+            ->name('permohonan.tambahan-dana.ajukan');
+        Route::post('permohonan/{permohonan}/tambahan-dana/{tambahanDana}/proses-ketua', [PermohonanController::class, 'prosesTambahanDanaKetua'])
+            ->name('permohonan.tambahan-dana.proses-ketua');
+        Route::post('permohonan/{permohonan}/tambahan-dana/{tambahanDana}/batalkan', [PermohonanController::class, 'batalkanTambahanDana'])
+            ->name('permohonan.tambahan-dana.batalkan');
         Route::get('permohonan/{permohonan}/lembar-disposisi', [PermohonanController::class, 'lembarDisposisiPdf'])
             ->middleware('bidang:distribusi,print')
             ->name('permohonan.lembar-disposisi');

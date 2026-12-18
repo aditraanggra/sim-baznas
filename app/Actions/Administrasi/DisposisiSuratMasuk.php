@@ -116,12 +116,16 @@ class DisposisiSuratMasuk extends Action
                         'waktu' => now(),
                     ]));
 
+                    $tautanSurat = $penerima->bolehAksiBidang('umum', 'view')
+                        ? route('umum.surat.masuk.show', $surat->id, false)
+                        : route('disposisi-surat.show', $surat->id, false);
+
                     $this->notifikasi->kirimKeUser(
                         $penerima->id,
                         'disposisi_surat_masuk',
                         'Disposisi Surat Masuk',
                         "Agenda {$surat->nomor_agenda} ({$surat->perihal}): ".trim($tervalidasi['instruksi']),
-                        route('umum.surat.masuk.show', $surat->id, false),
+                        $tautanSurat,
                         SuratMasuk::class,
                         $surat->id,
                     );
@@ -192,12 +196,16 @@ class DisposisiSuratMasuk extends Action
                     'waktu' => now(),
                 ]));
 
+                $tautanSurat = $penerima->bolehAksiBidang('umum', 'view')
+                    ? route('umum.surat.masuk.show', $surat->id, false)
+                    : route('disposisi-surat.show', $surat->id, false);
+
                 $this->notifikasi->kirimKeUser(
                     $penerima->id,
                     'disposisi_surat_masuk',
                     'Disposisi Surat dari Ketua',
                     "Agenda {$surat->nomor_agenda} ({$surat->perihal}): ".trim($tervalidasi['instruksi']),
-                    route('umum.surat.masuk.show', $surat->id, false),
+                    $tautanSurat,
                     SuratMasuk::class,
                     $surat->id,
                 );

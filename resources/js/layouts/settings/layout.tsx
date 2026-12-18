@@ -1,67 +1,23 @@
 import Heading from '@/components/heading';
 import { Button } from '@/components/ui/button';
-import { Separator } from '@/components/ui/separator';
-import { cn } from '@/lib/utils';
-import { type NavItem } from '@/types';
-import { Link, usePage } from '@inertiajs/react';
-
-const sidebarNavItems: NavItem[] = [
-    {
-        title: 'Profil',
-        url: '/settings/profile',
-        icon: null,
-    },
-    {
-        title: 'Kata Sandi',
-        url: '/settings/password',
-        icon: null,
-    },
-    {
-        title: 'Autentikasi 2FA',
-        url: '/settings/two-factor',
-        icon: null,
-    },
-    {
-        title: 'Tampilan',
-        url: '/settings/appearance',
-        icon: null,
-    },
-];
+import { Link } from '@inertiajs/react';
+import { ArrowLeft } from 'lucide-react';
 
 export default function SettingsLayout({ children }: { children: React.ReactNode }) {
-    const page = usePage();
-    const currentPath = page.url.split('?')[0].split('#')[0];
-
     return (
-        <div className="px-4 py-6">
-            <Heading title="Pengaturan Akun" description="Kelola profil, kata sandi, dan keamanan dua faktor" />
+        <div className="mx-auto w-full max-w-4xl px-4 py-6 sm:px-6">
+            <div className="mb-6 flex flex-wrap items-start justify-between gap-4">
+                <Heading title="Pengaturan Akun" description="Kelola kata sandi, keamanan dua faktor, dan preferensi tampilan Anda." />
+                <Button asChild variant="outline" size="sm" className="border-border-strong h-11 gap-1.5 sm:h-9">
+                    <Link href="/profil">
+                        <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+                        <span>Kembali ke Profil Saya</span>
+                    </Link>
+                </Button>
+            </div>
 
-            <div className="flex flex-col space-y-8 lg:flex-row lg:space-y-0 lg:space-x-12">
-                <aside className="w-full max-w-xl lg:w-48">
-                    <nav className="flex flex-col space-y-1 space-x-0">
-                        {sidebarNavItems.map((item) => (
-                            <Button
-                                key={item.url}
-                                size="sm"
-                                variant="ghost"
-                                asChild
-                                className={cn('w-full justify-start', {
-                                    'bg-muted': currentPath === item.url,
-                                })}
-                            >
-                                <Link href={item.url} prefetch>
-                                    {item.title}
-                                </Link>
-                            </Button>
-                        ))}
-                    </nav>
-                </aside>
-
-                <Separator className="my-6 md:hidden" />
-
-                <div className="flex-1 md:max-w-2xl">
-                    <section className="max-w-xl space-y-12">{children}</section>
-                </div>
+            <div className="bg-card border-border rounded-2xl border p-5 shadow-xs sm:p-6">
+                <section className="max-w-xl space-y-8">{children}</section>
             </div>
         </div>
     );

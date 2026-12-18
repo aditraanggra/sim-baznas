@@ -1,5 +1,9 @@
 import { EmptyState, InputCari, PratinjauPdfModal } from '@/components/app';
-import { KontenKinerjaZis, type DataKinerjaZis } from '@/components/pkp/konten-kinerja-zis';
+import {
+    KontenLaporanPimpinan,
+    type DataLaporanPimpinan,
+    type MenuLaporanPimpinan,
+} from '@/components/publik/konten-laporan-pimpinan';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
@@ -56,7 +60,8 @@ interface Props {
         kadaluarsa_at: string | null;
     };
     tab_aktif: 'kinerja' | 'arsip';
-    kinerja: DataKinerjaZis | null;
+    menu_aktif: MenuLaporanPimpinan;
+    kinerja: DataLaporanPimpinan | null;
     arsip: {
         filter: {
             q: string;
@@ -82,8 +87,9 @@ function formatUkuranBerkas(bytes: number): string {
     return `${Math.max(1, Math.round(bytes / 1024))} KB`;
 }
 
-export default function PortalPimpinan({ token, tautan, tab_aktif, kinerja, arsip, url_pdf_kinerja }: Props) {
+export default function PortalPimpinan({ token, tautan, tab_aktif, menu_aktif, kinerja, arsip, url_pdf_kinerja }: Props) {
     const [tab, setTab] = React.useState<'kinerja' | 'arsip'>(tab_aktif);
+    const [menu, setMenu] = React.useState<MenuLaporanPimpinan>(menu_aktif);
     const [q, setQ] = React.useState(arsip?.filter.q ?? '');
     const [kelompok, setKelompok] = React.useState(arsip?.filter.kelompok ?? '');
     const [kategoriId, setKategoriId] = React.useState(arsip?.filter.kategori_id ? String(arsip.filter.kategori_id) : '');
@@ -97,6 +103,17 @@ export default function PortalPimpinan({ token, tautan, tab_aktif, kinerja, arsi
         setTab(tab_aktif);
     }, [tab_aktif]);
 
+    React.useEffect(() => {
+        setMenu(menu_aktif);
+    }, [menu_aktif]);
+
+    const paramsKinerjaSaatIni = () => ({
+        menu,
+        tahun_kinerja: kinerja?.tahun_terpilih,
+        bulan: kinerja?.periode.bulan ?? undefined,
+        mode_bulan: kinerja?.periode.bulan ? kinerja.periode.mode_bulan : undefined,
+    });
+
     const pindahTab = (nilai: string) => {
         const nextTab = nilai === 'arsip' ? 'arsip' : 'kinerja';
         setTab(nextTab);
@@ -104,7 +121,7 @@ export default function PortalPimpinan({ token, tautan, tab_aktif, kinerja, arsi
             route('akses.portal', { token }),
             {
                 tab: nextTab,
-                tahun_kinerja: kinerja?.tahun_terpilih,
+                ...paramsKinerjaSaatIni(),
                 q: q || undefined,
                 kelompok: kelompok || undefined,
                 kategori_id: kategoriId || undefined,
@@ -114,18 +131,40 @@ export default function PortalPimpinan({ token, tautan, tab_aktif, kinerja, arsi
         );
     };
 
-    const gantiTahunKinerja = (tahunBaru: number) => {
+    const gantiMenu = (menuBaru: MenuLaporanPimpinan) => {
+        setMenu(menuBaru);
         router.get(
             route('akses.portal', { token }),
             {
                 tab: 'kinerja',
-                tahun_kinerja: tahunBaru,
+                menu: menuBaru,
+                tahun_kinerja: kinerja?.tahun_terpilih,
+                bulan: kinerja?.periode.bulan ?? undefined,
+                mode_bulan: kinerja?.periode.bulan ? kinerja.periode.mode_bulan : undefined,
                 q: q || undefined,
                 kelompok: kelompok || undefined,
                 kategori_id: kategoriId || undefined,
                 tahun_arsip: tahunArsip || undefined,
             },
-            { preserveState: true },
+            { preserveState: true, preserveScroll: true, replace: true },
+        );
+    };
+
+    const gantiPeriodeKinerja = (tahunBaru: number, bulanBaru: number | null, modeBulanBaru: 'bulanan' | 'ytd') => {
+        router.get(
+            route('akses.portal', { token }),
+            {
+                tab: 'kinerja',
+                menu,
+                tahun_kinerja: tahunBaru,
+                bulan: bulanBaru ?? undefined,
+                mode_bulan: bulanBaru !== null ? modeBulanBaru : undefined,
+                q: q || undefined,
+                kelompok: kelompok || undefined,
+                kategori_id: kategoriId || undefined,
+                tahun_arsip: tahunArsip || undefined,
+            },
+            { preserveState: true, preserveScroll: true },
         );
     };
 
@@ -138,7 +177,7 @@ export default function PortalPimpinan({ token, tautan, tab_aktif, kinerja, arsi
             route('akses.portal', { token }),
             {
                 tab: 'arsip',
-                tahun_kinerja: kinerja?.tahun_terpilih,
+                ...paramsKinerjaSaatIni(),
                 q: nilaiQ || undefined,
                 kelompok: nilaiKelompok || undefined,
                 kategori_id: nilaiKategori || undefined,
@@ -397,7 +436,7 @@ export default function PortalPimpinan({ token, tautan, tab_aktif, kinerja, arsi
     return (
         <PublicLayout
             title={`${tautan.label} - Portal Pimpinan BAZNAS Cianjur`}
-            description="Portal khusus Pimpinan dan Kepala Bagian BAZNAS Kabupaten Cianjur untuk melihat Laporan Kinerja Pengelolaan ZIS dan Arsip Dokumen Resmi."
+            description="Portal khusus Pimpinan dan Kepala Bagian BAZNAS Kabupaten Cianjur untuk melihat Laporan Pengelolaan ZIS dan Arsip Dokumen Resmi."
             noindex={true}
             lebar="dasbor"
             tampilkanNavPublik={false}
@@ -421,7 +460,7 @@ export default function PortalPimpinan({ token, tautan, tab_aktif, kinerja, arsi
                         <TabsList className="print:hidden">
                             <TabsTrigger value="kinerja" className="gap-2">
                                 <Gauge className="h-4 w-4" aria-hidden="true" />
-                                <span>Laporan Kinerja ZIS</span>
+                                <span>Laporan Pengelolaan ZIS</span>
                             </TabsTrigger>
                             <TabsTrigger value="arsip" className="gap-2">
                                 <Archive className="h-4 w-4" aria-hidden="true" />
@@ -430,13 +469,27 @@ export default function PortalPimpinan({ token, tautan, tab_aktif, kinerja, arsi
                         </TabsList>
 
                         <TabsContent value="kinerja">
-                            {kinerja && <KontenKinerjaZis data={kinerja} onGantiTahun={gantiTahunKinerja} urlUnduhPdf={url_pdf_kinerja} />}
+                            {kinerja && (
+                                <KontenLaporanPimpinan
+                                    data={kinerja}
+                                    menuAktif={menu}
+                                    onGantiMenu={gantiMenu}
+                                    onGantiPeriode={gantiPeriodeKinerja}
+                                    urlUnduhPdf={url_pdf_kinerja}
+                                />
+                            )}
                         </TabsContent>
 
                         <TabsContent value="arsip">{panelArsip}</TabsContent>
                     </Tabs>
                 ) : tautan.boleh_kinerja && kinerja ? (
-                    <KontenKinerjaZis data={kinerja} onGantiTahun={gantiTahunKinerja} urlUnduhPdf={url_pdf_kinerja} />
+                    <KontenLaporanPimpinan
+                        data={kinerja}
+                        menuAktif={menu}
+                        onGantiMenu={gantiMenu}
+                        onGantiPeriode={gantiPeriodeKinerja}
+                        urlUnduhPdf={url_pdf_kinerja}
+                    />
                 ) : (
                     panelArsip
                 )}

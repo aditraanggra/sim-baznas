@@ -1,4 +1,4 @@
-import { EmptyState, InputCari, NominalRupiah, PageHeader } from '@/components/app';
+import { EmptyState, InputCari, NominalRupiah, PageHeader, StatusBadge } from '@/components/app';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -19,7 +19,9 @@ const breadcrumbs: BreadcrumbItem[] = [
 
 interface BkuMasukBaris {
     penerimaan_item_id: number;
-    penerimaan_id: number;
+    penerimaan_id: number | null;
+    sumber_tabel?: string;
+    jenis_masuk?: string;
     tanggal: string;
     nomor_transaksi: string | null;
     nomor_kwitansi: string | null;
@@ -78,6 +80,7 @@ interface Props {
 
 const LABEL_JENIS_KELUAR: Record<string, string> = {
     penyaluran: 'Penyaluran Mustahik',
+    penyaluran_bantuan: 'Penyaluran Bantuan',
     operasional: 'Operasional Amil',
     aset: 'Belanja Aset',
     non_permohonan: 'Penyaluran Non-Permohonan',
@@ -167,7 +170,7 @@ export default function BkuIndex({ kas_masuk, kas_keluar, mutasi, ringkasan, fil
                         <div className="mt-2">
                             <NominalRupiah nilai={ringkasan.total_masuk} varian="kpi" />
                         </div>
-                        <p className="text-muted-foreground mt-1 text-xs">{kas_masuk.length} baris penerimaan final</p>
+                        <p className="text-muted-foreground mt-1 text-xs">{kas_masuk.length} baris kas masuk tercatat</p>
                     </div>
 
                     <div className="bg-card border-border rounded-2xl border p-4 shadow-xs">
@@ -346,10 +349,22 @@ export default function BkuIndex({ kas_masuk, kas_keluar, mutasi, ringkasan, fil
                                         </thead>
                                         <tbody className="divide-border divide-y">
                                             {kas_masuk.map((row) => (
-                                                <tr key={row.penerimaan_item_id} className="hover:bg-surface-subtle">
+                                                <tr
+                                                    key={`${row.sumber_tabel ?? 'penerimaan_item'}-${row.penerimaan_item_id}`}
+                                                    className="hover:bg-surface-subtle"
+                                                >
                                                     <td className="text-muted-foreground px-3 py-2.5 text-xs tabular-nums">{row.tanggal}</td>
                                                     <td className="px-3 py-2.5 font-mono text-xs">{row.nomor_kwitansi ?? row.nomor_transaksi ?? '-'}</td>
-                                                    <td className="text-foreground px-3 py-2.5 font-medium">{row.nama_muzakki}</td>
+                                                    <td className="text-foreground px-3 py-2.5 font-medium">
+                                                        <span>{row.nama_muzakki}</span>
+                                                        {row.jenis_masuk === 'pengembalian_uang_muka' && (
+                                                            <StatusBadge
+                                                                status="info"
+                                                                label="Pengembalian Uang Muka"
+                                                                className="mt-1 flex w-fit"
+                                                            />
+                                                        )}
+                                                    </td>
                                                     <td className="px-3 py-2.5 text-xs">
                                                         <span className="text-foreground font-medium">{row.nama_kelompok}</span>
                                                         <span className="text-muted-foreground block">{row.nama_sumber_dana}</span>

@@ -20,6 +20,8 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 beforeEach(function () {
+    config()->set('sisfozis.fitur.penyusutan_aset', true);
+
     $this->seed([PeranSeeder::class, AsetMasterSeeder::class]);
 });
 

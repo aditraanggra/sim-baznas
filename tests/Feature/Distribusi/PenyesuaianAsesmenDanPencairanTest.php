@@ -2,8 +2,10 @@
 
 use App\Actions\Distribusi\BuatPermohonan;
 use App\Actions\Distribusi\ProsesLangkahPermohonan;
+use App\Actions\Keuangan\SimpanPengeluaranKas;
 use App\Models\Asnaf;
 use App\Models\MetodeBayar;
+use App\Models\PengeluaranKas;
 use App\Models\Penyaluran;
 use App\Models\Permohonan;
 use App\Models\PermohonanDokumen;
@@ -12,6 +14,7 @@ use App\Models\Program;
 use App\Models\SumberDana;
 use App\Models\User;
 use Database\Seeders\BidangSeeder;
+use Database\Seeders\CoaPsak109Seeder;
 use Database\Seeders\MasterDanaSeeder;
 use Database\Seeders\MasterOperasionalSeeder;
 use Database\Seeders\PeranSeeder;
@@ -28,6 +31,7 @@ beforeEach(function () {
         WilayahSeeder::class,
         MasterDanaSeeder::class,
         MasterOperasionalSeeder::class,
+        CoaPsak109Seeder::class,
     ]);
 });
 
@@ -147,6 +151,7 @@ it('dropdown pencairan hanya memuat tunai dan transfer bank serta menolak qris a
     $staf = User::factory()->create()->assignRole(['staf_pendistribusian', 'amil']);
     $waka2 = User::factory()->create()->assignRole(['waka_2', 'amil']);
     $ketua = User::factory()->create()->assignRole(['ketua', 'amil']);
+    $keuangan = User::factory()->create()->assignRole(['keuangan', 'amil']);
 
     $program = Program::where('sub_bidang', 'pendistribusian')->firstOrFail();
     $zm = SumberDana::where('kode', 'ZM')->firstOrFail();
@@ -194,8 +199,15 @@ it('dropdown pencairan hanya memuat tunai dan transfer bank serta menolak qris a
     app(ProsesLangkahPermohonan::class)->jalankan(['permohonan_id' => $permohonan->id, 'nominal_usulan' => 1_000_000]);
     $this->actingAs($ketua);
     app(ProsesLangkahPermohonan::class)->jalankan(['permohonan_id' => $permohonan->id, 'nominal_disetujui' => 1_000_000]);
-    $this->actingAs($staf);
-    app(ProsesLangkahPermohonan::class)->jalankan(['permohonan_id' => $permohonan->id, 'aksi' => 'dana_tersedia']);
+    $this->actingAs($keuangan);
+    app(SimpanPengeluaranKas::class)->jalankan([
+        'tanggal' => now()->toDateString(),
+        'jenis' => PengeluaranKas::JENIS_PENYALURAN_BANTUAN,
+        'permohonan_id' => $permohonan->id,
+        'penerima' => $staf->name,
+        'uraian' => "Penyerahan dana {$permohonan->nomor}",
+        'langsung_final' => true,
+    ]);
 
     $this->actingAs($pelayanan);
     foreach ([$qris, $jemput] as $metodeDitolak) {
@@ -221,6 +233,7 @@ it('pencairan transfer bank wajib upload bukti transfer tanpa mewajibkan rekenin
     $staf = User::factory()->create()->assignRole(['staf_pendistribusian', 'amil']);
     $waka2 = User::factory()->create()->assignRole(['waka_2', 'amil']);
     $ketua = User::factory()->create()->assignRole(['ketua', 'amil']);
+    $keuangan = User::factory()->create()->assignRole(['keuangan', 'amil']);
 
     $program = Program::where('sub_bidang', 'pendistribusian')->firstOrFail();
     $zm = SumberDana::where('kode', 'ZM')->firstOrFail();
@@ -228,7 +241,7 @@ it('pencairan transfer bank wajib upload bukti transfer tanpa mewajibkan rekenin
     $transfer = MetodeBayar::where('kode', 'TRANSFER')->firstOrFail();
     $tunai = MetodeBayar::where('kode', 'TUNAI')->firstOrFail();
 
-    $siapkanKeDanaTersedia = function (string $agenda, string $namaPm) use ($pelayanan, $kabag, $staf, $waka2, $ketua, $program, $zm, $fakir): Permohonan {
+    $siapkanKeDanaTersedia = function (string $agenda, string $namaPm) use ($pelayanan, $kabag, $staf, $waka2, $ketua, $keuangan, $program, $zm, $fakir): Permohonan {
         $this->actingAs($pelayanan);
         $p = app(BuatPermohonan::class)->jalankan([
             'no_agenda' => $agenda,
@@ -259,8 +272,15 @@ it('pencairan transfer bank wajib upload bukti transfer tanpa mewajibkan rekenin
         app(ProsesLangkahPermohonan::class)->jalankan(['permohonan_id' => $p->id, 'nominal_usulan' => 1_500_000]);
         $this->actingAs($ketua);
         app(ProsesLangkahPermohonan::class)->jalankan(['permohonan_id' => $p->id, 'nominal_disetujui' => 1_500_000]);
-        $this->actingAs($staf);
-        app(ProsesLangkahPermohonan::class)->jalankan(['permohonan_id' => $p->id, 'aksi' => 'dana_tersedia']);
+        $this->actingAs($keuangan);
+        app(SimpanPengeluaranKas::class)->jalankan([
+            'tanggal' => now()->toDateString(),
+            'jenis' => PengeluaranKas::JENIS_PENYALURAN_BANTUAN,
+            'permohonan_id' => $p->id,
+            'penerima' => $staf->name,
+            'uraian' => "Penyerahan dana {$p->nomor}",
+            'langsung_final' => true,
+        ]);
 
         return $p->fresh();
     };

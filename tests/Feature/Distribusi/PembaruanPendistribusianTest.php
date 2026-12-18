@@ -4,6 +4,7 @@ use App\Actions\Distribusi\AturPengaturanSaldoDana;
 use App\Actions\Distribusi\BuatPermohonan;
 use App\Actions\Distribusi\CatatPenyesuaianSaldoDana;
 use App\Actions\Distribusi\ProsesLangkahPermohonan;
+use App\Actions\Keuangan\SimpanPengeluaranKas;
 use App\Actions\Master\SimpanMasterGenerik;
 use App\Actions\Pengumpulan\FinalkanPenerimaan;
 use App\Actions\Pengumpulan\SimpanDraftPenerimaan;
@@ -14,12 +15,14 @@ use App\Models\Desa;
 use App\Models\Kegiatan;
 use App\Models\MetodeBayar;
 use App\Models\Mustahik;
+use App\Models\PengeluaranKas;
 use App\Models\Permohonan;
 use App\Models\Program;
 use App\Models\SumberDana;
 use App\Models\User;
 use App\Services\SaldoDanaService;
 use Database\Seeders\BidangSeeder;
+use Database\Seeders\CoaPsak109Seeder;
 use Database\Seeders\MasterDanaSeeder;
 use Database\Seeders\MasterOperasionalSeeder;
 use Database\Seeders\PeranSeeder;
@@ -39,6 +42,7 @@ beforeEach(function () {
         WilayahSeeder::class,
         MasterDanaSeeder::class,
         MasterOperasionalSeeder::class,
+        CoaPsak109Seeder::class,
     ]);
 });
 
@@ -173,9 +177,17 @@ it('Saldo Dana 6 sumber tersinkronisasi dari penerimaan tanpa KRB/KA/KFT dan mel
         ->and($setelahAcc['total_keluar'])->toBe(0)
         ->and($setelahAcc['sisa_saldo'])->toBe(10_000_000);
 
-    // Staff menandai Dana Tersedia, lalu Pelayanan mencairkan dengan realisasi Rp 1.900.000 kepada Orang Lain (Kuasa).
-    $this->actingAs($staf);
-    app(ProsesLangkahPermohonan::class)->jalankan(['permohonan_id' => $permohonan->id, 'aksi' => 'dana_tersedia']);
+    // Bagian Keuangan menyerahkan dana melalui Pengeluaran Kas -> otomatis Dana Tersedia, lalu Pelayanan mencairkan Rp 1.900.000 kepada Orang Lain (Kuasa).
+    $keuangan = User::factory()->create()->assignRole(['keuangan', 'amil']);
+    $this->actingAs($keuangan);
+    app(SimpanPengeluaranKas::class)->jalankan([
+        'tanggal' => now()->toDateString(),
+        'jenis' => PengeluaranKas::JENIS_PENYALURAN_BANTUAN,
+        'permohonan_id' => $permohonan->id,
+        'penerima' => $staf->name,
+        'uraian' => "Penyerahan dana {$permohonan->nomor}",
+        'langsung_final' => true,
+    ]);
 
     $this->actingAs($pelayanan);
     $dicairkan = app(ProsesLangkahPermohonan::class)->jalankan([
@@ -185,6 +197,7 @@ it('Saldo Dana 6 sumber tersinkronisasi dari penerimaan tanpa KRB/KA/KFT dan mel
         'penerima_bantuan_tipe' => 'orang_lain',
         'penerima_bantuan_nama' => 'Ustadz Ridwan',
         'penerima_bantuan_hubungan' => 'Sekretaris DKM (Kuasa)',
+        'catatan' => 'Penyesuaian kebutuhan aktual santri yatim di lapangan.',
     ]);
 
     expect($dicairkan->nominal_realisasi)->toBe(1_900_000)
@@ -374,7 +387,14 @@ it('Pemohon otomatis terisi dari penerima manfaat utama, format nomor pakai tahu
         $proses(['catatan_asesmen' => 'Layak dibantu sesuai hasil verifikasi.', 'nominal_usulan' => $nominal]);
         $proses(['nominal_usulan' => $nominal]);
         $proses(['nominal_disetujui' => $nominal]);
-        $proses(['aksi' => 'dana_tersedia']);
+        app(SimpanPengeluaranKas::class)->jalankan([
+            'tanggal' => $tanggalCair,
+            'jenis' => PengeluaranKas::JENIS_PENYALURAN_BANTUAN,
+            'permohonan_id' => $p->id,
+            'penerima' => 'Bidang Pendistribusian',
+            'uraian' => "Penyerahan dana {$p->nomor}",
+            'langsung_final' => true,
+        ]);
         $proses([
             'nominal_realisasi' => $nominal,
             'tanggal_realisasi' => $tanggalCair,

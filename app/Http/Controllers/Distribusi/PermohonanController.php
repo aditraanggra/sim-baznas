@@ -2,9 +2,12 @@
 
 namespace App\Http\Controllers\Distribusi;
 
+use App\Actions\Distribusi\AjukanTambahanDana;
+use App\Actions\Distribusi\BatalkanTambahanDana;
 use App\Actions\Distribusi\BuatPermohonan;
 use App\Actions\Distribusi\PerbaruiPermohonan;
 use App\Actions\Distribusi\ProsesLangkahPermohonan;
+use App\Actions\Distribusi\ProsesTambahanDanaKetua;
 use App\Actions\Distribusi\RollbackPermohonan;
 use App\Actions\Distribusi\TolakPermohonan;
 use App\Actions\Distribusi\UbahDetailPermohonan;
@@ -21,6 +24,7 @@ use App\Models\Mustahik;
 use App\Models\Pemohon;
 use App\Models\Penyaluran;
 use App\Models\Permohonan;
+use App\Models\PermohonanTambahanDana;
 use App\Models\Program;
 use App\Models\RekeningBank;
 use App\Models\SumberDana;
@@ -28,6 +32,7 @@ use App\Models\User;
 use App\Services\BerkasPrivatService;
 use App\Services\Distribusi\PenerimaManfaatService;
 use App\Services\IdentitasPribadiService;
+use App\Services\Keuangan\AksesKeuanganService;
 use App\Services\Pdf\DokumenPdfService;
 use App\Services\PenomoranService;
 use App\Services\SaldoDanaService;
@@ -295,6 +300,7 @@ class PermohonanController extends Controller
         BerkasPrivatService $berkasService,
         SaldoDanaService $saldoService,
         PenerimaManfaatService $pmService,
+        AksesKeuanganService $aksesKeuangan,
     ): Response {
         $permohonan->load([
             'mustahik.kecamatan:id,nama',
@@ -324,6 +330,21 @@ class PermohonanController extends Controller
             'statusLog.user:id,name',
             'dokumen.jenisDokumen:id,nama',
             'dokumen.berkasPrivat',
+            'pengeluaranKasAktif.metodeBayar:id,nama',
+            'pengeluaranKasAktif.pembuat:id,name',
+            'pengeluaranKasAktif.disetujuiOleh:id,name',
+            'pengeluaranKasFinalList.metodeBayar:id,nama',
+            'pengeluaranKasFinalList.pembuat:id,name',
+            'pengeluaranKasFinalList.disetujuiOleh:id,name',
+            'pengeluaranKasFinalList.tambahanDana:id,urutan',
+            'tambahanDana.diajukanOleh:id,name',
+            'tambahanDana.diprosesKetuaOleh:id,name',
+            'tambahanDana.dibatalkanOleh:id,name',
+            'tambahanDana.berkasPendukung',
+            'tambahanDana.pengeluaranKasAktif:id,permohonan_id,permohonan_tambahan_dana_id,nomor,status,jumlah,penerima',
+            'pengembalianSisaDanaFinal.diterimaOleh:id,name',
+            'pengembalianSisaDanaFinal.metodeBayar:id,nama',
+            'pengembalianSisaDanaFinal.berkasBukti:id,uuid,nama_asli',
         ]);
 
         $stafList = User::query()
@@ -351,6 +372,35 @@ class PermohonanController extends Controller
             : null;
 
         $sumberPjPemohon = $permohonan->pemohon_sama_mustahik ? $permohonan->mustahik : $permohonan->pemohon;
+        $user = $request->user();
+        $pengeluaranAktif = $permohonan->pengeluaranKasAktif;
+        $terkunciPengeluaranKas = $pengeluaranAktif !== null;
+        $totalDanaDiserahkan = (int) $permohonan->pengeluaranKasFinalList->sum('jumlah');
+        $tambahanAktif = $permohonan->tambahanDana->first(fn (PermohonanTambahanDana $t): bool => $t->adalahAktif());
+        $terkunciAdendumAktif = $tambahanAktif !== null;
+        $punyaDanaAwalFinal = $permohonan->pengeluaranKasFinalList->contains(fn ($pk): bool => $pk->permohonan_tambahan_dana_id === null);
+
+        $bisaAjukanTambahanDana = $permohonan->status_kode === 'dana_tersedia'
+            && ! $terkunciAdendumAktif
+            && $punyaDanaAwalFinal
+            && $user->hasAnyRole(AjukanTambahanDana::PERAN_PENGAJU);
+
+        $bisaProsesTambahanKetua = $permohonan->status_kode === 'dana_tersedia'
+            && $tambahanAktif !== null
+            && $tambahanAktif->status === PermohonanTambahanDana::STATUS_MENUNGGU_ACC_KETUA
+            && ($user->hasRole('admin') || ($user->hasRole('ketua') && (int) $tambahanAktif->diajukan_oleh !== (int) $user->id));
+
+        $bisaBatalTambahanDana = false;
+        if ($tambahanAktif !== null && $tambahanAktif->pengeluaranKasAktif === null) {
+            if ($tambahanAktif->status === PermohonanTambahanDana::STATUS_MENUNGGU_ACC_KETUA) {
+                $bisaBatalTambahanDana = (int) $tambahanAktif->diajukan_oleh === (int) $user->id
+                    || $user->hasAnyRole(['kabag_pendis_pendag', 'ketua', 'admin']);
+            } else {
+                $bisaBatalTambahanDana = $user->hasAnyRole(['kabag_pendis_pendag', 'ketua', 'admin']);
+            }
+        }
+
+        $pengembalianFinal = $permohonan->pengembalianSisaDanaFinal;
 
         return Inertia::render('distribusi/permohonan/show', [
             'permohonan' => [
@@ -409,7 +459,10 @@ class PermohonanController extends Controller
                 'jumlah_pm' => (int) ($permohonan->jumlah_pm ?? 1),
                 'nominal_diajukan' => $permohonan->nominal_diajukan,
                 'nominal_disetujui' => $permohonan->nominal_disetujui,
+                'nominal_disetujui_awal' => $permohonan->nominalDisetujuiAwalEfektif(),
                 'nominal_realisasi' => $permohonan->nominal_realisasi,
+                'sisa_dana_nominal' => (int) ($permohonan->sisa_dana_nominal ?? 0),
+                'sisa_dana_status' => $permohonan->sisa_dana_status ?? 'tidak_ada',
                 'tanggal_realisasi' => $permohonan->tanggal_realisasi?->format('d/m/Y'),
                 'penerima_bantuan_tipe' => $permohonan->penerima_bantuan_tipe,
                 'penerima_bantuan_nama' => $permohonan->penerima_bantuan_nama,
@@ -504,11 +557,82 @@ class PermohonanController extends Controller
             'rekening_list' => RekeningBank::where('aktif', true)->orderBy('bank')->get(['id', 'bank', 'no_rekening', 'atas_nama']),
             'jenis_dokumen_list' => JenisDokumen::where('aktif', true)->orderBy('id')->get(['id', 'nama']),
             'bisa_lihat_saldo_dana' => $bisaLihatSaldo,
-            'peran_user' => $request->user()->getRoleNames()->all(),
-            'bisa_rollback' => $permohonan->bolehRollbackOleh($request->user()),
-            'bisa_ubah_detail' => $permohonan->bolehUbahDetailOleh($request->user()),
+            'peran_user' => $user->getRoleNames()->all(),
+            'bisa_rollback' => $permohonan->bolehRollbackOleh($user),
+            'bisa_ubah_detail' => $permohonan->bolehUbahDetailOleh($user),
             'opsi_rollback' => $permohonan->opsiRollback(),
             'catatan_rollback_terakhir' => $catatanRollbackTerakhir,
+            'pengeluaran_kas' => $pengeluaranAktif ? [
+                'id' => $pengeluaranAktif->id,
+                'nomor' => $pengeluaranAktif->nomor,
+                'tanggal' => $pengeluaranAktif->tanggal?->format('d/m/Y'),
+                'status' => $pengeluaranAktif->status,
+                'jumlah' => (int) $pengeluaranAktif->jumlah,
+                'penerima' => $pengeluaranAktif->penerima,
+                'metode_bayar' => $pengeluaranAktif->metodeBayar?->nama ?? 'Tunai',
+                'pembuat' => $pengeluaranAktif->pembuat?->name ?? '-',
+                'disetujui_oleh' => $pengeluaranAktif->disetujuiOleh?->name,
+                'disetujui_at' => $pengeluaranAktif->disetujui_at?->timezone('Asia/Jakarta')->format('d/m/Y H:i'),
+            ] : null,
+            'pengeluaran_kas_list' => $permohonan->pengeluaranKasFinalList->map(fn ($pk) => [
+                'id' => $pk->id,
+                'nomor' => $pk->nomor,
+                'tanggal' => $pk->tanggal?->format('d/m/Y'),
+                'status' => $pk->status,
+                'jumlah' => (int) $pk->jumlah,
+                'penerima' => $pk->penerima,
+                'adalah_tambahan' => $pk->permohonan_tambahan_dana_id !== null,
+                'urutan_tambahan' => $pk->tambahanDana?->urutan,
+                'disetujui_oleh' => $pk->disetujuiOleh?->name,
+                'disetujui_at' => $pk->disetujui_at?->timezone('Asia/Jakarta')->format('d/m/Y H:i'),
+            ])->values()->all(),
+            'total_dana_diserahkan' => $totalDanaDiserahkan,
+            'tambahan_dana_list' => $permohonan->tambahanDana->map(fn (PermohonanTambahanDana $td) => [
+                'id' => $td->id,
+                'urutan' => (int) $td->urutan,
+                'nominal_usulan' => (int) $td->nominal_usulan,
+                'nominal_disetujui' => $td->nominal_disetujui !== null ? (int) $td->nominal_disetujui : null,
+                'alasan' => $td->alasan,
+                'status' => $td->status,
+                'status_label' => PermohonanTambahanDana::labelStatusUntuk($td->status),
+                'diajukan_oleh' => $td->diajukanOleh?->name ?? '-',
+                'diajukan_at' => $td->diajukan_at?->timezone('Asia/Jakarta')->format('d/m/Y H:i'),
+                'diproses_ketua_oleh' => $td->diprosesKetuaOleh?->name,
+                'diproses_ketua_at' => $td->diproses_ketua_at?->timezone('Asia/Jakarta')->format('d/m/Y H:i'),
+                'catatan_ketua' => $td->catatan_ketua,
+                'dicairkan_at' => $td->dicairkan_at?->timezone('Asia/Jakarta')->format('d/m/Y H:i'),
+                'dibatalkan_oleh' => $td->dibatalkanOleh?->name,
+                'alasan_batal' => $td->alasan_batal,
+                'berkas_pendukung' => $td->berkasPendukung ? [
+                    'nama' => $td->berkasPendukung->nama_asli,
+                    'url_unduh' => $berkasService->urlBertandaTangan($td->berkasPendukung),
+                ] : null,
+                'pengeluaran_kas_aktif' => $td->pengeluaranKasAktif ? [
+                    'id' => $td->pengeluaranKasAktif->id,
+                    'nomor' => $td->pengeluaranKasAktif->nomor,
+                    'status' => $td->pengeluaranKasAktif->status,
+                    'jumlah' => (int) $td->pengeluaranKasAktif->jumlah,
+                ] : null,
+            ])->values()->all(),
+            'tambahan_dana_aktif_id' => $tambahanAktif?->id,
+            'terkunci_adendum_aktif' => $terkunciAdendumAktif,
+            'bisa_ajukan_tambahan_dana' => $bisaAjukanTambahanDana,
+            'bisa_proses_tambahan_ketua' => $bisaProsesTambahanKetua,
+            'bisa_batal_tambahan_dana' => $bisaBatalTambahanDana,
+            'pengembalian_sisa' => $pengembalianFinal ? [
+                'id' => $pengembalianFinal->id,
+                'nomor' => $pengembalianFinal->nomor,
+                'tanggal' => $pengembalianFinal->tanggal?->format('d/m/Y'),
+                'jumlah' => (int) $pengembalianFinal->jumlah,
+                'penyetor' => $pengembalianFinal->penyetor,
+                'keterangan' => $pengembalianFinal->keterangan,
+                'diterima_oleh' => $pengembalianFinal->diterimaOleh?->name ?? '-',
+                'diterima_at' => $pengembalianFinal->diterima_at?->timezone('Asia/Jakarta')->format('d/m/Y H:i'),
+                'url_tanda_terima' => route('pkp.keuangan.pengeluaran.pengembalian-sisa.tanda-terima', $pengembalianFinal->id),
+            ] : null,
+            'terkunci_pengeluaran_kas' => $terkunciPengeluaranKas,
+            'bisa_lihat_keuangan' => $aksesKeuangan->bolehLihat($user),
+            'bisa_kelola_keuangan' => $aksesKeuangan->bolehKelola($user),
         ]);
     }
 
@@ -706,6 +830,52 @@ class PermohonanController extends Controller
         ]);
 
         return back()->with('sukses', 'Permohonan telah ditetapkan tidak disetujui dan dicatat ke riwayat.');
+    }
+
+    public function ajukanTambahanDana(Request $request, Permohonan $permohonan, AjukanTambahanDana $action): RedirectResponse
+    {
+        $tambahan = $action->jalankan([
+            ...$request->all(),
+            'permohonan_id' => $permohonan->id,
+        ]);
+
+        return back()->with('sukses', "Pengajuan tambahan dana (Adendum ke-{$tambahan->urutan}) berhasil dikirim ke Ketua untuk persetujuan.");
+    }
+
+    public function prosesTambahanDanaKetua(
+        Request $request,
+        Permohonan $permohonan,
+        PermohonanTambahanDana $tambahanDana,
+        ProsesTambahanDanaKetua $action,
+    ): RedirectResponse {
+        abort_if((int) $tambahanDana->permohonan_id !== (int) $permohonan->id, 404);
+
+        $hasil = $action->jalankan([
+            ...$request->all(),
+            'tambahan_dana_id' => $tambahanDana->id,
+        ]);
+
+        $pesan = $hasil->status === PermohonanTambahanDana::STATUS_MENUNGGU_KEUANGAN
+            ? "Tambahan dana Adendum ke-{$hasil->urutan} disetujui dan diteruskan ke Bagian Keuangan."
+            : "Tambahan dana Adendum ke-{$hasil->urutan} ditetapkan tidak disetujui.";
+
+        return back()->with('sukses', $pesan);
+    }
+
+    public function batalkanTambahanDana(
+        Request $request,
+        Permohonan $permohonan,
+        PermohonanTambahanDana $tambahanDana,
+        BatalkanTambahanDana $action,
+    ): RedirectResponse {
+        abort_if((int) $tambahanDana->permohonan_id !== (int) $permohonan->id, 404);
+
+        $action->jalankan([
+            'tambahan_dana_id' => $tambahanDana->id,
+            'alasan_batal' => $request->input('alasan_batal'),
+        ]);
+
+        return back()->with('sukses', 'Pengajuan tambahan dana berhasil dibatalkan.');
     }
 
     public function lembarDisposisiPdf(Permohonan $permohonan, DokumenPdfService $pdfService): HttpResponse

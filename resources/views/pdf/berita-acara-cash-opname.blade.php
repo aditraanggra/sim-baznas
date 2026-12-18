@@ -15,14 +15,25 @@
             <td class="titik">:</td>
             <td>{{ strtoupper($opname->status) }}</td>
         </tr>
-        <tr>
-            <td class="label">Akun COA Kas</td>
-            <td class="titik">:</td>
-            <td>{{ $opname->coaKas?->kode }} - {{ $opname->coaKas?->nama }}</td>
-            <td class="label">Petugas / Saksi</td>
-            <td class="titik">:</td>
-            <td>{{ $opname->petugas?->name ?? '-' }} / {{ $opname->saksi?->name ?? '-' }}</td>
-        </tr>
+        @if (\App\Services\FiturService::akuntansiAktif())
+            <tr>
+                <td class="label">Akun COA Kas</td>
+                <td class="titik">:</td>
+                <td>{{ $opname->coaKas?->kode }} - {{ $opname->coaKas?->nama }}</td>
+                <td class="label">Petugas / Saksi</td>
+                <td class="titik">:</td>
+                <td>{{ $opname->petugas?->name ?? '-' }} / {{ $opname->saksi?->name ?? '-' }}</td>
+            </tr>
+        @else
+            <tr>
+                <td class="label">Petugas Pemeriksa</td>
+                <td class="titik">:</td>
+                <td>{{ $opname->petugas?->name ?? '-' }}</td>
+                <td class="label">Saksi</td>
+                <td class="titik">:</td>
+                <td>{{ $opname->saksi?->name ?? '-' }}</td>
+            </tr>
+        @endif
     </table>
 
     <table class="data-tabel" style="font-size: 9pt; margin-top: 10pt;">

@@ -60,6 +60,20 @@ class RollbackPermohonan extends Action
                 ]);
             }
 
+            $pengeluaranAktif = $permohonan->pengeluaranKasAktif()->first();
+            if ($pengeluaranAktif !== null) {
+                $refPengeluaran = $pengeluaranAktif->nomor ?: "Draf #{$pengeluaranAktif->id}";
+                throw ValidationException::withMessages([
+                    'status_kode' => "Permohonan ini memiliki Pengeluaran Kas aktif ({$refPengeluaran} · status {$pengeluaranAktif->status}). Batalkan transaksi tersebut di modul Keuangan terlebih dahulu sebelum mengembalikan tahap.",
+                ]);
+            }
+
+            if ($permohonan->punyaTambahanDanaAktif()) {
+                throw ValidationException::withMessages([
+                    'status_kode' => 'Permohonan ini masih memiliki pengajuan Tambahan Dana aktif. Batalkan atau selesaikan terlebih dahulu sebelum mengembalikan tahap.',
+                ]);
+            }
+
             if (! $permohonan->bolehRollbackOleh($user)) {
                 throw new AuthorizationException('Anda tidak berwenang mengembalikan tahap permohonan ini.');
             }
@@ -83,6 +97,7 @@ class RollbackPermohonan extends Action
                 'status_publik',
                 'langkah_sekarang',
                 'nominal_disetujui',
+                'nominal_disetujui_awal',
                 'kesiapan_keuangan',
                 'keuangan_diproses_oleh',
                 'keuangan_siap_at',
@@ -108,6 +123,7 @@ class RollbackPermohonan extends Action
 
             if ($langkahTujuan <= 5) {
                 $pembaruan['nominal_disetujui'] = null;
+                $pembaruan['nominal_disetujui_awal'] = null;
                 $pembaruan['kesiapan_keuangan'] = 'belum';
                 $pembaruan['keuangan_diproses_oleh'] = null;
                 $pembaruan['keuangan_siap_at'] = null;

@@ -14,8 +14,8 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import AppLayout from '@/layouts/app-layout';
 import { formatAngka, formatRupiah } from '@/lib/format';
-import { type BreadcrumbItem } from '@/types';
-import { Head, Link, router } from '@inertiajs/react';
+import { type BreadcrumbItem, type SharedData } from '@/types';
+import { Head, Link, router, usePage } from '@inertiajs/react';
 import { ArrowLeft, Ban, BookCheck, CheckCircle2, FileText } from 'lucide-react';
 import * as React from 'react';
 
@@ -61,6 +61,7 @@ const LABEL_STATUS: Record<string, string> = {
 };
 
 export default function CashOpnameShow({ opname, akses }: Props) {
+    const akuntansiAktif = Boolean(usePage<SharedData>().props.fitur?.akuntansi_psak109);
     const breadcrumbs: BreadcrumbItem[] = [
         { title: 'PKP', href: '/pkp' },
         { title: 'Keuangan', href: '/pkp/keuangan' },
@@ -117,7 +118,11 @@ export default function CashOpnameShow({ opname, akses }: Props) {
             <div className="mx-auto flex w-full max-w-5xl flex-1 flex-col gap-4 p-4 sm:p-6">
                 <PageHeader
                     title={opname.nomor}
-                    description={`${opname.tanggal_label} · ${opname.coa_kas}`}
+                    description={
+                        akuntansiAktif
+                            ? `${opname.tanggal_label} · ${opname.coa_kas}`
+                            : `${opname.tanggal_label} · ${opname.jenis_kas === 'kas_kecil' ? 'Kas Kecil' : 'Kas Tunai Bendahara'}`
+                    }
                     breadcrumbs={breadcrumbs}
                     actions={
                         <div className="flex flex-wrap gap-2">
@@ -140,14 +145,14 @@ export default function CashOpnameShow({ opname, akses }: Props) {
                                 </Button>
                             )}
 
-                            {opname.status === 'final' && opname.selisih !== 0 && !opname.jurnal_penyesuaian && akses.boleh_kelola && (
+                            {akuntansiAktif && opname.status === 'final' && opname.selisih !== 0 && !opname.jurnal_penyesuaian && akses.boleh_kelola && (
                                 <Button type="button" className="h-9 gap-1.5" disabled={sedangProses} onClick={buatJurnalSelisih}>
                                     <BookCheck className="h-4 w-4" aria-hidden="true" />
                                     <span>Buat Jurnal Penyesuaian Selisih</span>
                                 </Button>
                             )}
 
-                            {opname.jurnal_penyesuaian && (
+                            {akuntansiAktif && opname.jurnal_penyesuaian && (
                                 <Button asChild variant="outline" className="h-9 gap-1.5">
                                     <Link href={`/pkp/keuangan/jurnal/${opname.jurnal_penyesuaian.id}`}>
                                         <BookCheck className="h-4 w-4" aria-hidden="true" />

@@ -7,6 +7,8 @@ use App\Actions\Distribusi\CairkanPenyaluran;
 use App\Actions\Distribusi\SetujuiPenyaluran;
 use App\Actions\Distribusi\SimpanMustahik;
 use App\Actions\Distribusi\SimpanPenyaluran;
+use App\Actions\Keuangan\FinalkanPosisiKeuanganManual;
+use App\Actions\Keuangan\SimpanPosisiKeuanganManual;
 use App\Actions\Master\SimpanMasterGenerik;
 use App\Actions\Pengaturan\BuatTautanAkses;
 use App\Actions\Pengaturan\CabutTautanAkses;
@@ -14,18 +16,30 @@ use App\Actions\Pengaturan\PutarTautanAkses;
 use App\Actions\Pengumpulan\FinalkanPenerimaan;
 use App\Actions\Pengumpulan\SimpanDraftPenerimaan;
 use App\Actions\Pengumpulan\SimpanMuzakki;
+use App\Actions\Upz\SimpanUpz;
 use App\Models\AksesDokumenLog;
 use App\Models\Asnaf;
 use App\Models\AuditLog;
 use App\Models\BentukBantuan;
+use App\Models\Coa;
+use App\Models\DanaKelompok;
+use App\Models\Desa;
 use App\Models\DokumenArsip;
+use App\Models\JenisUpz;
 use App\Models\KategoriDokumen;
 use App\Models\MetodeBayar;
+use App\Models\PengeluaranKas;
+use App\Models\PosAnggaran;
 use App\Models\Program;
+use App\Models\RekeningBank;
+use App\Models\RekeningBankSaldoAwal;
+use App\Models\RekeningTransaksi;
 use App\Models\SumberDana;
 use App\Models\TautanAkses;
 use App\Models\User;
 use Database\Seeders\BidangSeeder;
+use Database\Seeders\CoaPsak109Seeder;
+use Database\Seeders\JenisUpzSeeder;
 use Database\Seeders\KategoriDokumenSeeder;
 use Database\Seeders\MasterDanaSeeder;
 use Database\Seeders\MasterOperasionalSeeder;
@@ -679,4 +693,289 @@ it('ARS-T05: Sub-menu Regulasi menampilkan chip kategori dinamis dengan hitungan
             ->has('arsip.chip_regulasi', 6)
             ->has('arsip.dokumen', 1)
             ->where('arsip.dokumen.0.judul', 'Peraturan BAZNAS No 1'));
+});
+
+it('LKP-T02: Portal Pimpinan mendukung 5 sub-menu, filter bulan/YTD, Posisi Keuangan final saja, operasional L7, kinerja UPZ, tanpa kebocoran data pribadi, dan PDF lengkap', function () {
+    $this->seed([JenisUpzSeeder::class, CoaPsak109Seeder::class]);
+
+    $admin = User::factory()->create()->assignRole(['admin', 'amil']);
+    $keuangan = User::factory()->create()->assignRole(['keuangan', 'amil']);
+    $pengumpul = User::factory()->create()->assignRole(['pelayanan_muzakki', 'amil']);
+    $stafDist = User::factory()->create()->assignRole(['staf_pendistribusian', 'amil']);
+    $kabagDist = User::factory()->create()->assignRole(['kabag_pendis_pendag', 'amil']);
+
+    $tunai = MetodeBayar::where('kode', 'TUNAI')->firstOrFail();
+    $zm = SumberDana::where('kode', 'ZM')->firstOrFail();
+    $iftt = SumberDana::where('kode', 'IFTT')->firstOrFail();
+    $fakir = Asnaf::where('kode', 'FAKIR')->firstOrFail();
+    $uang = BentukBantuan::where('kode', 'UANG')->firstOrFail();
+    $program = Program::where('sub_bidang', 'pendistribusian')->firstOrFail();
+
+    $daftarDesa = Desa::with('kecamatan')->limit(2)->get();
+    $desaA = $daftarDesa->get(0);
+    $desaB = $daftarDesa->get(1) ?? $desaA;
+
+    $jenisOpd = JenisUpz::where('kode', 'OPD')->first() ?? JenisUpz::firstOrFail();
+    $jenisKec = JenisUpz::where('kode', 'KEC')->first() ?? JenisUpz::firstOrFail();
+
+    // Buat 2 UPZ (1 menyetor, 1 belum menyetor) dengan data PIC yang tidak boleh bocor.
+    $this->actingAs($pengumpul);
+    $upz1 = app(SimpanUpz::class)->jalankan([
+        'nama' => 'UPZ Dinas Pendidikan Rahasia',
+        'jenis_upz_id' => $jenisOpd->id,
+        'desa_id' => $desaA->id,
+        'ketua' => 'Ketua Rahasia Satu',
+        'alamat' => 'Jl. Rahasia 1',
+        'pic_nama' => 'PIC Rahasia Satu',
+        'pic_telepon' => '081900001111',
+    ]);
+    app(SimpanUpz::class)->jalankan([
+        'nama' => 'UPZ Kecamatan Pasif',
+        'jenis_upz_id' => $jenisKec->id,
+        'desa_id' => $desaB->id,
+        'ketua' => 'Ketua Rahasia Dua',
+        'alamat' => 'Jl. Rahasia 2',
+        'pic_nama' => 'PIC Rahasia Dua',
+        'pic_telepon' => '081900002222',
+    ]);
+
+    // Muzakki perorangan & lembaga dengan NIK & telepon sensitif.
+    $muzakkiPerorangan = app(SimpanMuzakki::class)->jalankan([
+        'jenis' => 'perorangan',
+        'nama' => 'Budi Rahasia Muzakki',
+        'nik' => '3203010101900001',
+        'telepon' => '081211112222',
+        'kecamatan_id' => $desaA->kecamatan_id,
+        'desa_id' => $desaA->id,
+    ]);
+    $muzakkiLembaga = app(SimpanMuzakki::class)->jalankan([
+        'jenis' => 'lembaga',
+        'nama' => 'PT Rahasia Lembaga',
+        'telepon' => '081233334444',
+        'kecamatan_id' => $desaB->kecamatan_id,
+        'desa_id' => $desaB->id,
+    ]);
+
+    // Penerimaan Februari 2026 (langsung, Rp 2.000.000 ZM) & Maret 2026 (UPZ, Rp 1.000.000 IFTT).
+    $pFeb = app(SimpanDraftPenerimaan::class)->jalankan([
+        'tanggal' => '2026-02-10',
+        'muzakki_id' => $muzakkiPerorangan->id,
+        'metode_bayar_id' => $tunai->id,
+        'items' => [['sumber_dana_id' => $zm->id, 'jumlah' => 2_000_000]],
+    ]);
+    app(FinalkanPenerimaan::class)->jalankan(['id' => $pFeb->id]);
+
+    $pMar = app(SimpanDraftPenerimaan::class)->jalankan([
+        'tanggal' => '2026-03-15',
+        'muzakki_id' => $muzakkiLembaga->id,
+        'upz_id' => $upz1->id,
+        'metode_bayar_id' => $tunai->id,
+        'items' => [['sumber_dana_id' => $iftt->id, 'jumlah' => 1_000_000]],
+    ]);
+    app(FinalkanPenerimaan::class)->jalankan(['id' => $pMar->id]);
+
+    // Mustahik & Penyaluran dicairkan Maret 2026 (Rp 800.000).
+    $this->actingAs($stafDist);
+    $mustahik = app(SimpanMustahik::class)->jalankan([
+        'jenis' => 'perorangan',
+        'nama' => 'Aminah Rahasia Mustahik',
+        'telepon' => '081355556666',
+        'kecamatan_id' => $desaA->kecamatan_id,
+        'desa_id' => $desaA->id,
+    ]);
+    $penyaluran = app(SimpanPenyaluran::class)->jalankan([
+        'tanggal' => '2026-03-20',
+        'mustahik_id' => $mustahik->id,
+        'program_id' => $program->id,
+        'metode_bayar_id' => $tunai->id,
+        'items' => [[
+            'sumber_dana_id' => $zm->id,
+            'asnaf_id' => $fakir->id,
+            'bentuk_bantuan_id' => $uang->id,
+            'jumlah' => 800_000,
+        ]],
+    ]);
+    $this->actingAs($kabagDist);
+    $penyaluran = app(SetujuiPenyaluran::class)->jalankan(['id' => $penyaluran->id]);
+    app(CairkanPenyaluran::class)->jalankan(['id' => $penyaluran->id]);
+
+    // Posisi Keuangan: 1 Final (Maret, saldo akhir 2.500.000) + 1 Draft (April, 9.999.000 -> harus diabaikan).
+    $this->actingAs($keuangan);
+    $lapFinal = app(SimpanPosisiKeuanganManual::class)->jalankan([
+        'tanggal_periode' => '2026-03-31',
+        'tanggal_cutoff' => '2026-03-31',
+        'saldo_awal' => 500_000,
+        'kas_bank' => 2_200_000,
+        'kas_tunai' => 300_000,
+        'penerimaan' => [
+            ['uraian' => 'ZIS OPD', 'nominal' => 2_000_000],
+            ['uraian' => 'ZIS Retail Perorangan/Badan', 'nominal' => 1_000_000],
+        ],
+        'pengeluaran' => [
+            ['uraian' => 'Pendistribusian', 'nominal' => 800_000],
+            ['uraian' => 'Belanja Pegawai (Gaji, Tunjangan, Lembur)', 'nominal' => 150_000],
+            ['uraian' => 'Belanja Operasional (Kegiatan, Perjalanan Dinas, Administrasi Umum, Pengadaan, Hak Amil UPZ)', 'nominal' => 50_000],
+        ],
+    ]);
+    app(FinalkanPosisiKeuanganManual::class)->jalankan(['id' => $lapFinal->id]);
+
+    app(SimpanPosisiKeuanganManual::class)->jalankan([
+        'tanggal_periode' => '2026-04-30',
+        'tanggal_cutoff' => '2026-04-30',
+        'saldo_awal' => 9_999_000,
+        'kas_bank' => 9_999_000,
+        'kas_tunai' => 0,
+        'penerimaan' => [['uraian' => 'Draft Rahasia', 'nominal' => 1_000_000]],
+        'pengeluaran' => [['uraian' => 'Draft Keluar', 'nominal' => 1_000_000]],
+    ]);
+
+    // Rekening bank & transaksi final.
+    $rek = RekeningBank::create([
+        'bank' => 'Bank Syariah Indonesia',
+        'no_rekening' => '7001122334',
+        'atas_nama' => 'BAZNAS Cianjur',
+        'aktif' => true,
+        'created_by' => $keuangan->id,
+    ]);
+    RekeningBankSaldoAwal::create([
+        'rekening_bank_id' => $rek->id,
+        'tanggal_mulai' => '2026-01-01',
+        'saldo_awal' => 500_000,
+        'created_by' => $keuangan->id,
+    ]);
+    RekeningTransaksi::create([
+        'rekening_bank_id' => $rek->id,
+        'arah' => RekeningTransaksi::ARAH_MASUK,
+        'sumber_masuk' => RekeningTransaksi::SUMBER_NON_BA,
+        'kategori' => 'lainnya_masuk',
+        'tanggal' => '2026-03-10',
+        'nominal' => 1_700_000,
+        'keterangan' => 'Setoran ZIS Maret',
+        'status' => RekeningTransaksi::STATUS_FINAL,
+        'created_by' => $keuangan->id,
+    ]);
+
+    // Pengeluaran kas operasional final Maret 2026 (Rp 200.000).
+    $kelompokAmil = DanaKelompok::where('kode', 'AMIL')->firstOrFail();
+    $coaKas = Coa::where('bisa_diposting', true)->firstOrFail();
+    $coaLawan = Coa::where('bisa_diposting', true)->where('id', '!=', $coaKas->id)->firstOrFail();
+    $posL7 = PosAnggaran::where('lampiran', 'L7')->where('agregasi', '!=', 'jumlah_anak')->first();
+    PengeluaranKas::create([
+        'nomor' => 'PKK-2026-0001',
+        'tanggal' => '2026-03-25',
+        'jenis' => 'operasional',
+        'status' => PengeluaranKas::STATUS_FINAL,
+        'uraian' => 'Belanja operasional kantor Maret',
+        'penerima' => 'Bendahara Operasional',
+        'dana_kelompok_id' => $kelompokAmil->id,
+        'metode_bayar_id' => $tunai->id,
+        'coa_kas_id' => $coaKas->id,
+        'coa_lawan_id' => $coaLawan->id,
+        'pos_anggaran_id' => $posL7?->id,
+        'jumlah' => 200_000,
+        'created_by' => $keuangan->id,
+    ]);
+
+    $this->actingAs($admin);
+    $tautan = app(BuatTautanAkses::class)->jalankan([
+        'label' => 'Laporan Pimpinan Lengkap 2026',
+        'jenis' => TautanAkses::JENIS_LAPORAN_KINERJA,
+    ]);
+    $token = $tautan['token_mentah'];
+    auth()->logout();
+
+    // 1. Default & menu tidak valid -> fallback ke posisi-keuangan; abaikan laporan draft.
+    $respDefault = $this->get(route('akses.portal', [
+        'token' => $token,
+        'tahun_kinerja' => 2026,
+        'menu' => 'tidak-valid',
+    ]));
+    $respDefault->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('menu_aktif', 'posisi-keuangan')
+            ->where('kinerja.periode.mode_bulan', 'tahunan')
+            ->where('kinerja.posisi_keuangan.laporan_final.saldo_awal', 500_000)
+            ->where('kinerja.posisi_keuangan.laporan_final.jumlah_saldo_dana', 2_500_000)
+            ->where('kinerja.posisi_keuangan.rekap_rekening.total_kas_bank', 2_200_000)
+            ->has('kinerja.posisi_keuangan.saldo_dana_kelompok', 6));
+
+    expect($respDefault->getContent())->not->toContain('Draft Rahasia');
+
+    // 2. Pergantian ke masing-masing dari 5 sub-menu valid.
+    foreach (['posisi-keuangan', 'kinerja-pengumpulan', 'kinerja-penyaluran', 'kinerja-operasional', 'kinerja-upz'] as $menuKode) {
+        $this->get(route('akses.portal', [
+            'token' => $token,
+            'tahun_kinerja' => 2026,
+            'menu' => $menuKode,
+        ]))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page->where('menu_aktif', $menuKode));
+    }
+
+    // 3. Filter bulan = 3 mode_bulan = bulanan (hanya Maret: penerimaan 1.000.000, penyaluran 800.000, operasional 200.000)
+    $this->get(route('akses.portal', [
+        'token' => $token,
+        'tahun_kinerja' => 2026,
+        'bulan' => 3,
+        'mode_bulan' => 'bulanan',
+        'menu' => 'kinerja-operasional',
+    ]))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('kinerja.periode.mode_bulan', 'bulanan')
+            ->where('kinerja.kinerja_pengumpulan.total_penerimaan', 1_000_000)
+            ->where('kinerja.kinerja_distribusi.total_penyaluran', 800_000)
+            ->where('kinerja.kinerja_operasional.realisasi_l7', 200_000)
+            ->where('kinerja.kinerja_operasional.estimasi_hak_amil', 200_000)
+            ->where('kinerja.kinerja_operasional.rasio_terhadap_hak_amil_label', '100,0%')
+            ->where('kinerja.kinerja_operasional.pengeluaran_posisi_keuangan.total_operasional_posisi', 200_000)
+            ->has('kinerja.rekap_bulanan', 12));
+
+    // 4. Filter bulan = 3 mode_bulan = ytd (Jan-Mar: penerimaan 3.000.000, muzakki 2 [1 perorangan, 1 lembaga], UPZ 1/2 menyetor)
+    $respYtd = $this->get(route('akses.portal', [
+        'token' => $token,
+        'tahun_kinerja' => 2026,
+        'bulan' => 3,
+        'mode_bulan' => 'ytd',
+        'menu' => 'kinerja-upz',
+    ]));
+    $respYtd->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('kinerja.periode.mode_bulan', 'ytd')
+            ->where('kinerja.kinerja_pengumpulan.total_penerimaan', 3_000_000)
+            ->where('kinerja.kinerja_pengumpulan.muzakki_menyetor', 2)
+            ->where('kinerja.kinerja_pengumpulan.muzakki_perorangan_menyetor', 1)
+            ->where('kinerja.kinerja_pengumpulan.muzakki_lembaga_menyetor', 1)
+            ->where('kinerja.kinerja_upz.ringkasan.total_upz_aktif', 2)
+            ->where('kinerja.kinerja_upz.ringkasan.upz_menyetor', 1)
+            ->where('kinerja.kinerja_upz.ringkasan.upz_belum_menyetor', 1)
+            ->where('kinerja.kinerja_upz.ringkasan.total_setoran_upz', 1_000_000)
+            ->where('kinerja.kinerja_upz.ringkasan.persen_partisipasi_label', '50,0%')
+            ->has('kinerja.kinerja_pengumpulan.per_kecamatan')
+            ->has('kinerja.kinerja_distribusi.penyaluran_per_kecamatan')
+            ->has('kinerja.kinerja_upz.per_jenis_upz')
+            ->has('kinerja.kinerja_upz.per_kecamatan'));
+
+    // Pastikan tidak ada kebocoran data pribadi (nama/NIK/telepon/PIC/ketua UPZ).
+    $bodyYtd = $respYtd->getContent();
+    expect($bodyYtd)->not->toContain('Budi Rahasia Muzakki')
+        ->and($bodyYtd)->not->toContain('PT Rahasia Lembaga')
+        ->and($bodyYtd)->not->toContain('Aminah Rahasia Mustahik')
+        ->and($bodyYtd)->not->toContain('3203010101900001')
+        ->and($bodyYtd)->not->toContain('081211112222')
+        ->and($bodyYtd)->not->toContain('081355556666')
+        ->and($bodyYtd)->not->toContain('PIC Rahasia Satu')
+        ->and($bodyYtd)->not->toContain('081900001111')
+        ->and($bodyYtd)->not->toContain('Ketua Rahasia Satu');
+
+    // 5. Unduh PDF Ringkasan Lengkap sesuai filter bulan & mode_bulan.
+    $pdfLengkap = $this->get(route('akses.kinerja.pdf', [
+        'token' => $token,
+        'tahun' => 2026,
+        'bulan' => 3,
+        'mode_bulan' => 'ytd',
+    ]));
+    $pdfLengkap->assertOk();
+    expect($pdfLengkap->headers->get('content-type'))->toContain('application/pdf')
+        ->and($pdfLengkap->headers->get('X-Robots-Tag'))->toContain('noindex');
 });

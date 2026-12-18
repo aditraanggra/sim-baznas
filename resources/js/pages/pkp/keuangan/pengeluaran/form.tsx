@@ -4,9 +4,9 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import AppLayout from '@/layouts/app-layout';
-import { type BreadcrumbItem } from '@/types';
-import { Head, Link, useForm } from '@inertiajs/react';
-import { ArrowLeft, Save } from 'lucide-react';
+import { type BreadcrumbItem, type SharedData } from '@/types';
+import { Head, Link, useForm, usePage } from '@inertiajs/react';
+import { ArrowLeft, CheckCircle2, Save } from 'lucide-react';
 import * as React from 'react';
 
 interface CoaOpsi {
@@ -18,11 +18,31 @@ interface CoaOpsi {
     dana_kelompok_id: number | null;
 }
 
+interface PermohonanOpsi {
+    option_key: string;
+    id: number;
+    permohonan_tambahan_dana_id: number | null;
+    adalah_tambahan: boolean;
+    urutan_tambahan: number | null;
+    nomor: string;
+    tanggal: string;
+    mustahik: string;
+    program: string;
+    sumber_dana_id: number | null;
+    sumber_dana_nama: string;
+    dana_kelompok_id: number | null;
+    nominal_disetujui: number;
+    penerima_default: string;
+    uraian_default: string;
+}
+
 interface Props {
     pengeluaran: {
         id: number;
         tanggal: string;
         jenis: string;
+        permohonan_id: number | null;
+        permohonan_tambahan_dana_id?: number | null;
         uraian: string;
         penerima: string;
         dana_kelompok_id: number;
@@ -37,7 +57,11 @@ interface Props {
         jumlah: number;
         catatan: string;
     } | null;
+    permohonan_terpilih_id?: number | null;
+    tambahan_dana_terpilih_id?: number | null;
     default_coa_kas_id: number | null;
+    coa_uang_muka_penyaluran_id?: number | null;
+    default_metode_tunai_id?: number | null;
     opsi: {
         jenis: string[];
         dana_kelompok: { id: number; kode: string; nama: string }[];
@@ -48,18 +72,36 @@ interface Props {
         coa_detail: CoaOpsi[];
         pos_anggaran_l7: { id: number; kode: string; nama: string }[];
         aset: { id: number; nomor_aset: string; nama: string }[];
+        permohonan_menunggu?: PermohonanOpsi[];
     };
 }
 
 const LABEL_JENIS: Record<string, string> = {
+    penyaluran_bantuan: 'Penyaluran Bantuan (Permohonan ACC Ketua)',
     operasional: 'Belanja Operasional Amil (Terhubung Pos L7 RKAT)',
     aset: 'Pengadaan / Belanja Aset',
     non_permohonan: 'Penyaluran Non-Permohonan',
     mutasi_kas_bank: 'Mutasi Kas / Pemindahbukuan Bank',
 };
 
-export default function PengeluaranForm({ pengeluaran, default_coa_kas_id, opsi }: Props) {
+export default function PengeluaranForm({
+    pengeluaran,
+    permohonan_terpilih_id = null,
+    tambahan_dana_terpilih_id = null,
+    default_coa_kas_id,
+    coa_uang_muka_penyaluran_id = null,
+    default_metode_tunai_id = null,
+    opsi,
+}: Props) {
+    const akuntansiAktif = Boolean(usePage<SharedData>().props.fitur?.akuntansi_psak109);
     const modeEdit = Boolean(pengeluaran);
+    const permohonanList = opsi.permohonan_menunggu ?? [];
+    const permohonanAwal = tambahan_dana_terpilih_id
+        ? permohonanList.find((p) => p.permohonan_tambahan_dana_id === tambahan_dana_terpilih_id)
+        : permohonan_terpilih_id
+          ? permohonanList.find((p) => p.id === permohonan_terpilih_id && !p.adalah_tambahan)
+          : undefined;
+    const jenisAwal = pengeluaran?.jenis ?? (permohonanAwal ? 'penyaluran_bantuan' : 'operasional');
     const breadcrumbs: BreadcrumbItem[] = [
         { title: 'PKP', href: '/pkp' },
         { title: 'Keuangan', href: '/pkp/keuangan' },
@@ -68,13 +110,15 @@ export default function PengeluaranForm({ pengeluaran, default_coa_kas_id, opsi 
     ];
 
     const kelompokAmil = opsi.dana_kelompok.find((d) => d.kode === 'AMIL')?.id ?? opsi.dana_kelompok[0]?.id ?? '';
-    const metodeTunai = opsi.metode_bayar.find((m) => m.kode === 'TUNAI')?.id ?? opsi.metode_bayar[0]?.id ?? '';
+    const metodeTunai = default_metode_tunai_id ?? opsi.metode_bayar.find((m) => m.kode === 'TUNAI')?.id ?? opsi.metode_bayar[0]?.id ?? '';
     const hariIni = new Date().toISOString().slice(0, 10);
 
     const form = useForm<{
         id: number | null;
         tanggal: string;
         jenis: string;
+        permohonan_id: string;
+        permohonan_tambahan_dana_id: string;
         uraian: string;
         penerima: string;
         dana_kelompok_id: string;
@@ -92,22 +136,115 @@ export default function PengeluaranForm({ pengeluaran, default_coa_kas_id, opsi 
     }>({
         id: pengeluaran?.id ?? null,
         tanggal: pengeluaran?.tanggal ?? hariIni,
-        jenis: pengeluaran?.jenis ?? 'operasional',
-        uraian: pengeluaran?.uraian ?? '',
-        penerima: pengeluaran?.penerima ?? '',
-        dana_kelompok_id: pengeluaran ? String(pengeluaran.dana_kelompok_id) : String(kelompokAmil),
-        sumber_dana_id: pengeluaran?.sumber_dana_id ? String(pengeluaran.sumber_dana_id) : 'kosong',
+        jenis: jenisAwal,
+        permohonan_id: pengeluaran?.permohonan_id
+            ? String(pengeluaran.permohonan_id)
+            : permohonanAwal
+              ? String(permohonanAwal.id)
+              : '',
+        permohonan_tambahan_dana_id: pengeluaran?.permohonan_tambahan_dana_id
+            ? String(pengeluaran.permohonan_tambahan_dana_id)
+            : permohonanAwal?.permohonan_tambahan_dana_id
+              ? String(permohonanAwal.permohonan_tambahan_dana_id)
+              : '',
+        uraian: pengeluaran?.uraian ?? permohonanAwal?.uraian_default ?? '',
+        penerima: pengeluaran?.penerima ?? permohonanAwal?.penerima_default ?? '',
+        dana_kelompok_id: pengeluaran
+            ? String(pengeluaran.dana_kelompok_id)
+            : permohonanAwal?.dana_kelompok_id
+              ? String(permohonanAwal.dana_kelompok_id)
+              : String(kelompokAmil),
+        sumber_dana_id: pengeluaran?.sumber_dana_id
+            ? String(pengeluaran.sumber_dana_id)
+            : permohonanAwal?.sumber_dana_id
+              ? String(permohonanAwal.sumber_dana_id)
+              : 'kosong',
         metode_bayar_id: pengeluaran ? String(pengeluaran.metode_bayar_id) : String(metodeTunai),
         rekening_id: pengeluaran?.rekening_id ? String(pengeluaran.rekening_id) : 'kosong',
         rekening_tujuan_id: pengeluaran?.rekening_tujuan_id ? String(pengeluaran.rekening_tujuan_id) : 'kosong',
         coa_kas_id: pengeluaran?.coa_kas_id ? String(pengeluaran.coa_kas_id) : default_coa_kas_id ? String(default_coa_kas_id) : '',
-        coa_lawan_id: pengeluaran?.coa_lawan_id ? String(pengeluaran.coa_lawan_id) : '',
+        coa_lawan_id: pengeluaran?.coa_lawan_id
+            ? String(pengeluaran.coa_lawan_id)
+            : permohonanAwal && coa_uang_muka_penyaluran_id
+              ? String(coa_uang_muka_penyaluran_id)
+              : '',
         pos_anggaran_id: pengeluaran?.pos_anggaran_id ? String(pengeluaran.pos_anggaran_id) : 'kosong',
         aset_id: pengeluaran?.aset_id ? String(pengeluaran.aset_id) : 'kosong',
-        jumlah: pengeluaran?.jumlah ?? 0,
+        jumlah: pengeluaran?.jumlah ?? permohonanAwal?.nominal_disetujui ?? 0,
         catatan: pengeluaran?.catatan ?? '',
         berkas_bukti: null,
     });
+
+    const adalahPenyaluranBantuan = form.data.jenis === 'penyaluran_bantuan';
+
+    const opsiKeyTerpilih = form.data.permohonan_tambahan_dana_id
+        ? `tambahan-${form.data.permohonan_tambahan_dana_id}`
+        : form.data.permohonan_id
+          ? `awal-${form.data.permohonan_id}`
+          : '';
+
+    const terapkanPermohonan = (optionKey: string) => {
+        const perm = permohonanList.find((p) => p.option_key === optionKey);
+        form.setData((prev) => ({
+            ...prev,
+            permohonan_id: perm ? String(perm.id) : '',
+            permohonan_tambahan_dana_id: perm?.permohonan_tambahan_dana_id ? String(perm.permohonan_tambahan_dana_id) : '',
+            ...(perm
+                ? {
+                      jumlah: perm.nominal_disetujui,
+                      dana_kelompok_id: perm.dana_kelompok_id ? String(perm.dana_kelompok_id) : prev.dana_kelompok_id,
+                      sumber_dana_id: perm.sumber_dana_id ? String(perm.sumber_dana_id) : 'kosong',
+                      metode_bayar_id: String(metodeTunai),
+                      rekening_id: 'kosong',
+                      rekening_tujuan_id: 'kosong',
+                      pos_anggaran_id: 'kosong',
+                      aset_id: 'kosong',
+                      coa_kas_id: default_coa_kas_id ? String(default_coa_kas_id) : prev.coa_kas_id,
+                      coa_lawan_id: coa_uang_muka_penyaluran_id ? String(coa_uang_muka_penyaluran_id) : prev.coa_lawan_id,
+                      penerima: perm.penerima_default,
+                      uraian: perm.uraian_default,
+                  }
+                : {}),
+        }));
+    };
+
+    const tanganiPilihJenis = (jenisBaru: string) => {
+        if (jenisBaru === 'penyaluran_bantuan') {
+            const target =
+                permohonanList.find((p) => p.option_key === opsiKeyTerpilih) ?? permohonanList[0];
+            form.setData((prev) => ({
+                ...prev,
+                jenis: jenisBaru,
+                metode_bayar_id: String(metodeTunai),
+                rekening_id: 'kosong',
+                rekening_tujuan_id: 'kosong',
+                pos_anggaran_id: 'kosong',
+                aset_id: 'kosong',
+                coa_kas_id: default_coa_kas_id ? String(default_coa_kas_id) : prev.coa_kas_id,
+                coa_lawan_id: coa_uang_muka_penyaluran_id ? String(coa_uang_muka_penyaluran_id) : prev.coa_lawan_id,
+                ...(target
+                    ? {
+                          permohonan_id: String(target.id),
+                          permohonan_tambahan_dana_id: target.permohonan_tambahan_dana_id ? String(target.permohonan_tambahan_dana_id) : '',
+                          jumlah: target.nominal_disetujui,
+                          dana_kelompok_id: target.dana_kelompok_id ? String(target.dana_kelompok_id) : prev.dana_kelompok_id,
+                          sumber_dana_id: target.sumber_dana_id ? String(target.sumber_dana_id) : 'kosong',
+                          penerima: prev.penerima || target.penerima_default,
+                          uraian: prev.uraian || target.uraian_default,
+                      }
+                    : {}),
+            }));
+
+            return;
+        }
+
+        form.setData((prev) => ({
+            ...prev,
+            jenis: jenisBaru,
+            permohonan_id: '',
+            permohonan_tambahan_dana_id: '',
+        }));
+    };
 
     const tanganiPilihRekeningAsal = (val: string) => {
         form.setData('rekening_id', val);
@@ -131,19 +268,23 @@ export default function PengeluaranForm({ pengeluaran, default_coa_kas_id, opsi 
         }
     };
 
-    const kirim = (e: React.FormEvent) => {
+    const kirim = (e: React.FormEvent, langsungFinal = false) => {
         e.preventDefault();
         form.transform((d) => ({
             ...d,
+            permohonan_id: d.jenis === 'penyaluran_bantuan' && d.permohonan_id ? Number(d.permohonan_id) : null,
+            permohonan_tambahan_dana_id:
+                d.jenis === 'penyaluran_bantuan' && d.permohonan_tambahan_dana_id ? Number(d.permohonan_tambahan_dana_id) : null,
             sumber_dana_id: d.sumber_dana_id === 'kosong' ? null : Number(d.sumber_dana_id),
             rekening_id: d.rekening_id === 'kosong' ? null : Number(d.rekening_id),
             rekening_tujuan_id: d.rekening_tujuan_id === 'kosong' ? null : Number(d.rekening_tujuan_id),
             pos_anggaran_id: d.pos_anggaran_id === 'kosong' ? null : Number(d.pos_anggaran_id),
             aset_id: d.aset_id === 'kosong' ? null : Number(d.aset_id),
-            dana_kelompok_id: Number(d.dana_kelompok_id),
-            metode_bayar_id: Number(d.metode_bayar_id),
-            coa_kas_id: Number(d.coa_kas_id),
-            coa_lawan_id: Number(d.coa_lawan_id),
+            dana_kelompok_id: d.dana_kelompok_id ? Number(d.dana_kelompok_id) : null,
+            metode_bayar_id: d.metode_bayar_id ? Number(d.metode_bayar_id) : null,
+            coa_kas_id: akuntansiAktif && d.coa_kas_id ? Number(d.coa_kas_id) : null,
+            coa_lawan_id: akuntansiAktif && d.coa_lawan_id ? Number(d.coa_lawan_id) : null,
+            langsung_final: langsungFinal,
         }));
 
         form.post('/pkp/keuangan/pengeluaran', {
@@ -158,7 +299,11 @@ export default function PengeluaranForm({ pengeluaran, default_coa_kas_id, opsi 
             <div className="mx-auto flex w-full max-w-4xl flex-1 flex-col gap-4 p-4 sm:p-6">
                 <PageHeader
                     title={modeEdit ? 'Ubah Draft Pengeluaran Kas' : 'Catat Pengeluaran Kas'}
-                    description="Transaksi tersimpan sebagai draft terlebih dahulu sebelum diajukan dan disetujui oleh pemeriksa yang berbeda."
+                    description={
+                        adalahPenyaluranBantuan
+                            ? 'Nominal, sumber dana, dan pembayaran tunai dari Kas Tunai Bendahara dikunci mengikuti ACC Ketua. Saat difinalkan, dana siap direalisasikan pada permohonan.'
+                            : 'Transaksi tersimpan sebagai draft terlebih dahulu sebelum diajukan dan disetujui oleh pemeriksa yang berbeda.'
+                    }
                     breadcrumbs={breadcrumbs}
                     actions={
                         <Button asChild variant="outline" className="h-9 gap-1.5">
@@ -186,7 +331,7 @@ export default function PengeluaranForm({ pengeluaran, default_coa_kas_id, opsi 
 
                         <div className="space-y-1.5">
                             <Label htmlFor="pg-jenis">Jenis Pengeluaran</Label>
-                            <Select value={form.data.jenis} onValueChange={(v) => form.setData('jenis', v)}>
+                            <Select value={form.data.jenis} onValueChange={tanganiPilihJenis} disabled={modeEdit}>
                                 <SelectTrigger id="pg-jenis" className="h-9">
                                     <SelectValue />
                                 </SelectTrigger>
@@ -200,6 +345,41 @@ export default function PengeluaranForm({ pengeluaran, default_coa_kas_id, opsi 
                             </Select>
                             {form.errors.jenis && <p className="text-destructive text-xs">{form.errors.jenis}</p>}
                         </div>
+
+                        {adalahPenyaluranBantuan && (
+                            <div className="space-y-1.5 sm:col-span-2">
+                                <Label htmlFor="pg-permohonan">Permohonan Bantuan / Tambahan Dana (ACC Ketua)</Label>
+                                {permohonanList.length === 0 ? (
+                                    <div className="border-border bg-surface-subtle text-muted-foreground rounded-xl border p-3 text-xs">
+                                        Saat ini belum ada permohonan atau tambahan dana yang menunggu penyerahan kas dari Keuangan.
+                                    </div>
+                                ) : (
+                                    <Select
+                                        value={opsiKeyTerpilih}
+                                        onValueChange={terapkanPermohonan}
+                                        disabled={modeEdit}
+                                    >
+                                        <SelectTrigger id="pg-permohonan" className="h-9">
+                                            <SelectValue placeholder="Pilih permohonan bantuan yang sudah di-ACC Ketua..." />
+                                        </SelectTrigger>
+                                        <SelectContent>
+                                            {permohonanList.map((p) => (
+                                                <SelectItem key={p.option_key} value={p.option_key}>
+                                                    {p.adalah_tambahan ? `[Tambahan Dana Adendum ke-${p.urutan_tambahan}] ` : ''}
+                                                    {p.nomor} · {p.mustahik} · {p.program} (Rp {p.nominal_disetujui.toLocaleString('id-ID')})
+                                                </SelectItem>
+                                            ))}
+                                        </SelectContent>
+                                    </Select>
+                                )}
+                                {form.errors.permohonan_id && <p className="text-destructive text-xs">{form.errors.permohonan_id}</p>}
+                                {(form.errors as Record<string, string | undefined>).permohonan_tambahan_dana_id && (
+                                    <p className="text-destructive text-xs">
+                                        {(form.errors as Record<string, string | undefined>).permohonan_tambahan_dana_id}
+                                    </p>
+                                )}
+                            </div>
+                        )}
 
                         <div className="space-y-1.5">
                             <Label htmlFor="pg-penerima">Dibayarkan Kepada / Penerima</Label>
@@ -216,7 +396,15 @@ export default function PengeluaranForm({ pengeluaran, default_coa_kas_id, opsi 
 
                         <div className="space-y-1.5">
                             <Label htmlFor="pg-jumlah">Nominal Pengeluaran (Rp)</Label>
-                            <InputRupiah id="pg-jumlah" value={form.data.jumlah} onChange={(v) => form.setData('jumlah', v)} />
+                            <InputRupiah
+                                id="pg-jumlah"
+                                value={form.data.jumlah}
+                                onChange={(v) => form.setData('jumlah', v)}
+                                disabled={adalahPenyaluranBantuan}
+                            />
+                            {adalahPenyaluranBantuan && (
+                                <p className="text-muted-foreground text-xs">Nominal dikunci sama persis dengan ACC Ketua.</p>
+                            )}
                             {form.errors.jumlah && <p className="text-destructive text-xs">{form.errors.jumlah}</p>}
                         </div>
                     </div>
@@ -238,7 +426,11 @@ export default function PengeluaranForm({ pengeluaran, default_coa_kas_id, opsi 
                     <div className="grid gap-4 sm:grid-cols-2">
                         <div className="space-y-1.5">
                             <Label htmlFor="pg-kelompok">Kelompok Dana</Label>
-                            <Select value={form.data.dana_kelompok_id} onValueChange={(v) => form.setData('dana_kelompok_id', v)}>
+                            <Select
+                                value={form.data.dana_kelompok_id}
+                                onValueChange={(v) => form.setData('dana_kelompok_id', v)}
+                                disabled={adalahPenyaluranBantuan}
+                            >
                                 <SelectTrigger id="pg-kelompok" className="h-9">
                                     <SelectValue placeholder="Pilih kelompok dana" />
                                 </SelectTrigger>
@@ -254,8 +446,12 @@ export default function PengeluaranForm({ pengeluaran, default_coa_kas_id, opsi 
                         </div>
 
                         <div className="space-y-1.5">
-                            <Label htmlFor="pg-sumber">Sumber Dana (Opsional)</Label>
-                            <Select value={form.data.sumber_dana_id} onValueChange={(v) => form.setData('sumber_dana_id', v)}>
+                            <Label htmlFor="pg-sumber">Sumber Dana {adalahPenyaluranBantuan ? '(Dari Permohonan)' : '(Opsional)'}</Label>
+                            <Select
+                                value={form.data.sumber_dana_id}
+                                onValueChange={(v) => form.setData('sumber_dana_id', v)}
+                                disabled={adalahPenyaluranBantuan}
+                            >
                                 <SelectTrigger id="pg-sumber" className="h-9">
                                     <SelectValue placeholder="Tidak dikhususkan" />
                                 </SelectTrigger>
@@ -272,7 +468,11 @@ export default function PengeluaranForm({ pengeluaran, default_coa_kas_id, opsi 
 
                         <div className="space-y-1.5">
                             <Label htmlFor="pg-metode">Metode Pembayaran</Label>
-                            <Select value={form.data.metode_bayar_id} onValueChange={(v) => form.setData('metode_bayar_id', v)}>
+                            <Select
+                                value={form.data.metode_bayar_id}
+                                onValueChange={(v) => form.setData('metode_bayar_id', v)}
+                                disabled={adalahPenyaluranBantuan}
+                            >
                                 <SelectTrigger id="pg-metode" className="h-9">
                                     <SelectValue placeholder="Pilih metode" />
                                 </SelectTrigger>
@@ -286,58 +486,74 @@ export default function PengeluaranForm({ pengeluaran, default_coa_kas_id, opsi 
                             </Select>
                         </div>
 
-                        <div className="space-y-1.5">
-                            <Label htmlFor="pg-rek-asal">Rekening Bank Sumber (Kosongkan untuk Kas Tunai)</Label>
-                            <Select value={form.data.rekening_id} onValueChange={tanganiPilihRekeningAsal}>
-                                <SelectTrigger id="pg-rek-asal" className="h-9">
-                                    <SelectValue placeholder="Kas Tunai Bendahara" />
-                                </SelectTrigger>
-                                <SelectContent>
-                                    <SelectItem value="kosong">Kas Tunai Bendahara</SelectItem>
-                                    {opsi.rekening.map((r) => (
-                                        <SelectItem key={r.id} value={String(r.id)}>
-                                            {r.bank} - {r.no_rekening}
-                                        </SelectItem>
-                                    ))}
-                                </SelectContent>
-                            </Select>
-                        </div>
+                        {!adalahPenyaluranBantuan && (
+                            <>
+                                <div className="space-y-1.5">
+                                    <Label htmlFor="pg-rek-asal">Rekening Bank Sumber (Kosongkan untuk Kas Tunai)</Label>
+                                    <Select value={form.data.rekening_id} onValueChange={tanganiPilihRekeningAsal}>
+                                        <SelectTrigger id="pg-rek-asal" className="h-9">
+                                            <SelectValue placeholder="Kas Tunai Bendahara" />
+                                        </SelectTrigger>
+                                        <SelectContent>
+                                            <SelectItem value="kosong">Kas Tunai Bendahara</SelectItem>
+                                            {opsi.rekening.map((r) => (
+                                                <SelectItem key={r.id} value={String(r.id)}>
+                                                    {r.bank} - {r.no_rekening}
+                                                </SelectItem>
+                                            ))}
+                                        </SelectContent>
+                                    </Select>
+                                </div>
 
-                        <div className="space-y-1.5">
-                            <Label htmlFor="pg-coa-kas">Akun COA Kas / Bank Keluar</Label>
-                            <Select value={form.data.coa_kas_id} onValueChange={(v) => form.setData('coa_kas_id', v)}>
-                                <SelectTrigger id="pg-coa-kas" className="h-9">
-                                    <SelectValue placeholder="Pilih akun kas atau bank" />
-                                </SelectTrigger>
-                                <SelectContent>
-                                    {opsi.coa_kas.map((c) => (
-                                        <SelectItem key={c.id} value={String(c.id)}>
-                                            {c.kode} - {c.nama}
-                                        </SelectItem>
-                                    ))}
-                                </SelectContent>
-                            </Select>
-                            {form.errors.coa_kas_id && <p className="text-destructive text-xs">{form.errors.coa_kas_id}</p>}
-                        </div>
+                                {akuntansiAktif && (
+                                    <>
+                                        <div className="space-y-1.5">
+                                            <Label htmlFor="pg-coa-kas">Akun Kas / Bank Keluar</Label>
+                                            <Select value={form.data.coa_kas_id} onValueChange={(v) => form.setData('coa_kas_id', v)}>
+                                                <SelectTrigger id="pg-coa-kas" className="h-9">
+                                                    <SelectValue placeholder="Pilih akun kas atau bank" />
+                                                </SelectTrigger>
+                                                <SelectContent>
+                                                    {opsi.coa_kas.map((c) => (
+                                                        <SelectItem key={c.id} value={String(c.id)}>
+                                                            {c.kode} - {c.nama}
+                                                        </SelectItem>
+                                                    ))}
+                                                </SelectContent>
+                                            </Select>
+                                            {form.errors.coa_kas_id && <p className="text-destructive text-xs">{form.errors.coa_kas_id}</p>}
+                                        </div>
 
-                        <div className="space-y-1.5">
-                            <Label htmlFor="pg-coa-lawan">
-                                {form.data.jenis === 'mutasi_kas_bank' ? 'Akun COA Kas / Bank Tujuan' : 'Akun COA Beban / Aset / Penyaluran'}
-                            </Label>
-                            <Select value={form.data.coa_lawan_id} onValueChange={(v) => form.setData('coa_lawan_id', v)}>
-                                <SelectTrigger id="pg-coa-lawan" className="h-9">
-                                    <SelectValue placeholder="Pilih akun lawan transaksi" />
-                                </SelectTrigger>
-                                <SelectContent>
-                                    {opsi.coa_detail.map((c) => (
-                                        <SelectItem key={c.id} value={String(c.id)}>
-                                            {c.kode} - {c.nama}
-                                        </SelectItem>
-                                    ))}
-                                </SelectContent>
-                            </Select>
-                            {form.errors.coa_lawan_id && <p className="text-destructive text-xs">{form.errors.coa_lawan_id}</p>}
-                        </div>
+                                        <div className="space-y-1.5">
+                                            <Label htmlFor="pg-coa-lawan">
+                                                {form.data.jenis === 'mutasi_kas_bank'
+                                                    ? 'Akun Kas / Bank Tujuan'
+                                                    : 'Akun Beban / Aset / Penyaluran'}
+                                            </Label>
+                                            <Select value={form.data.coa_lawan_id} onValueChange={(v) => form.setData('coa_lawan_id', v)}>
+                                                <SelectTrigger id="pg-coa-lawan" className="h-9">
+                                                    <SelectValue placeholder="Pilih akun lawan transaksi" />
+                                                </SelectTrigger>
+                                                <SelectContent>
+                                                    {opsi.coa_detail.map((c) => (
+                                                        <SelectItem key={c.id} value={String(c.id)}>
+                                                            {c.kode} - {c.nama}
+                                                        </SelectItem>
+                                                    ))}
+                                                </SelectContent>
+                                            </Select>
+                                            {form.errors.coa_lawan_id && <p className="text-destructive text-xs">{form.errors.coa_lawan_id}</p>}
+                                        </div>
+                                    </>
+                                )}
+                            </>
+                        )}
+                        {adalahPenyaluranBantuan && (
+                            <div className="space-y-1.5">
+                                <Label htmlFor="pg-kas-info">Sumber Kas Pengeluaran</Label>
+                                <Input id="pg-kas-info" value="Kas Tunai Bendahara" disabled className="h-9" />
+                            </div>
+                        )}
                     </div>
 
                     {form.data.jenis === 'mutasi_kas_bank' && (
@@ -360,7 +576,7 @@ export default function PengeluaranForm({ pengeluaran, default_coa_kas_id, opsi 
                         </div>
                     )}
 
-                    {form.data.jenis !== 'mutasi_kas_bank' && (
+                    {form.data.jenis !== 'mutasi_kas_bank' && !adalahPenyaluranBantuan && (
                         <div className="grid gap-4 sm:grid-cols-2">
                             <div className="space-y-1.5">
                                 <Label htmlFor="pg-pos-rkat">Pos Anggaran Operasional RKAT (L7, Opsional)</Label>
@@ -423,10 +639,27 @@ export default function PengeluaranForm({ pengeluaran, default_coa_kas_id, opsi 
                         <Button asChild type="button" variant="outline">
                             <Link href="/pkp/keuangan/pengeluaran">Batal</Link>
                         </Button>
-                        <Button type="submit" className="gap-1.5" disabled={form.processing}>
+                        <Button
+                            type={adalahPenyaluranBantuan ? 'button' : 'submit'}
+                            variant={adalahPenyaluranBantuan ? 'outline' : 'default'}
+                            className="gap-1.5"
+                            disabled={form.processing}
+                            onClick={adalahPenyaluranBantuan ? (e) => kirim(e, false) : undefined}
+                        >
                             <Save className="h-4 w-4" aria-hidden="true" />
                             <span>{form.processing ? 'Menyimpan...' : modeEdit ? 'Simpan Perubahan' : 'Simpan Draft'}</span>
                         </Button>
+                        {adalahPenyaluranBantuan && (
+                            <Button
+                                type="button"
+                                className="gap-1.5"
+                                disabled={form.processing || !form.data.permohonan_id}
+                                onClick={(e) => kirim(e, true)}
+                            >
+                                <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
+                                <span>{form.processing ? 'Memproses...' : 'Simpan & Finalkan (Serahkan Dana)'}</span>
+                            </Button>
+                        )}
                     </div>
                 </form>
             </div>

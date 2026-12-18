@@ -6,8 +6,8 @@ import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import AppLayout from '@/layouts/app-layout';
 import { formatRupiah } from '@/lib/format';
-import { type BreadcrumbItem } from '@/types';
-import { Head, Link, useForm } from '@inertiajs/react';
+import { type BreadcrumbItem, type SharedData } from '@/types';
+import { Head, Link, useForm, usePage } from '@inertiajs/react';
 import { Banknote, Eye, FileText, Plus } from 'lucide-react';
 import * as React from 'react';
 
@@ -64,6 +64,7 @@ export default function CashOpnameIndex({
     pecahan_standar,
     akses,
 }: Props) {
+    const akuntansiAktif = Boolean(usePage<SharedData>().props.fitur?.akuntansi_psak109);
     const [dialogBuat, setDialogBuat] = React.useState(false);
     const [saldoBukuSnapshot, setSaldoBukuSnapshot] = React.useState<number>(saldo_buku_default);
     const [sedangCekSaldo, setSedangCekSaldo] = React.useState(false);
@@ -88,10 +89,14 @@ export default function CashOpnameIndex({
     });
 
     const ambilSaldoBuku = async (coaId: string, tgl: string) => {
-        if (!coaId || !tgl) return;
+        if (!tgl || (akuntansiAktif && !coaId)) return;
         setSedangCekSaldo(true);
         try {
-            const res = await fetch(`/pkp/keuangan/cash-opname/saldo-buku?coa_kas_id=${encodeURIComponent(coaId)}&tanggal=${encodeURIComponent(tgl)}`, {
+            const params = new URLSearchParams({ tanggal: tgl });
+            if (coaId) {
+                params.set('coa_kas_id', coaId);
+            }
+            const res = await fetch(`/pkp/keuangan/cash-opname/saldo-buku?${params.toString()}`, {
                 headers: { Accept: 'application/json' },
             });
             const json = await res.json().catch(() => null);
@@ -114,7 +119,7 @@ export default function CashOpnameIndex({
         e.preventDefault();
         form.transform((d) => ({
             ...d,
-            coa_kas_id: Number(d.coa_kas_id),
+            coa_kas_id: akuntansiAktif && d.coa_kas_id ? Number(d.coa_kas_id) : null,
             petugas_id: Number(d.petugas_id),
             saksi_id: Number(d.saksi_id),
         }));
@@ -158,7 +163,7 @@ export default function CashOpnameIndex({
                                     <thead>
                                         <tr className="border-border bg-surface-subtle text-muted-foreground border-b text-left text-[11px] font-semibold tracking-[0.04em] uppercase">
                                             <th className="px-3 py-3">Tanggal &amp; Nomor</th>
-                                            <th className="px-3 py-3">Akun Kas</th>
+                                            <th className="px-3 py-3">{akuntansiAktif ? 'Akun Kas' : 'Jenis Kas'}</th>
                                             <th className="px-3 py-3">Petugas &amp; Saksi</th>
                                             <th className="px-3 py-3 text-right">Saldo Buku</th>
                                             <th className="px-3 py-3 text-right">Saldo Fisik</th>
@@ -175,10 +180,18 @@ export default function CashOpnameIndex({
                                                     <p className="text-muted-foreground text-xs tabular-nums">{o.tanggal_label}</p>
                                                 </td>
                                                 <td className="px-3 py-2.5 text-xs">
-                                                    <span className="text-foreground font-medium">{o.coa_kas}</span>
-                                                    <span className="text-muted-foreground block">
-                                                        {o.jenis_kas === 'kas_kecil' ? 'Kas Kecil' : 'Kas Tunai'}
-                                                    </span>
+                                                    {akuntansiAktif ? (
+                                                        <>
+                                                            <span className="text-foreground font-medium">{o.coa_kas}</span>
+                                                            <span className="text-muted-foreground block">
+                                                                {o.jenis_kas === 'kas_kecil' ? 'Kas Kecil' : 'Kas Tunai'}
+                                                            </span>
+                                                        </>
+                                                    ) : (
+                                                        <span className="text-foreground font-medium">
+                                                            {o.jenis_kas === 'kas_kecil' ? 'Kas Kecil' : 'Kas Tunai Bendahara'}
+                                                        </span>
+                                                    )}
                                                 </td>
                                                 <td className="text-muted-foreground px-3 py-2.5 text-xs">
                                                     <p>Petugas: {o.petugas}</p>
@@ -227,7 +240,13 @@ export default function CashOpnameIndex({
                                         <div className="flex items-start justify-between gap-2">
                                             <div>
                                                 <p className="text-muted-foreground font-mono text-xs">{o.nomor} · {o.tanggal_label}</p>
-                                                <h3 className="text-foreground text-sm font-semibold">{o.coa_kas}</h3>
+                                                <h3 className="text-foreground text-sm font-semibold">
+                                                    {akuntansiAktif
+                                                        ? o.coa_kas
+                                                        : o.jenis_kas === 'kas_kecil'
+                                                          ? 'Kas Kecil'
+                                                          : 'Kas Tunai Bendahara'}
+                                                </h3>
                                             </div>
                                             <StatusBadge status={o.status} label={LABEL_STATUS[o.status] ?? o.status} />
                                         </div>
@@ -295,27 +314,29 @@ export default function CashOpnameIndex({
                                 </Select>
                             </div>
 
-                            <div className="space-y-1.5">
-                                <Label htmlFor="opn-coa">Akun COA Kas</Label>
-                                <Select
-                                    value={form.data.coa_kas_id}
-                                    onValueChange={(v) => {
-                                        form.setData('coa_kas_id', v);
-                                        void ambilSaldoBuku(v, form.data.tanggal);
-                                    }}
-                                >
-                                    <SelectTrigger id="opn-coa" className="h-9">
-                                        <SelectValue />
-                                    </SelectTrigger>
-                                    <SelectContent>
-                                        {coa_kas_list.map((c) => (
-                                            <SelectItem key={c.id} value={String(c.id)}>
-                                                {c.kode} - {c.nama}
-                                            </SelectItem>
-                                        ))}
-                                    </SelectContent>
-                                </Select>
-                            </div>
+                            {akuntansiAktif && (
+                                <div className="space-y-1.5">
+                                    <Label htmlFor="opn-coa">Akun COA Kas</Label>
+                                    <Select
+                                        value={form.data.coa_kas_id}
+                                        onValueChange={(v) => {
+                                            form.setData('coa_kas_id', v);
+                                            void ambilSaldoBuku(v, form.data.tanggal);
+                                        }}
+                                    >
+                                        <SelectTrigger id="opn-coa" className="h-9">
+                                            <SelectValue />
+                                        </SelectTrigger>
+                                        <SelectContent>
+                                            {coa_kas_list.map((c) => (
+                                                <SelectItem key={c.id} value={String(c.id)}>
+                                                    {c.kode} - {c.nama}
+                                                </SelectItem>
+                                            ))}
+                                        </SelectContent>
+                                    </Select>
+                                </div>
+                            )}
 
                             <div className="space-y-1.5">
                                 <Label htmlFor="opn-petugas">Petugas Pemeriksa</Label>

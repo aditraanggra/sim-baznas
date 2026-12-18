@@ -11,7 +11,9 @@ const Avatar = React.forwardRef<React.ElementRef<typeof AvatarPrimitive.Root>, R
 Avatar.displayName = AvatarPrimitive.Root.displayName;
 
 const AvatarImage = React.forwardRef<React.ElementRef<typeof AvatarPrimitive.Image>, React.ComponentPropsWithoutRef<typeof AvatarPrimitive.Image>>(
-    ({ className, ...props }, ref) => <AvatarPrimitive.Image ref={ref} className={cn('aspect-square h-full w-full', className)} {...props} />,
+    ({ className, ...props }, ref) => (
+        <AvatarPrimitive.Image ref={ref} className={cn('aspect-square h-full w-full object-cover object-[50%_20%]', className)} {...props} />
+    ),
 );
 AvatarImage.displayName = AvatarPrimitive.Image.displayName;
 

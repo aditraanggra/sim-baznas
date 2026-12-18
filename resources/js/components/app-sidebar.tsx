@@ -5,6 +5,7 @@ import {
     bolehLihatKeuangan,
     bolehLihatRkatDanSaldo,
     deteksiBidangAktif,
+    navAkunGroups,
     navPengaturan,
     navPengaturanGroups,
     navPerBidang,
@@ -29,19 +30,49 @@ const PERAN_LIHAT_ASET = new Set([
     'keuangan',
 ]);
 
+const PERAN_LIHAT_SDM = new Set([
+    'admin',
+    'ketua',
+    'waka_1',
+    'waka_2',
+    'waka_3',
+    'waka_4',
+    'kabag_sau',
+    'kabag_pengumpulan',
+    'kabag_pendis_pendag',
+    'kabag_pkp',
+    'admin_arsip',
+    'keuangan',
+]);
+
+const URL_MENU_AKUNTANSI = new Set([
+    '/pkp/keuangan/coa',
+    '/pkp/keuangan/jurnal',
+    '/pkp/keuangan/buku-besar',
+    '/pkp/keuangan/laporan',
+]);
+
 export function AppSidebar() {
     const page = usePage<SharedData>();
-    const { auth, disposisi_saya_count = 0 } = page.props;
+    const { auth, disposisi_saya_count = 0, fitur } = page.props;
+    const akuntansiAktif = Boolean(fitur?.akuntansi_psak109);
+    const penyusutanAktif = Boolean(fitur?.penyusutan_aset);
     const peran = auth.user?.peran ?? [];
     const isAdmin = peran.includes('admin');
     const adalahUpzEksternal = peran.includes('upz') && peran.every((p) => p === 'upz');
     const bolehLihatTemplate = peran.some((p) => PERAN_PENUH_SURAT.has(p));
     const bolehLihatAset = !adalahUpzEksternal && peran.some((p) => PERAN_LIHAT_ASET.has(p));
+    const bolehLihatSdm = !adalahUpzEksternal && peran.some((p) => PERAN_LIHAT_SDM.has(p));
     const bolehLihatRkatSaldo = bolehLihatRkatDanSaldo(peran);
     const bolehAksesKeuangan = !adalahUpzEksternal && bolehLihatKeuangan(peran);
     const bidangAktif = deteksiBidangAktif(page.url);
 
-    let groups = bidangAktif.kode === 'pengaturan' ? navPengaturanGroups : (navPerBidang[bidangAktif.kode] ?? []);
+    let groups =
+        bidangAktif.kode === 'pengaturan'
+            ? navPengaturanGroups
+            : bidangAktif.kode === 'akun'
+              ? navAkunGroups
+              : (navPerBidang[bidangAktif.kode] ?? []);
     if (bidangAktif.kode === 'pengumpulan') {
         groups = groups
             .map((g) => ({
@@ -71,19 +102,27 @@ export function AppSidebar() {
             .filter(
                 (g) =>
                     !(adalahUpzEksternal && g.title === 'Administrasi & Persuratan') &&
-                    !(g.title === 'Aset & Inventaris' && !bolehLihatAset),
+                    !(g.title === 'Aset & Inventaris' && !bolehLihatAset) &&
+                    !(g.title === 'SDM & Kepegawaian' && !bolehLihatSdm),
             )
             .map((g) => ({
                 ...g,
                 items: g.items.filter(
                     (item) =>
                         !(item.url === '/umum/surat/template' && !bolehLihatTemplate) &&
-                        !(item.url === '/umum/rkat' && (adalahUpzEksternal || !bolehLihatRkatSaldo)),
+                        !(item.url === '/umum/rkat' && (adalahUpzEksternal || !bolehLihatRkatSaldo)) &&
+                        !(item.url === '/umum/aset/penyusutan' && !penyusutanAktif),
                 ),
             }))
             .filter((g) => g.items.length > 0);
     } else if (bidangAktif.kode === 'pkp') {
-        groups = groups.filter((g) => !((g.title === 'Keuangan' || g.title === 'Posisi Keuangan') && !bolehAksesKeuangan));
+        groups = groups
+            .filter((g) => !((g.title === 'Keuangan' || g.title === 'Posisi Keuangan') && !bolehAksesKeuangan))
+            .map((g) => ({
+                ...g,
+                items: g.items.filter((item) => akuntansiAktif || !URL_MENU_AKUNTANSI.has(item.url)),
+            }))
+            .filter((g) => g.items.length > 0);
     }
 
     if (adalahUpzEksternal) {
@@ -95,7 +134,7 @@ export function AppSidebar() {
             .filter((g) => g.items.length > 0);
     }
 
-    const tampilkanPengaturan = bidangAktif.kode !== 'pengaturan' && isAdmin;
+    const tampilkanPengaturan = bidangAktif.kode !== 'pengaturan' && bidangAktif.kode !== 'akun' && isAdmin;
 
     return (
         <Sidebar collapsible="icon" variant="inset" className="border-r">

@@ -37,6 +37,7 @@ class VerifikasiPengeluaranController extends Controller
                 'nomor' => $pengeluaran->nomor ?? 'BELUM TERBIT (DRAFT)',
                 'tanggal_label' => $pengeluaran->tanggal?->locale('id')->translatedFormat('d F Y') ?? '-',
                 'jenis_label' => match ($pengeluaran->jenis) {
+                    'penyaluran_bantuan' => 'Penyaluran Bantuan',
                     'operasional' => 'Belanja Operasional Amil',
                     'aset' => 'Pengadaan / Belanja Aset',
                     'non_permohonan' => 'Penyaluran Non-Permohonan',

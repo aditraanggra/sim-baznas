@@ -3,22 +3,30 @@
 namespace App\Http\Controllers\Umum;
 
 use App\Http\Controllers\Controller;
+use App\Models\Amil;
 use App\Models\DisposisiSurat;
 use App\Models\PeriodeAkuntansi;
 use App\Models\SuratKeluar;
 use App\Models\SuratMasuk;
 use App\Models\Upz;
 use App\Services\Administrasi\AksesPersuratanService;
+use App\Services\FiturService;
+use App\Services\Sdm\AksesSdmService;
 use App\Services\Umum\AksesAsetService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Inertia\Inertia;
 use Inertia\Response;
 
 class DasborUmumController extends Controller
 {
-    public function index(Request $request, AksesPersuratanService $akses, AksesAsetService $aksesAset): Response
-    {
+    public function index(
+        Request $request,
+        AksesPersuratanService $akses,
+        AksesAsetService $aksesAset,
+        AksesSdmService $aksesSdm,
+    ): Response {
         $user = $request->user();
         $adalahUpz = $user->adalahUpzEksternal();
 
@@ -128,14 +136,17 @@ class DasborUmumController extends Controller
         if ($aksesAset->bolehLihat($user)) {
             $asetRingkas = DB::table('v_nilai_buku_aset')
                 ->selectRaw("COUNT(*) FILTER (WHERE status = 'aktif') AS total_aktif")
+                ->selectRaw("COALESCE(SUM(nilai_perolehan) FILTER (WHERE status = 'aktif'), 0)::bigint AS total_nilai_perolehan")
                 ->selectRaw("COALESCE(SUM(nilai_buku) FILTER (WHERE status = 'aktif'), 0)::bigint AS total_nilai_buku")
                 ->selectRaw("COUNT(*) FILTER (WHERE status = 'aktif' AND hapus_buku_status = 'menunggu') AS menunggu_hapus_buku")
                 ->first();
 
-            $periodeTerakhir = PeriodeAkuntansi::query()
-                ->orderByDesc('tahun')
-                ->orderByDesc('bulan')
-                ->first();
+            $periodeTerakhir = FiturService::penyusutanAsetAktif()
+                ? PeriodeAkuntansi::query()
+                    ->orderByDesc('tahun')
+                    ->orderByDesc('bulan')
+                    ->first()
+                : null;
 
             $totalSusutPeriodeTerakhir = $periodeTerakhir
                 ? (int) DB::table('penyusutan_aset')->where('periode_id', $periodeTerakhir->id)->sum('jumlah_susut')
@@ -143,6 +154,7 @@ class DasborUmumController extends Controller
 
             $ringkasanAset = [
                 'total_aktif' => (int) ($asetRingkas->total_aktif ?? 0),
+                'total_nilai_perolehan' => (int) ($asetRingkas->total_nilai_perolehan ?? 0),
                 'total_nilai_buku' => (int) ($asetRingkas->total_nilai_buku ?? 0),
                 'menunggu_hapus_buku' => (int) ($asetRingkas->menunggu_hapus_buku ?? 0),
                 'periode_terakhir' => $periodeTerakhir ? [
@@ -151,6 +163,20 @@ class DasborUmumController extends Controller
                     'status_label' => $periodeTerakhir->status === PeriodeAkuntansi::STATUS_TUTUP ? 'Tutup' : 'Terbuka',
                     'total_susut' => $totalSusutPeriodeTerakhir,
                 ] : null,
+            ];
+        }
+
+        $ringkasanSdm = null;
+        if ($aksesSdm->bolehLihatDirektori($user) && Schema::hasTable('amil')) {
+            $semuaAmil = Amil::with('skAktif')->get(['id', 'status_kepegawaian', 'status_aktif', 'nomor_sk_terakhir']);
+            $ringkasanSdm = [
+                'total_aktif' => $semuaAmil->where('status_aktif', 'aktif')->count(),
+                'total_tetap' => $semuaAmil->where('status_aktif', 'aktif')->whereIn('status_kepegawaian', ['pimpinan', 'tetap'])->count(),
+                'total_kontrak_honorer' => $semuaAmil->where('status_aktif', 'aktif')->whereIn('status_kepegawaian', ['kontrak', 'honorer_magang'])->count(),
+                'sk_perlu_perhatian' => $semuaAmil
+                    ->where('status_aktif', 'aktif')
+                    ->filter(fn (Amil $a) => in_array($a->statusSkAktif()['kode'], ['segera_habis', 'kedaluwarsa', 'belum_ada'], true))
+                    ->count(),
             ];
         }
 
@@ -165,6 +191,7 @@ class DasborUmumController extends Controller
                 'sk_upz_perlu_tindakan' => $skBermasalahCount,
             ],
             'ringkasan_aset' => $ringkasanAset,
+            'ringkasan_sdm' => $ringkasanSdm,
             'disposisi_menunggu' => $disposisiMenunggu,
             'surat_keluar_menunggu' => $suratKeluarMenunggu,
             'sk_segera_habis' => $skSegeraHabis,
@@ -172,6 +199,7 @@ class DasborUmumController extends Controller
                 'boleh_kelola_surat' => $akses->bolehKelolaSurat($user),
                 'boleh_setujui_keluar' => $akses->bolehSetujuiSuratKeluar($user),
                 'boleh_kelola_aset' => $aksesAset->bolehKelolaAset($user),
+                'boleh_kelola_sdm' => $aksesSdm->bolehKelola($user),
             ],
         ]);
     }

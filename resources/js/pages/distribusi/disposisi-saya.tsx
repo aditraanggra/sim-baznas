@@ -27,6 +27,10 @@ interface AntreanItem {
     langkah_sekarang: number;
     kesiapan_keuangan: string;
     instruksi: string | null;
+    jenis_antrean?: string;
+    label_antrean?: string;
+    nominal_antrean?: number | null;
+    url_tujuan?: string;
 }
 
 export default function DisposisiSaya({ antrean }: { antrean: AntreanItem[] }) {
@@ -56,7 +60,16 @@ export default function DisposisiSaya({ antrean }: { antrean: AntreanItem[] }) {
                                 <div className="space-y-1">
                                     <div className="flex flex-wrap items-center gap-2">
                                         <span className="text-foreground font-semibold">{item.nomor}</span>
-                                        <StatusBadge status={item.status_kode} label={`Tahap ${item.langkah_sekarang}: ${item.status_label}`} />
+                                        <StatusBadge
+                                            status={
+                                                item.jenis_antrean === 'pengembalian_sisa'
+                                                    ? 'warning'
+                                                    : item.jenis_antrean === 'tambahan_dana'
+                                                      ? 'info'
+                                                      : item.status_kode
+                                            }
+                                            label={item.label_antrean ?? `Tahap ${item.langkah_sekarang}: ${item.status_label}`}
+                                        />
                                     </div>
                                     <p className="text-foreground text-sm">
                                         {item.pemohon_nama ?? item.penerima_manfaat ?? '-'} ({item.jumlah_pm} orang) · {item.program ?? '-'}
@@ -64,14 +77,22 @@ export default function DisposisiSaya({ antrean }: { antrean: AntreanItem[] }) {
                                     </p>
                                     <p className="text-muted-foreground text-xs">
                                         Tanggal {item.tanggal ?? '-'}
-                                        {item.nominal_diajukan ? ` · Ajuan ${formatRupiah(item.nominal_diajukan)}` : ''}
-                                        {item.nominal_disetujui ? ` · ACC ${formatRupiah(item.nominal_disetujui)}` : ''}
+                                        {item.nominal_antrean
+                                            ? ` · ${
+                                                  item.jenis_antrean === 'pengembalian_sisa'
+                                                      ? 'Sisa Dikembalikan'
+                                                      : item.jenis_antrean === 'tambahan_dana'
+                                                        ? 'Tambahan Dana'
+                                                        : 'Nominal'
+                                              } ${formatRupiah(item.nominal_antrean)}`
+                                            : (item.nominal_diajukan ? ` · Ajuan ${formatRupiah(item.nominal_diajukan)}` : '') +
+                                              (item.nominal_disetujui ? ` · ACC ${formatRupiah(item.nominal_disetujui)}` : '')}
                                     </p>
                                     {item.instruksi && <p className="text-muted-foreground text-xs">Instruksi: {item.instruksi}</p>}
                                 </div>
 
                                 <Button asChild className="h-9 shrink-0 gap-1.5">
-                                    <Link href={route('distribusi.permohonan.show', item.id)}>
+                                    <Link href={item.url_tujuan ?? route('distribusi.permohonan.show', item.id)}>
                                         <span>Buka &amp; Proses</span>
                                         <ArrowRight className="h-4 w-4" aria-hidden="true" />
                                     </Link>

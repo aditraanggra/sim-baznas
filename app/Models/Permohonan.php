@@ -6,6 +6,7 @@ use App\Models\Concerns\MemilikiPembuat;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 class Permohonan extends Model
 {
@@ -41,7 +42,10 @@ class Permohonan extends Model
         'jumlah_pm',
         'nominal_diajukan',
         'nominal_disetujui',
+        'nominal_disetujui_awal',
         'nominal_realisasi',
+        'sisa_dana_nominal',
+        'sisa_dana_status',
         'tanggal_realisasi',
         'penerima_bantuan_tipe',
         'penerima_bantuan_nama',
@@ -73,7 +77,9 @@ class Permohonan extends Model
             'jumlah_pm' => 'integer',
             'nominal_diajukan' => 'integer',
             'nominal_disetujui' => 'integer',
+            'nominal_disetujui_awal' => 'integer',
             'nominal_realisasi' => 'integer',
+            'sisa_dana_nominal' => 'integer',
             'langkah_sekarang' => 'integer',
             'keuangan_siap_at' => 'datetime',
         ];
@@ -211,7 +217,12 @@ class Permohonan extends Model
 
     public function bolehRollbackOleh(User $user): bool
     {
-        if ($this->adalahDicairkan() || $this->status_kode === 'revisi_pelayanan') {
+        if (
+            $this->adalahDicairkan()
+            || $this->status_kode === 'revisi_pelayanan'
+            || $this->punyaPengeluaranKasAktif()
+            || $this->punyaTambahanDanaAktif()
+        ) {
             return false;
         }
 
@@ -388,5 +399,92 @@ class Permohonan extends Model
     public function penyaluranAktif(): HasMany
     {
         return $this->penyaluran()->where('status', '!=', 'batal');
+    }
+
+    public function pengeluaranKas(): HasMany
+    {
+        return $this->hasMany(PengeluaranKas::class, 'permohonan_id');
+    }
+
+    public function pengeluaranKasAktif(): HasOne
+    {
+        return $this->hasOne(PengeluaranKas::class, 'permohonan_id')
+            ->where('status', '!=', PengeluaranKas::STATUS_BATAL)
+            ->orderByDesc('id');
+    }
+
+    public function pengeluaranKasAwalAktif(): HasOne
+    {
+        return $this->hasOne(PengeluaranKas::class, 'permohonan_id')
+            ->whereNull('permohonan_tambahan_dana_id')
+            ->where('status', '!=', PengeluaranKas::STATUS_BATAL)
+            ->orderByDesc('id');
+    }
+
+    public function pengeluaranKasFinal(): HasOne
+    {
+        return $this->hasOne(PengeluaranKas::class, 'permohonan_id')
+            ->where('jenis', PengeluaranKas::JENIS_PENYALURAN_BANTUAN)
+            ->where('status', PengeluaranKas::STATUS_FINAL)
+            ->orderByDesc('id');
+    }
+
+    public function pengeluaranKasFinalList(): HasMany
+    {
+        return $this->hasMany(PengeluaranKas::class, 'permohonan_id')
+            ->where('jenis', PengeluaranKas::JENIS_PENYALURAN_BANTUAN)
+            ->where('status', PengeluaranKas::STATUS_FINAL)
+            ->orderBy('id');
+    }
+
+    public function punyaPengeluaranKasAktif(): bool
+    {
+        return $this->pengeluaranKas()
+            ->where('status', '!=', PengeluaranKas::STATUS_BATAL)
+            ->exists();
+    }
+
+    public function tambahanDana(): HasMany
+    {
+        return $this->hasMany(PermohonanTambahanDana::class, 'permohonan_id')->orderBy('urutan')->orderBy('id');
+    }
+
+    public function tambahanDanaAktif(): HasOne
+    {
+        return $this->hasOne(PermohonanTambahanDana::class, 'permohonan_id')
+            ->whereIn('status', PermohonanTambahanDana::STATUS_AKTIF)
+            ->orderByDesc('id');
+    }
+
+    public function pengembalianSisaDana(): HasMany
+    {
+        return $this->hasMany(PengembalianSisaDana::class, 'permohonan_id')->orderByDesc('id');
+    }
+
+    public function pengembalianSisaDanaFinal(): HasOne
+    {
+        return $this->hasOne(PengembalianSisaDana::class, 'permohonan_id')
+            ->where('status', PengembalianSisaDana::STATUS_FINAL)
+            ->orderByDesc('id');
+    }
+
+    public function totalDanaDiserahkanKeuangan(): int
+    {
+        return (int) $this->pengeluaranKasFinalList()->sum('jumlah');
+    }
+
+    public function nominalDisetujuiAwalEfektif(): ?int
+    {
+        return $this->nominal_disetujui_awal ?? $this->nominal_disetujui;
+    }
+
+    public function punyaTambahanDanaAktif(): bool
+    {
+        return $this->tambahanDanaAktif()->exists();
+    }
+
+    public function menungguPengembalianSisa(): bool
+    {
+        return $this->sisa_dana_nominal > 0 && $this->sisa_dana_status === 'menunggu_pengembalian';
     }
 }

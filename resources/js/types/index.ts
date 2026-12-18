@@ -41,10 +41,16 @@ export interface NotifikasiItem {
     waktu: string | null;
 }
 
+export interface FiturAktif {
+    akuntansi_psak109: boolean;
+    penyusutan_aset: boolean;
+}
+
 export interface SharedData {
     name: string;
     csrf_token?: string;
     tahun_aktif: number;
+    fitur?: FiturAktif;
     bidang_daftar?: BidangInfo[];
     auth: Auth;
     notifikasi?: {
@@ -52,6 +58,7 @@ export interface SharedData {
         daftar: NotifikasiItem[];
     };
     disposisi_saya_count?: number;
+    disposisi_surat_menunggu_count?: number;
     flash: {
         sukses?: string | null;
         peringatan?: string | null;
@@ -81,7 +88,8 @@ export interface User {
     admin_sistem?: boolean;
     wajib_2fa?: boolean;
     two_factor_aktif?: boolean;
-    avatar?: string;
+    avatar?: string | null;
+    jabatan?: string | null;
     email_verified_at: string | null;
     created_at: string;
     updated_at: string;

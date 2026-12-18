@@ -29,8 +29,8 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useDebouncedSearch } from '@/hooks/use-debounce';
 import AppLayout from '@/layouts/app-layout';
 import { formatAngka, formatRupiah } from '@/lib/format';
-import { type BreadcrumbItem } from '@/types';
-import { Head, Link, router, useForm } from '@inertiajs/react';
+import { type BreadcrumbItem, type SharedData } from '@/types';
+import { Head, Link, router, useForm, usePage } from '@inertiajs/react';
 import {
     AlertCircle,
     Eye,
@@ -157,6 +157,7 @@ export default function AsetIndex({
     sumber_perolehan_opsi,
     akses,
 }: Props) {
+    const penyusutanAktif = Boolean(usePage<SharedData>().props.fitur?.penyusutan_aset);
     const [tabAktif, setTabAktif] = React.useState<'inventaris' | 'master'>('inventaris');
     const [cari, setCari] = React.useState(filter.q);
     const [sedangMemuat, setSedangMemuat] = React.useState(false);
@@ -583,16 +584,22 @@ export default function AsetIndex({
             <div className="mx-auto flex w-full max-w-[1440px] flex-1 flex-col gap-5 p-4 sm:p-6">
                 <PageHeader
                     title="Inventaris Aset Lembaga"
-                    description="Kelola pencatatan aset, label stiker QR, verifikasi hapus buku berjenjang, dan pemantauan nilai buku."
+                    description={
+                        penyusutanAktif
+                            ? 'Kelola pencatatan aset, label stiker QR, verifikasi hapus buku berjenjang, dan pemantauan nilai buku.'
+                            : 'Kelola pencatatan inventaris aset, label stiker QR, dan verifikasi hapus buku berjenjang.'
+                    }
                     breadcrumbs={breadcrumbs}
                     actions={
                         <>
-                            <Button asChild variant="outline" className="h-10 gap-1.5 sm:h-9">
-                                <Link href={route('umum.aset.penyusutan.index')}>
-                                    <TrendingDown className="h-4 w-4" aria-hidden="true" />
-                                    <span>Penyusutan &amp; Periode</span>
-                                </Link>
-                            </Button>
+                            {penyusutanAktif && (
+                                <Button asChild variant="outline" className="h-10 gap-1.5 sm:h-9">
+                                    <Link href={route('umum.aset.penyusutan.index')}>
+                                        <TrendingDown className="h-4 w-4" aria-hidden="true" />
+                                        <span>Penyusutan &amp; Periode</span>
+                                    </Link>
+                                </Button>
+                            )}
                             {aset_list.length > 0 && (
                                 <Button type="button" variant="outline" onClick={bukaStikerBatch} className="h-10 gap-1.5 sm:h-9">
                                     <QrCode className="h-4 w-4" aria-hidden="true" />
@@ -613,7 +620,7 @@ export default function AsetIndex({
                     }
                 />
 
-                <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+                <div className={`grid gap-4 ${penyusutanAktif ? 'sm:grid-cols-2 xl:grid-cols-4' : 'sm:grid-cols-3'}`}>
                     <div className="bg-card border-border min-w-0 rounded-2xl border p-4">
                         <p className="text-muted-foreground text-xs font-medium">Total Aset Aktif</p>
                         <p className="text-foreground mt-2 text-2xl font-semibold tabular-nums">{formatAngka(ringkasan.total_aktif)} unit</p>
@@ -632,21 +639,37 @@ export default function AsetIndex({
                         <p className="text-muted-foreground mt-1 text-xs">Harga perolehan aset berstatus aktif</p>
                     </div>
 
-                    <div className="bg-card border-border min-w-0 rounded-2xl border p-4">
-                        <p className="text-muted-foreground text-xs font-medium">Akumulasi Penyusutan Aktif</p>
-                        <div className="text-foreground mt-2">
-                            <NominalRupiah nilai={ringkasan.total_akumulasi} varian="kpi" />
-                        </div>
-                        <p className="text-muted-foreground mt-1 text-xs">Akumulasi garis lurus berjalan</p>
-                    </div>
+                    {penyusutanAktif ? (
+                        <>
+                            <div className="bg-card border-border min-w-0 rounded-2xl border p-4">
+                                <p className="text-muted-foreground text-xs font-medium">Akumulasi Penyusutan Aktif</p>
+                                <div className="text-foreground mt-2">
+                                    <NominalRupiah nilai={ringkasan.total_akumulasi} varian="kpi" />
+                                </div>
+                                <p className="text-muted-foreground mt-1 text-xs">Akumulasi garis lurus berjalan</p>
+                            </div>
 
-                    <div className="bg-card border-border min-w-0 rounded-2xl border p-4">
-                        <p className="text-muted-foreground text-xs font-medium">Total Nilai Buku Aktif</p>
-                        <div className="text-primary mt-2">
-                            <NominalRupiah nilai={ringkasan.total_nilai_buku} varian="kpi" />
+                            <div className="bg-card border-border min-w-0 rounded-2xl border p-4">
+                                <p className="text-muted-foreground text-xs font-medium">Total Nilai Buku Aktif</p>
+                                <div className="text-primary mt-2">
+                                    <NominalRupiah nilai={ringkasan.total_nilai_buku} varian="kpi" />
+                                </div>
+                                <p className="text-muted-foreground mt-1 text-xs">Nilai perolehan dikurangi akumulasi susut</p>
+                            </div>
+                        </>
+                    ) : (
+                        <div className="bg-card border-border min-w-0 rounded-2xl border p-4">
+                            <p className="text-muted-foreground text-xs font-medium">Ajuan Hapus Buku Menunggu</p>
+                            <p
+                                className={`mt-2 text-2xl font-semibold tabular-nums ${
+                                    ringkasan.menunggu_hapus_buku > 0 ? 'text-warning' : 'text-foreground'
+                                }`}
+                            >
+                                {formatAngka(ringkasan.menunggu_hapus_buku)} ajuan
+                            </p>
+                            <p className="text-muted-foreground mt-1 text-xs">Menunggu keputusan pejabat berwenang</p>
                         </div>
-                        <p className="text-muted-foreground mt-1 text-xs">Nilai perolehan dikurangi akumulasi susut</p>
-                    </div>
+                    )}
                 </div>
 
                 <Tabs value={tabAktif} onValueChange={(v) => setTabAktif(v as 'inventaris' | 'master')} className="space-y-4">
@@ -923,12 +946,21 @@ export default function AsetIndex({
                                                         {formatRupiah(a.nilai_perolehan)}
                                                     </p>
                                                 </div>
-                                                <div className="min-w-0 text-right">
-                                                    <p className="text-muted-foreground">Nilai Buku</p>
-                                                    <p className="text-foreground mt-0.5 font-semibold tabular-nums">
-                                                        {formatRupiah(a.nilai_buku)}
-                                                    </p>
-                                                </div>
+                                                {penyusutanAktif ? (
+                                                    <div className="min-w-0 text-right">
+                                                        <p className="text-muted-foreground">Nilai Buku</p>
+                                                        <p className="text-foreground mt-0.5 font-semibold tabular-nums">
+                                                            {formatRupiah(a.nilai_buku)}
+                                                        </p>
+                                                    </div>
+                                                ) : (
+                                                    <div className="min-w-0 text-right">
+                                                        <p className="text-muted-foreground">Tanggal Perolehan</p>
+                                                        <p className="text-foreground mt-0.5 font-medium tabular-nums">
+                                                            {a.tanggal_perolehan_label}
+                                                        </p>
+                                                    </div>
+                                                )}
                                             </div>
 
                                             <div className="flex flex-wrap items-center justify-between gap-2">
@@ -982,7 +1014,7 @@ export default function AsetIndex({
                                         </div>
 
                                         <DataTable
-                                            columns={kolomTabel}
+                                            columns={penyusutanAktif ? kolomTabel : kolomTabel.filter((col) => col.id !== 'nilai_buku')}
                                             data={aset_list}
                                             keyExtractor={(a) => a.id}
                                             loading={sedangMemuat}
@@ -1001,7 +1033,9 @@ export default function AsetIndex({
                                         <div>
                                             <h2 className="text-foreground text-base font-semibold">Kategori Aset</h2>
                                             <p className="text-muted-foreground text-xs">
-                                                Umur ekonomis 0 bulan menandakan aset tidak disusutkan (contoh: Tanah).
+                                                {penyusutanAktif
+                                                    ? 'Umur ekonomis 0 bulan menandakan aset tidak disusutkan (contoh: Tanah).'
+                                                    : 'Daftar klasifikasi kategori untuk pengelompokan inventaris dan penomoran aset otomatis.'}
                                             </p>
                                         </div>
                                         <Button type="button" size="sm" onClick={() => bukaFormKategori()} className="h-10 gap-1.5 sm:h-9">
@@ -1023,11 +1057,13 @@ export default function AsetIndex({
                                                             label={k.aktif ? 'Aktif' : 'Nonaktif'}
                                                         />
                                                     </div>
-                                                    <p className="text-muted-foreground mt-0.5 text-xs">
-                                                        {k.umur_ekonomis_bulan === 0
-                                                            ? 'Tidak disusutkan (0 bulan)'
-                                                            : `Umur ekonomis ${k.umur_ekonomis_bulan} bulan, residu default ${k.nilai_residu_persen}%`}
-                                                    </p>
+                                                    {penyusutanAktif && (
+                                                        <p className="text-muted-foreground mt-0.5 text-xs">
+                                                            {k.umur_ekonomis_bulan === 0
+                                                                ? 'Tidak disusutkan (0 bulan)'
+                                                                : `Umur ekonomis ${k.umur_ekonomis_bulan} bulan, residu default ${k.nilai_residu_persen}%`}
+                                                        </p>
+                                                    )}
                                                 </div>
 
                                                 <div className="flex items-center gap-1.5">
@@ -1125,7 +1161,9 @@ export default function AsetIndex({
                     <DialogHeader>
                         <DialogTitle>Catat Aset Baru</DialogTitle>
                         <DialogDescription>
-                            Nomor aset dibuat otomatis berdasarkan kategori dan tahun perolehan. Masa manfaat dan residu disalin dari kategori saat ini.
+                            {penyusutanAktif
+                                ? 'Nomor aset dibuat otomatis berdasarkan kategori dan tahun perolehan. Masa manfaat dan residu disalin dari kategori saat ini.'
+                                : 'Nomor aset dibuat otomatis berdasarkan kategori dan tahun perolehan.'}
                         </DialogDescription>
                     </DialogHeader>
 
@@ -1184,7 +1222,7 @@ export default function AsetIndex({
                             </div>
                         </div>
 
-                        {kategoriTerpilih && (
+                        {penyusutanAktif && kategoriTerpilih && (
                             <p className="bg-surface-subtle border-border text-muted-foreground rounded-lg border px-3 py-2 text-xs">
                                 Ketentuan penyusutan kategori ini:{' '}
                                 <strong className="text-foreground">
@@ -1423,7 +1461,9 @@ export default function AsetIndex({
                     <DialogHeader>
                         <DialogTitle>{formKategori.data.id ? 'Ubah Kategori Aset' : 'Tambah Kategori Aset'}</DialogTitle>
                         <DialogDescription>
-                            Isi umur ekonomis dalam bulan. Gunakan 0 bulan untuk aset yang tidak disusutkan seperti Tanah.
+                            {penyusutanAktif
+                                ? 'Isi umur ekonomis dalam bulan. Gunakan 0 bulan untuk aset yang tidak disusutkan seperti Tanah.'
+                                : 'Atur kode dan nama kategori inventaris aset lembaga.'}
                         </DialogDescription>
                     </DialogHeader>
                     <form onSubmit={kirimKategori} className="space-y-4">
@@ -1456,40 +1496,42 @@ export default function AsetIndex({
                                 </p>
                             )}
                         </div>
-                        <div className="grid gap-4 sm:grid-cols-2">
-                            <div className="space-y-1.5">
-                                <Label htmlFor="kat-umur">Umur Ekonomis (Bulan)</Label>
-                                <Input
-                                    id="kat-umur"
-                                    type="number"
-                                    min={0}
-                                    max={600}
-                                    value={formKategori.data.umur_ekonomis_bulan}
-                                    onChange={(e) => formKategori.setData('umur_ekonomis_bulan', Number(e.target.value || 0))}
-                                />
-                                {formKategori.errors.umur_ekonomis_bulan && (
-                                    <p role="alert" className="text-destructive text-xs font-medium">
-                                        {formKategori.errors.umur_ekonomis_bulan}
-                                    </p>
-                                )}
+                        {penyusutanAktif && (
+                            <div className="grid gap-4 sm:grid-cols-2">
+                                <div className="space-y-1.5">
+                                    <Label htmlFor="kat-umur">Umur Ekonomis (Bulan)</Label>
+                                    <Input
+                                        id="kat-umur"
+                                        type="number"
+                                        min={0}
+                                        max={600}
+                                        value={formKategori.data.umur_ekonomis_bulan}
+                                        onChange={(e) => formKategori.setData('umur_ekonomis_bulan', Number(e.target.value || 0))}
+                                    />
+                                    {formKategori.errors.umur_ekonomis_bulan && (
+                                        <p role="alert" className="text-destructive text-xs font-medium">
+                                            {formKategori.errors.umur_ekonomis_bulan}
+                                        </p>
+                                    )}
+                                </div>
+                                <div className="space-y-1.5">
+                                    <Label htmlFor="kat-residu">Nilai Residu Default (%)</Label>
+                                    <Input
+                                        id="kat-residu"
+                                        type="number"
+                                        min={0}
+                                        max={100}
+                                        value={formKategori.data.nilai_residu_persen}
+                                        onChange={(e) => formKategori.setData('nilai_residu_persen', Number(e.target.value || 0))}
+                                    />
+                                    {formKategori.errors.nilai_residu_persen && (
+                                        <p role="alert" className="text-destructive text-xs font-medium">
+                                            {formKategori.errors.nilai_residu_persen}
+                                        </p>
+                                    )}
+                                </div>
                             </div>
-                            <div className="space-y-1.5">
-                                <Label htmlFor="kat-residu">Nilai Residu Default (%)</Label>
-                                <Input
-                                    id="kat-residu"
-                                    type="number"
-                                    min={0}
-                                    max={100}
-                                    value={formKategori.data.nilai_residu_persen}
-                                    onChange={(e) => formKategori.setData('nilai_residu_persen', Number(e.target.value || 0))}
-                                />
-                                {formKategori.errors.nilai_residu_persen && (
-                                    <p role="alert" className="text-destructive text-xs font-medium">
-                                        {formKategori.errors.nilai_residu_persen}
-                                    </p>
-                                )}
-                            </div>
-                        </div>
+                        )}
                         <DialogFooter>
                             <Button type="button" variant="outline" onClick={() => setDialogKategoriTerbuka(false)}>
                                 Batal

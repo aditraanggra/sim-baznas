@@ -16,8 +16,8 @@ import { DataTable, type DataTableColumn } from '@/components/ui/table';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import AppLayout from '@/layouts/app-layout';
 import { formatAngka, formatRupiah } from '@/lib/format';
-import { type BreadcrumbItem } from '@/types';
-import { Head, Link, useForm } from '@inertiajs/react';
+import { type BreadcrumbItem, type SharedData } from '@/types';
+import { Head, Link, useForm, usePage } from '@inertiajs/react';
 import {
     AlertCircle,
     ArrowLeft,
@@ -151,6 +151,7 @@ export default function AsetShow({
     sumber_perolehan_opsi,
     akses,
 }: Props) {
+    const penyusutanAktif = Boolean(usePage<SharedData>().props.fitur?.penyusutan_aset);
     const breadcrumbs: BreadcrumbItem[] = [
         { title: 'SDM, Administrasi & Umum', href: '/umum' },
         { title: 'Daftar Aset', href: '/umum/aset' },
@@ -399,14 +400,18 @@ export default function AsetShow({
                                     <dd className="text-foreground mt-0.5 font-mono font-semibold">{aset.nomor_aset}</dd>
                                 </div>
                                 <div>
-                                    <dt className="text-muted-foreground text-xs">Kategori &amp; Ketentuan Susut</dt>
+                                    <dt className="text-muted-foreground text-xs">
+                                        {penyusutanAktif ? 'Kategori & Ketentuan Susut' : 'Kategori Aset'}
+                                    </dt>
                                     <dd className="text-foreground mt-0.5 font-medium">
                                         {aset.kategori_kode} - {aset.kategori}
-                                        <span className="text-muted-foreground block text-xs font-normal">
-                                            {aset.umur_ekonomis_bulan === 0
-                                                ? 'Tidak disusutkan (0 bulan)'
-                                                : `Umur ekonomis ${aset.umur_ekonomis_bulan} bulan, residu ${aset.nilai_residu_persen}%`}
-                                        </span>
+                                        {penyusutanAktif && (
+                                            <span className="text-muted-foreground block text-xs font-normal">
+                                                {aset.umur_ekonomis_bulan === 0
+                                                    ? 'Tidak disusutkan (0 bulan)'
+                                                    : `Umur ekonomis ${aset.umur_ekonomis_bulan} bulan, residu ${aset.nilai_residu_persen}%`}
+                                            </span>
+                                        )}
                                     </dd>
                                 </div>
                                 <div>
@@ -524,172 +529,196 @@ export default function AsetShow({
                             </div>
                         </section>
 
-                        <section className="bg-card border-border rounded-2xl border p-5">
-                            <div className="flex flex-wrap items-center justify-between gap-2">
-                                <div>
-                                    <h2 className="text-foreground text-base font-semibold">Penyusutan Garis Lurus</h2>
-                                    <p className="text-muted-foreground mt-0.5 text-xs">
-                                        {aset.umur_ekonomis_bulan === 0
-                                            ? 'Aset dengan umur ekonomis 0 bulan tidak mengalami penyusutan.'
-                                            : 'Penyusutan dimulai pada bulan berikutnya setelah tanggal perolehan dan dijalankan manual per periode.'}
-                                    </p>
+                        {penyusutanAktif && (
+                            <section className="bg-card border-border rounded-2xl border p-5">
+                                <div className="flex flex-wrap items-center justify-between gap-2">
+                                    <div>
+                                        <h2 className="text-foreground text-base font-semibold">Penyusutan Garis Lurus</h2>
+                                        <p className="text-muted-foreground mt-0.5 text-xs">
+                                            {aset.umur_ekonomis_bulan === 0
+                                                ? 'Aset dengan umur ekonomis 0 bulan tidak mengalami penyusutan.'
+                                                : 'Penyusutan dimulai pada bulan berikutnya setelah tanggal perolehan dan dijalankan manual per periode.'}
+                                        </p>
+                                    </div>
+                                    <Button asChild variant="outline" size="sm" className="h-9 gap-1.5 text-xs">
+                                        <Link href={route('umum.aset.penyusutan.index')}>
+                                            <TrendingDown className="h-3.5 w-3.5" aria-hidden="true" />
+                                            <span>Buka Modul Penyusutan</span>
+                                        </Link>
+                                    </Button>
                                 </div>
-                                <Button asChild variant="outline" size="sm" className="h-9 gap-1.5 text-xs">
-                                    <Link href={route('umum.aset.penyusutan.index')}>
-                                        <TrendingDown className="h-3.5 w-3.5" aria-hidden="true" />
-                                        <span>Buka Modul Penyusutan</span>
-                                    </Link>
-                                </Button>
-                            </div>
 
-                            {aset.umur_ekonomis_bulan === 0 ? (
-                                <Alert className="mt-4">
-                                    <Info className="h-4 w-4" aria-hidden="true" />
-                                    <AlertTitle>Aset Tidak Disusutkan</AlertTitle>
-                                    <AlertDescription>
-                                        Kategori {aset.kategori} memiliki masa manfaat 0 bulan sehingga nilai bukunya tetap sebesar nilai perolehan.
-                                    </AlertDescription>
-                                </Alert>
-                            ) : (
-                                <Tabs defaultValue="riwayat" className="mt-4 space-y-4">
-                                    <TabsList>
-                                        <TabsTrigger value="riwayat">
-                                            Riwayat Tercatat ({formatAngka(riwayat_penyusutan.length)})
-                                        </TabsTrigger>
-                                        <TabsTrigger value="proyeksi">
-                                            Proyeksi Jadwal ({formatAngka(proyeksi_jadwal.length)} bln)
-                                        </TabsTrigger>
-                                    </TabsList>
+                                {aset.umur_ekonomis_bulan === 0 ? (
+                                    <Alert className="mt-4">
+                                        <Info className="h-4 w-4" aria-hidden="true" />
+                                        <AlertTitle>Aset Tidak Disusutkan</AlertTitle>
+                                        <AlertDescription>
+                                            Kategori {aset.kategori} memiliki masa manfaat 0 bulan sehingga nilai bukunya tetap sebesar nilai perolehan.
+                                        </AlertDescription>
+                                    </Alert>
+                                ) : (
+                                    <Tabs defaultValue="riwayat" className="mt-4 space-y-4">
+                                        <TabsList>
+                                            <TabsTrigger value="riwayat">
+                                                Riwayat Tercatat ({formatAngka(riwayat_penyusutan.length)})
+                                            </TabsTrigger>
+                                            <TabsTrigger value="proyeksi">
+                                                Proyeksi Jadwal ({formatAngka(proyeksi_jadwal.length)} bln)
+                                            </TabsTrigger>
+                                        </TabsList>
 
-                                    <TabsContent value="riwayat">
-                                        {riwayat_penyusutan.length === 0 ? (
-                                            <EmptyState
-                                                title="Belum Ada Riwayat Penyusutan"
-                                                description="Penyusutan bulanan aset ini belum dijalankan pada periode akuntansi mana pun."
-                                                actionLabel="Buka Penyusutan & Periode"
-                                                actionHref={route('umum.aset.penyusutan.index')}
-                                            />
-                                        ) : (
-                                            <>
-                                                <div className="space-y-2.5 md:hidden">
-                                                    {riwayat_penyusutan.map((r) => (
-                                                        <div key={r.id} className="bg-surface-subtle rounded-xl p-3 text-xs">
-                                                            <div className="flex items-center justify-between gap-2">
-                                                                <span className="text-foreground font-semibold">{r.periode_label}</span>
-                                                                <span className="text-muted-foreground tabular-nums">
-                                                                    Bulan {r.bulan_ke}/{aset.umur_ekonomis_bulan}
-                                                                </span>
-                                                            </div>
-                                                            <div className="mt-2 grid grid-cols-2 gap-2">
-                                                                <div>
-                                                                    <p className="text-muted-foreground">Beban Susut</p>
-                                                                    <p className="text-foreground font-medium tabular-nums">
-                                                                        {formatRupiah(r.jumlah_susut)}
-                                                                    </p>
+                                        <TabsContent value="riwayat">
+                                            {riwayat_penyusutan.length === 0 ? (
+                                                <EmptyState
+                                                    title="Belum Ada Riwayat Penyusutan"
+                                                    description="Penyusutan bulanan aset ini belum dijalankan pada periode akuntansi mana pun."
+                                                    actionLabel="Buka Penyusutan & Periode"
+                                                    actionHref={route('umum.aset.penyusutan.index')}
+                                                />
+                                            ) : (
+                                                <>
+                                                    <div className="space-y-2.5 md:hidden">
+                                                        {riwayat_penyusutan.map((r) => (
+                                                            <div key={r.id} className="bg-surface-subtle rounded-xl p-3 text-xs">
+                                                                <div className="flex items-center justify-between gap-2">
+                                                                    <span className="text-foreground font-semibold">{r.periode_label}</span>
+                                                                    <span className="text-muted-foreground tabular-nums">
+                                                                        Bulan {r.bulan_ke}/{aset.umur_ekonomis_bulan}
+                                                                    </span>
                                                                 </div>
-                                                                <div className="text-right">
-                                                                    <p className="text-muted-foreground">Nilai Buku Akhir</p>
-                                                                    <p className="text-foreground font-semibold tabular-nums">
-                                                                        {formatRupiah(r.nilai_buku_setelah)}
-                                                                    </p>
+                                                                <div className="mt-2 grid grid-cols-2 gap-2">
+                                                                    <div>
+                                                                        <p className="text-muted-foreground">Beban Susut</p>
+                                                                        <p className="text-foreground font-medium tabular-nums">
+                                                                            {formatRupiah(r.jumlah_susut)}
+                                                                        </p>
+                                                                    </div>
+                                                                    <div className="text-right">
+                                                                        <p className="text-muted-foreground">Nilai Buku Akhir</p>
+                                                                        <p className="text-foreground font-semibold tabular-nums">
+                                                                            {formatRupiah(r.nilai_buku_setelah)}
+                                                                        </p>
+                                                                    </div>
                                                                 </div>
                                                             </div>
-                                                        </div>
-                                                    ))}
-                                                </div>
-                                                <div className="hidden md:block">
-                                                    <DataTable
-                                                        columns={kolomRiwayat}
-                                                        data={riwayat_penyusutan}
-                                                        keyExtractor={(r) => r.id}
-                                                        enableColumnVisibility={false}
-                                                    />
-                                                </div>
-                                            </>
-                                        )}
-                                    </TabsContent>
+                                                        ))}
+                                                    </div>
+                                                    <div className="hidden md:block">
+                                                        <DataTable
+                                                            columns={kolomRiwayat}
+                                                            data={riwayat_penyusutan}
+                                                            keyExtractor={(r) => r.id}
+                                                            enableColumnVisibility={false}
+                                                        />
+                                                    </div>
+                                                </>
+                                            )}
+                                        </TabsContent>
 
-                                    <TabsContent value="proyeksi">
-                                        {proyeksi_jadwal.length === 0 ? (
-                                            <EmptyState
-                                                title="Proyeksi Tidak Tersedia"
-                                                description="Tidak ada dasar penyusutan yang dihitung untuk aset ini."
-                                            />
-                                        ) : (
-                                            <>
-                                                <div className="space-y-2.5 md:hidden">
-                                                    {proyeksi_jadwal.slice(0, 24).map((p) => (
-                                                        <div key={p.bulan_ke} className="bg-surface-subtle rounded-xl p-3 text-xs">
-                                                            <div className="flex items-center justify-between gap-2">
-                                                                <span className="text-foreground font-semibold">
-                                                                    Bulan {p.bulan_ke} ({p.periode_label})
-                                                                </span>
-                                                                <span className="text-foreground font-medium tabular-nums">
-                                                                    {formatRupiah(p.jumlah_susut)}
-                                                                </span>
+                                        <TabsContent value="proyeksi">
+                                            {proyeksi_jadwal.length === 0 ? (
+                                                <EmptyState
+                                                    title="Proyeksi Tidak Tersedia"
+                                                    description="Tidak ada dasar penyusutan yang dihitung untuk aset ini."
+                                                />
+                                            ) : (
+                                                <>
+                                                    <div className="space-y-2.5 md:hidden">
+                                                        {proyeksi_jadwal.slice(0, 24).map((p) => (
+                                                            <div key={p.bulan_ke} className="bg-surface-subtle rounded-xl p-3 text-xs">
+                                                                <div className="flex items-center justify-between gap-2">
+                                                                    <span className="text-foreground font-semibold">
+                                                                        Bulan {p.bulan_ke} ({p.periode_label})
+                                                                    </span>
+                                                                    <span className="text-foreground font-medium tabular-nums">
+                                                                        {formatRupiah(p.jumlah_susut)}
+                                                                    </span>
+                                                                </div>
+                                                                <div className="text-muted-foreground mt-1 flex justify-between tabular-nums">
+                                                                    <span>Akum: {formatRupiah(p.akumulasi_setelah)}</span>
+                                                                    <span>Buku: {formatRupiah(p.nilai_buku_setelah)}</span>
+                                                                </div>
                                                             </div>
-                                                            <div className="text-muted-foreground mt-1 flex justify-between tabular-nums">
-                                                                <span>Akum: {formatRupiah(p.akumulasi_setelah)}</span>
-                                                                <span>Buku: {formatRupiah(p.nilai_buku_setelah)}</span>
-                                                            </div>
-                                                        </div>
-                                                    ))}
-                                                </div>
-                                                <div className="hidden md:block">
-                                                    <DataTable
-                                                        columns={kolomProyeksi}
-                                                        data={proyeksi_jadwal}
-                                                        keyExtractor={(p) => p.bulan_ke}
-                                                        perPage={12}
-                                                        enableColumnVisibility={false}
-                                                    />
-                                                </div>
-                                            </>
-                                        )}
-                                    </TabsContent>
-                                </Tabs>
-                            )}
-                        </section>
+                                                        ))}
+                                                    </div>
+                                                    <div className="hidden md:block">
+                                                        <DataTable
+                                                            columns={kolomProyeksi}
+                                                            data={proyeksi_jadwal}
+                                                            keyExtractor={(p) => p.bulan_ke}
+                                                            perPage={12}
+                                                            enableColumnVisibility={false}
+                                                        />
+                                                    </div>
+                                                </>
+                                            )}
+                                        </TabsContent>
+                                    </Tabs>
+                                )}
+                            </section>
+                        )}
                     </div>
 
                     {/* Kolom Kanan 1/3 */}
                     <div className="min-w-0 space-y-5">
-                        <section className="bg-card border-border rounded-2xl border p-5">
-                            <h2 className="text-foreground text-base font-semibold">Ringkasan Nilai Buku</h2>
-                            <dl className="mt-4 space-y-3 text-sm">
-                                <div className="flex items-baseline justify-between gap-3">
-                                    <dt className="text-muted-foreground text-xs">Nilai Perolehan</dt>
-                                    <dd className="text-foreground">
-                                        <NominalRupiah nilai={aset.nilai_perolehan} varian="subkartu" />
-                                    </dd>
-                                </div>
-                                <div className="flex items-baseline justify-between gap-3">
-                                    <dt className="text-muted-foreground text-xs">
-                                        Nilai Residu ({aset.nilai_residu_persen}%)
-                                    </dt>
-                                    <dd className="text-foreground">
-                                        <NominalRupiah nilai={aset.nilai_residu} varian="subkartu" />
-                                    </dd>
-                                </div>
-                                <div className="flex items-baseline justify-between gap-3">
-                                    <dt className="text-muted-foreground text-xs">Akumulasi Penyusutan</dt>
-                                    <dd className="text-foreground">
-                                        <NominalRupiah nilai={aset.akumulasi_penyusutan} varian="subkartu" />
-                                    </dd>
-                                </div>
-                                <div className="border-border flex items-baseline justify-between gap-3 border-t pt-3">
-                                    <dt className="text-foreground text-xs font-semibold">Nilai Buku Saat Ini</dt>
-                                    <dd className="text-primary">
-                                        <NominalRupiah nilai={aset.nilai_buku} varian="kpi" />
-                                    </dd>
-                                </div>
-                            </dl>
-                            <p className="text-muted-foreground mt-3 text-xs tabular-nums">
-                                {aset.umur_ekonomis_bulan === 0
-                                    ? 'Kategori tidak disusutkan'
-                                    : `${aset.jumlah_periode_susut} dari ${aset.umur_ekonomis_bulan} bulan telah disusutkan`}
-                            </p>
-                        </section>
+                        {penyusutanAktif ? (
+                            <section className="bg-card border-border rounded-2xl border p-5">
+                                <h2 className="text-foreground text-base font-semibold">Ringkasan Nilai Buku</h2>
+                                <dl className="mt-4 space-y-3 text-sm">
+                                    <div className="flex items-baseline justify-between gap-3">
+                                        <dt className="text-muted-foreground text-xs">Nilai Perolehan</dt>
+                                        <dd className="text-foreground">
+                                            <NominalRupiah nilai={aset.nilai_perolehan} varian="subkartu" />
+                                        </dd>
+                                    </div>
+                                    <div className="flex items-baseline justify-between gap-3">
+                                        <dt className="text-muted-foreground text-xs">
+                                            Nilai Residu ({aset.nilai_residu_persen}%)
+                                        </dt>
+                                        <dd className="text-foreground">
+                                            <NominalRupiah nilai={aset.nilai_residu} varian="subkartu" />
+                                        </dd>
+                                    </div>
+                                    <div className="flex items-baseline justify-between gap-3">
+                                        <dt className="text-muted-foreground text-xs">Akumulasi Penyusutan</dt>
+                                        <dd className="text-foreground">
+                                            <NominalRupiah nilai={aset.akumulasi_penyusutan} varian="subkartu" />
+                                        </dd>
+                                    </div>
+                                    <div className="border-border flex items-baseline justify-between gap-3 border-t pt-3">
+                                        <dt className="text-foreground text-xs font-semibold">Nilai Buku Saat Ini</dt>
+                                        <dd className="text-primary">
+                                            <NominalRupiah nilai={aset.nilai_buku} varian="kpi" />
+                                        </dd>
+                                    </div>
+                                </dl>
+                                <p className="text-muted-foreground mt-3 text-xs tabular-nums">
+                                    {aset.umur_ekonomis_bulan === 0
+                                        ? 'Kategori tidak disusutkan'
+                                        : `${aset.jumlah_periode_susut} dari ${aset.umur_ekonomis_bulan} bulan telah disusutkan`}
+                                </p>
+                            </section>
+                        ) : (
+                            <section className="bg-card border-border rounded-2xl border p-5">
+                                <h2 className="text-foreground text-base font-semibold">Informasi Perolehan</h2>
+                                <dl className="mt-4 space-y-3 text-sm">
+                                    <div className="border-border border-b pb-3">
+                                        <dt className="text-muted-foreground text-xs">Nilai Perolehan</dt>
+                                        <dd className="text-primary mt-1">
+                                            <NominalRupiah nilai={aset.nilai_perolehan} varian="kpi" />
+                                        </dd>
+                                    </div>
+                                    <div className="flex items-baseline justify-between gap-3">
+                                        <dt className="text-muted-foreground text-xs">Tanggal Perolehan</dt>
+                                        <dd className="text-foreground font-medium tabular-nums">{aset.tanggal_perolehan_label}</dd>
+                                    </div>
+                                    <div className="flex items-baseline justify-between gap-3">
+                                        <dt className="text-muted-foreground text-xs">Sumber Perolehan</dt>
+                                        <dd className="text-foreground font-medium">{aset.sumber_perolehan ?? '-'}</dd>
+                                    </div>
+                                </dl>
+                            </section>
+                        )}
 
                         <section className="bg-card border-border rounded-2xl border p-5">
                             <h2 className="text-foreground text-base font-semibold">Identitas &amp; Label Stiker QR</h2>

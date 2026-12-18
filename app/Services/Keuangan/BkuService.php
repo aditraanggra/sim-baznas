@@ -3,6 +3,7 @@
 namespace App\Services\Keuangan;
 
 use App\Models\PeriodeAkuntansi;
+use App\Services\FiturService;
 use Carbon\Carbon;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Collection;
@@ -13,6 +14,10 @@ class BkuService
 {
     public function pastikanPeriodeTerbuka(string $tanggal): void
     {
+        if (! FiturService::akuntansiAktif()) {
+            return;
+        }
+
         $dt = Carbon::parse($tanggal);
 
         $tertutup = PeriodeAkuntansi::query()

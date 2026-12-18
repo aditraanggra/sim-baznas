@@ -7,6 +7,7 @@ use App\Models\BeritaAcaraPenerimaan;
 use App\Models\Concerns\MencatatAudit;
 use App\Models\PembatalanPenerimaan;
 use App\Models\Penerimaan;
+use App\Models\RekeningTransaksi;
 use App\Services\Keuangan\GeneratorJurnalService;
 use App\Services\MakerChecker;
 use App\Services\NotifikasiService;
@@ -127,6 +128,31 @@ class SetujuiPembatalanPenerimaan extends Action
                             ['nomor' => $baRevisi->nomor, 'revisi_ke' => $baRevisi->revisi_ke, 'total_rupiah' => $totalBaru],
                             $pembatalan->alasan,
                         );
+
+                        $terdampakRekening = RekeningTransaksi::query()
+                            ->whereIn('status', [RekeningTransaksi::STATUS_DRAFT, RekeningTransaksi::STATUS_FINAL])
+                            ->whereHas('alokasiBa', fn ($q) => $q->where('berita_acara_penerimaan_id', $baLama->id))
+                            ->get();
+
+                        if ($terdampakRekening->isNotEmpty()) {
+                            $catatanRevisi = "Berita Acara {$baLama->nomor} digantikan oleh {$baRevisi->nomor} (total baru Rp ".number_format($totalBaru, 0, ',', '.').") karena pembatalan {$penerimaan->nomor}.";
+
+                            RekeningTransaksi::whereIn('id', $terdampakRekening->pluck('id'))
+                                ->update([
+                                    'perlu_penyesuaian_ba' => true,
+                                    'catatan_penyesuaian_ba' => $catatanRevisi,
+                                ]);
+
+                            $this->notifikasi->kirimKePeran(
+                                ['keuangan', 'kabag_pkp'],
+                                'rekening_ba_direvisi',
+                                "Berita Acara {$baLama->nomor} Direvisi",
+                                $catatanRevisi.' Silakan periksa Rekap Transaksi Rekening.',
+                                '/pkp/keuangan/rekap-rekening',
+                                BeritaAcaraPenerimaan::class,
+                                $baRevisi->id,
+                            );
+                        }
                     }
                 }
             }

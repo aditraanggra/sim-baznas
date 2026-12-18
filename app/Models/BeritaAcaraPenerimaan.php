@@ -56,4 +56,9 @@ class BeritaAcaraPenerimaan extends Model
     {
         return $this->belongsTo(User::class, 'dibuat_oleh');
     }
+
+    public function alokasiRekening(): HasMany
+    {
+        return $this->hasMany(RekeningTransaksiBa::class, 'berita_acara_penerimaan_id');
+    }
 }

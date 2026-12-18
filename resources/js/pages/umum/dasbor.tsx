@@ -2,9 +2,9 @@ import { EmptyState, NominalRupiah, PageHeader, StatusBadge } from '@/components
 import { Button } from '@/components/ui/button';
 import AppLayout from '@/layouts/app-layout';
 import { formatAngka } from '@/lib/format';
-import { type BidangInfo, type BreadcrumbItem } from '@/types';
-import { Head, Link } from '@inertiajs/react';
-import { Archive, FileCheck2, Inbox, Mail, Package, Send, ShieldAlert, ShieldCheck, TrendingDown } from 'lucide-react';
+import { type BidangInfo, type BreadcrumbItem, type SharedData } from '@/types';
+import { Head, Link, usePage } from '@inertiajs/react';
+import { Archive, Briefcase, FileCheck2, Inbox, Mail, Package, Send, ShieldAlert, ShieldCheck, TrendingDown, UserCog } from 'lucide-react';
 
 interface Props {
     bidang: BidangInfo;
@@ -25,6 +25,7 @@ interface Props {
     } | null;
     ringkasan_aset?: {
         total_aktif: number;
+        total_nilai_perolehan?: number;
         total_nilai_buku: number;
         menunggu_hapus_buku: number;
         periode_terakhir: {
@@ -33,6 +34,12 @@ interface Props {
             status_label: string;
             total_susut: number;
         } | null;
+    } | null;
+    ringkasan_sdm?: {
+        total_aktif: number;
+        total_tetap: number;
+        total_kontrak_honorer: number;
+        sk_perlu_perhatian: number;
     } | null;
     disposisi_menunggu: {
         id: number;
@@ -65,6 +72,7 @@ interface Props {
         boleh_kelola_surat: boolean;
         boleh_setujui_keluar: boolean;
         boleh_kelola_aset?: boolean;
+        boleh_kelola_sdm?: boolean;
     };
 }
 
@@ -76,11 +84,14 @@ export default function DasborUmum({
     upz_ringkas,
     ringkasan,
     ringkasan_aset,
+    ringkasan_sdm,
     disposisi_menunggu,
     surat_keluar_menunggu,
     sk_segera_habis,
     akses,
 }: Props) {
+    const penyusutanAktif = Boolean(usePage<SharedData>().props.fitur?.penyusutan_aset);
+
     if (adalah_upz) {
         return (
             <AppLayout breadcrumbs={breadcrumbs}>
@@ -351,18 +362,24 @@ export default function DasborUmum({
                     <section className="bg-card border-border rounded-2xl border p-5">
                         <div className="flex flex-wrap items-center justify-between gap-3">
                             <div>
-                                <h2 className="text-foreground text-base font-semibold">Inventaris &amp; Nilai Buku Aset</h2>
+                                <h2 className="text-foreground text-base font-semibold">
+                                    {penyusutanAktif ? 'Inventaris & Nilai Buku Aset' : 'Inventaris Aset Lembaga'}
+                                </h2>
                                 <p className="text-muted-foreground text-xs">
-                                    Ringkasan aset aktif lembaga, ajuan hapus buku, dan status penyusutan periode terakhir.
+                                    {penyusutanAktif
+                                        ? 'Ringkasan aset aktif lembaga, ajuan hapus buku, dan status penyusutan periode terakhir.'
+                                        : 'Ringkasan aset aktif lembaga, total nilai perolehan, dan status ajuan hapus buku.'}
                                 </p>
                             </div>
                             <div className="flex flex-wrap items-center gap-2">
-                                <Button asChild variant="outline" size="sm" className="h-9 gap-1.5 text-xs">
-                                    <Link href={route('umum.aset.penyusutan.index')}>
-                                        <TrendingDown className="h-3.5 w-3.5" aria-hidden="true" />
-                                        <span>Penyusutan</span>
-                                    </Link>
-                                </Button>
+                                {penyusutanAktif && (
+                                    <Button asChild variant="outline" size="sm" className="h-9 gap-1.5 text-xs">
+                                        <Link href={route('umum.aset.penyusutan.index')}>
+                                            <TrendingDown className="h-3.5 w-3.5" aria-hidden="true" />
+                                            <span>Penyusutan</span>
+                                        </Link>
+                                    </Button>
+                                )}
                                 <Button asChild variant="outline" size="sm" className="h-9 gap-1.5 text-xs">
                                     <Link href={route('umum.aset.index')}>
                                         <Package className="h-3.5 w-3.5" aria-hidden="true" />
@@ -372,7 +389,7 @@ export default function DasborUmum({
                             </div>
                         </div>
 
-                        <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                        <div className={`mt-4 grid gap-3 ${penyusutanAktif ? 'sm:grid-cols-2 lg:grid-cols-4' : 'sm:grid-cols-3'}`}>
                             <div className="bg-surface-subtle min-w-0 rounded-xl p-3.5">
                                 <p className="text-muted-foreground text-xs">Aset Aktif</p>
                                 <p className="text-foreground mt-1 text-base font-semibold tabular-nums">
@@ -381,9 +398,18 @@ export default function DasborUmum({
                             </div>
 
                             <div className="bg-surface-subtle min-w-0 rounded-xl p-3.5">
-                                <p className="text-muted-foreground text-xs">Total Nilai Buku</p>
+                                <p className="text-muted-foreground text-xs">
+                                    {penyusutanAktif ? 'Total Nilai Buku' : 'Total Nilai Perolehan'}
+                                </p>
                                 <div className="text-foreground mt-1">
-                                    <NominalRupiah nilai={ringkasan_aset.total_nilai_buku} varian="subkartu" />
+                                    <NominalRupiah
+                                        nilai={
+                                            penyusutanAktif
+                                                ? ringkasan_aset.total_nilai_buku
+                                                : (ringkasan_aset.total_nilai_perolehan ?? ringkasan_aset.total_nilai_buku)
+                                        }
+                                        varian="subkartu"
+                                    />
                                 </div>
                             </div>
 
@@ -398,27 +424,90 @@ export default function DasborUmum({
                                 </p>
                             </div>
 
-                            <div className="bg-surface-subtle min-w-0 rounded-xl p-3.5">
-                                <p className="text-muted-foreground text-xs">Penyusutan Terakhir</p>
-                                {ringkasan_aset.periode_terakhir ? (
-                                    <div className="mt-1 space-y-0.5">
-                                        <div className="flex flex-wrap items-center gap-1.5">
-                                            <span className="text-foreground text-sm font-semibold">
-                                                {ringkasan_aset.periode_terakhir.label}
-                                            </span>
-                                            <StatusBadge
-                                                status={ringkasan_aset.periode_terakhir.status}
-                                                variant={ringkasan_aset.periode_terakhir.status === 'tutup' ? 'final' : 'diproses'}
-                                                label={ringkasan_aset.periode_terakhir.status_label}
-                                            />
+                            {penyusutanAktif && (
+                                <div className="bg-surface-subtle min-w-0 rounded-xl p-3.5">
+                                    <p className="text-muted-foreground text-xs">Penyusutan Terakhir</p>
+                                    {ringkasan_aset.periode_terakhir ? (
+                                        <div className="mt-1 space-y-0.5">
+                                            <div className="flex flex-wrap items-center gap-1.5">
+                                                <span className="text-foreground text-sm font-semibold">
+                                                    {ringkasan_aset.periode_terakhir.label}
+                                                </span>
+                                                <StatusBadge
+                                                    status={ringkasan_aset.periode_terakhir.status}
+                                                    variant={ringkasan_aset.periode_terakhir.status === 'tutup' ? 'final' : 'diproses'}
+                                                    label={ringkasan_aset.periode_terakhir.status_label}
+                                                />
+                                            </div>
+                                            <p className="text-muted-foreground text-xs">
+                                                Beban: <NominalRupiah nilai={ringkasan_aset.periode_terakhir.total_susut} varian="inline" />
+                                            </p>
                                         </div>
-                                        <p className="text-muted-foreground text-xs">
-                                            Beban: <NominalRupiah nilai={ringkasan_aset.periode_terakhir.total_susut} varian="inline" />
-                                        </p>
-                                    </div>
-                                ) : (
-                                    <p className="text-muted-foreground mt-1 text-sm">Belum ada periode</p>
-                                )}
+                                    ) : (
+                                        <p className="text-muted-foreground mt-1 text-sm">Belum ada periode</p>
+                                    )}
+                                </div>
+                            )}
+                        </div>
+                    </section>
+                )}
+
+                {ringkasan_sdm && (
+                    <section className="bg-card border-border rounded-2xl border p-5">
+                        <div className="flex flex-wrap items-center justify-between gap-3">
+                            <div>
+                                <h2 className="text-foreground text-base font-semibold">SDM &amp; Kepegawaian Amil</h2>
+                                <p className="text-muted-foreground text-xs">
+                                    Direktori amil BAZNAS Kabupaten Cianjur, status kepegawaian, dan pemantauan masa berlaku SK.
+                                </p>
+                            </div>
+                            <div className="flex flex-wrap items-center gap-2">
+                                <Button asChild variant="outline" size="sm" className="h-9 gap-1.5 text-xs">
+                                    <Link href={route('umum.sdm.jabatan.index')}>
+                                        <Briefcase className="h-3.5 w-3.5" aria-hidden="true" />
+                                        <span>Master Jabatan</span>
+                                    </Link>
+                                </Button>
+                                <Button asChild variant="outline" size="sm" className="h-9 gap-1.5 text-xs">
+                                    <Link href={route('umum.sdm.amil.index')}>
+                                        <UserCog className="h-3.5 w-3.5" aria-hidden="true" />
+                                        <span>Data Amil</span>
+                                    </Link>
+                                </Button>
+                            </div>
+                        </div>
+
+                        <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                            <div className="bg-surface-subtle min-w-0 rounded-xl p-3.5">
+                                <p className="text-muted-foreground text-xs">Amil Aktif</p>
+                                <p className="text-foreground mt-1 text-base font-semibold tabular-nums">
+                                    {formatAngka(ringkasan_sdm.total_aktif)} orang
+                                </p>
+                            </div>
+
+                            <div className="bg-surface-subtle min-w-0 rounded-xl p-3.5">
+                                <p className="text-muted-foreground text-xs">Pimpinan &amp; Tetap</p>
+                                <p className="text-foreground mt-1 text-base font-semibold tabular-nums">
+                                    {formatAngka(ringkasan_sdm.total_tetap)} orang
+                                </p>
+                            </div>
+
+                            <div className="bg-surface-subtle min-w-0 rounded-xl p-3.5">
+                                <p className="text-muted-foreground text-xs">Kontrak &amp; Honorer</p>
+                                <p className="text-foreground mt-1 text-base font-semibold tabular-nums">
+                                    {formatAngka(ringkasan_sdm.total_kontrak_honorer)} orang
+                                </p>
+                            </div>
+
+                            <div className="bg-surface-subtle min-w-0 rounded-xl p-3.5">
+                                <p className="text-muted-foreground text-xs">SK Perlu Perhatian</p>
+                                <p
+                                    className={`mt-1 text-base font-semibold tabular-nums ${
+                                        ringkasan_sdm.sk_perlu_perhatian > 0 ? 'text-warning' : 'text-foreground'
+                                    }`}
+                                >
+                                    {formatAngka(ringkasan_sdm.sk_perlu_perhatian)} amil
+                                </p>
                             </div>
                         </div>
                     </section>

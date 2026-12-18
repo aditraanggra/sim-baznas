@@ -13,7 +13,10 @@ class PengeluaranKas extends Model
 {
     use MemilikiPembuat;
 
+    public const JENIS_PENYALURAN_BANTUAN = 'penyaluran_bantuan';
+
     public const JENIS = [
+        self::JENIS_PENYALURAN_BANTUAN,
         'operasional',
         'aset',
         'non_permohonan',
@@ -47,6 +50,8 @@ class PengeluaranKas extends Model
         'coa_lawan_id',
         'pos_anggaran_id',
         'aset_id',
+        'permohonan_id',
+        'permohonan_tambahan_dana_id',
         'jumlah',
         'berkas_bukti_id',
         'diajukan_oleh',
@@ -80,6 +85,8 @@ class PengeluaranKas extends Model
             'coa_lawan_id' => 'integer',
             'pos_anggaran_id' => 'integer',
             'aset_id' => 'integer',
+            'permohonan_id' => 'integer',
+            'permohonan_tambahan_dana_id' => 'integer',
             'jumlah' => 'integer',
             'berkas_bukti_id' => 'integer',
             'diajukan_oleh' => 'integer',
@@ -145,6 +152,26 @@ class PengeluaranKas extends Model
     public function aset(): BelongsTo
     {
         return $this->belongsTo(Aset::class, 'aset_id');
+    }
+
+    public function permohonan(): BelongsTo
+    {
+        return $this->belongsTo(Permohonan::class, 'permohonan_id');
+    }
+
+    public function tambahanDana(): BelongsTo
+    {
+        return $this->belongsTo(PermohonanTambahanDana::class, 'permohonan_tambahan_dana_id');
+    }
+
+    public function adalahPenyaluranBantuan(): bool
+    {
+        return $this->jenis === self::JENIS_PENYALURAN_BANTUAN && $this->permohonan_id !== null;
+    }
+
+    public function adalahTambahanDana(): bool
+    {
+        return $this->adalahPenyaluranBantuan() && $this->permohonan_tambahan_dana_id !== null;
     }
 
     public function berkasBukti(): BelongsTo

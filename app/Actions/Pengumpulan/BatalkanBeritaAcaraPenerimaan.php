@@ -6,6 +6,8 @@ use App\Actions\Action;
 use App\Models\BeritaAcaraPenerimaan;
 use App\Models\Concerns\MencatatAudit;
 use App\Models\Penerimaan;
+use App\Models\RekeningTransaksi;
+use App\Models\RekeningTransaksiBa;
 use App\Models\User;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\Auth;
@@ -45,6 +47,25 @@ class BatalkanBeritaAcaraPenerimaan extends Action
             if ($ba->status === 'final' && ! $user->hasAnyRole(self::PERAN_BATALKAN_FINAL)) {
                 throw new AuthorizationException('Hanya Administrator atau Kepala Bagian Pengumpulan yang dapat membatalkan berita acara final.');
             }
+
+            $terpakaiFinal = RekeningTransaksiBa::query()
+                ->where('berita_acara_penerimaan_id', $ba->id)
+                ->whereHas('transaksi', fn ($q) => $q->where('status', RekeningTransaksi::STATUS_FINAL))
+                ->exists();
+
+            if ($terpakaiFinal) {
+                throw ValidationException::withMessages([
+                    'status' => 'Berita acara ini sudah dicatat pada Rekap Transaksi Rekening berstatus Final. Batalkan terlebih dahulu transaksi Rekening Masuk terkait di modul PKP.',
+                ]);
+            }
+
+            RekeningTransaksi::query()
+                ->where('status', RekeningTransaksi::STATUS_DRAFT)
+                ->whereHas('alokasiBa', fn ($q) => $q->where('berita_acara_penerimaan_id', $ba->id))
+                ->update([
+                    'perlu_penyesuaian_ba' => true,
+                    'catatan_penyesuaian_ba' => "Berita Acara {$ba->nomor} dibatalkan di Pengumpulan.",
+                ]);
 
             $lama = $ba->only(['status']);
 

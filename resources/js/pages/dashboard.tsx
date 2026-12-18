@@ -1,9 +1,11 @@
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { Toaster } from '@/components/ui/sonner';
+import { useInitials } from '@/hooks/use-initials';
 import { type SharedData } from '@/types';
 import { Head, Link, router, usePage } from '@inertiajs/react';
-import { ArrowRight, BookOpen, Building2, ChevronDown, Coins, HandHeart, LogOut, Settings, Shield } from 'lucide-react';
+import { ArrowRight, BookOpen, Building2, ChevronDown, Coins, HandHeart, Inbox, LogOut, Settings, Shield, User } from 'lucide-react';
 import * as React from 'react';
 
 interface KartuDefinisi {
@@ -56,11 +58,15 @@ const DAFTAR_KARTU: KartuDefinisi[] = [
 ];
 
 export default function Dashboard() {
-    const { auth } = usePage<SharedData>().props;
+    const { auth, disposisi_surat_menunggu_count = 0 } = usePage<SharedData>().props;
     const pengguna = auth.user;
+    const getInitials = useInitials();
     const kartuDiizinkan = pengguna?.kartu_launcher ?? [];
     const labelPeran = pengguna?.peran_label?.length ? pengguna.peran_label.join(' · ') : (pengguna?.peran ?? []).join(', ');
     const kartuTampak = DAFTAR_KARTU.filter((kartu) => kartuDiizinkan.includes(kartu.kode));
+    const punyaAksesUmum = kartuDiizinkan.includes('umum');
+    const peran = pengguna?.peran ?? [];
+    const adalahUpzEksternal = peran.includes('upz') && peran.every((p) => p === 'upz');
 
     return (
         <div className="bg-background text-foreground flex min-h-svh flex-col">
@@ -79,6 +85,24 @@ export default function Dashboard() {
                     </div>
 
                     <div className="flex items-center gap-2">
+                        {!adalahUpzEksternal && disposisi_surat_menunggu_count > 0 && (
+                            <Button asChild variant="outline" size="sm" className="border-border-strong h-10 gap-1.5 sm:h-9">
+                                <Link
+                                    href={
+                                        punyaAksesUmum
+                                            ? route('umum.surat.masuk.index', { disposisi_saya: 1 })
+                                            : route('disposisi-surat.index')
+                                    }
+                                >
+                                    <Inbox className="h-4 w-4" aria-hidden="true" />
+                                    <span className="hidden sm:inline">Disposisi Surat</span>
+                                    <span className="bg-warning-soft text-warning rounded-full px-1.5 py-0.5 text-[11px] font-semibold tabular-nums">
+                                        {disposisi_surat_menunggu_count}
+                                    </span>
+                                </Link>
+                            </Button>
+                        )}
+
                         {pengguna?.admin_sistem && (
                             <Button asChild variant="outline" size="sm" className="border-border-strong hidden h-10 gap-1.5 sm:inline-flex">
                                 <Link href="/pengaturan/pengguna">
@@ -95,9 +119,12 @@ export default function Dashboard() {
                                     variant="outline"
                                     className="border-border-strong h-11 gap-2 rounded-lg px-3 text-left sm:h-10"
                                 >
-                                    <div className="bg-brand-soft text-brand flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-semibold">
-                                        {(pengguna?.name ?? 'U').slice(0, 1).toUpperCase()}
-                                    </div>
+                                    <Avatar className="h-7 w-7 shrink-0 overflow-hidden rounded-full">
+                                        <AvatarImage src={pengguna?.avatar ?? undefined} alt={pengguna?.name ?? 'Pengguna'} className="object-cover" />
+                                        <AvatarFallback className="bg-brand-soft text-brand text-xs font-semibold">
+                                            {getInitials(pengguna?.name ?? 'U')}
+                                        </AvatarFallback>
+                                    </Avatar>
                                     <div className="hidden max-w-[180px] min-w-0 sm:block">
                                         <p className="text-foreground truncate text-xs font-semibold">{pengguna?.name}</p>
                                         <p className="text-muted-foreground truncate text-[11px]">{labelPeran || 'Pengguna'}</p>
@@ -121,9 +148,15 @@ export default function Dashboard() {
                                     </DropdownMenuItem>
                                 )}
                                 <DropdownMenuItem asChild>
-                                    <Link href="/settings/profile">
+                                    <Link href="/profil">
+                                        <User className="h-4 w-4" aria-hidden="true" />
+                                        <span>Profil Saya</span>
+                                    </Link>
+                                </DropdownMenuItem>
+                                <DropdownMenuItem asChild>
+                                    <Link href="/settings/password">
                                         <Settings className="h-4 w-4" aria-hidden="true" />
-                                        <span>Profil dan Pengaturan</span>
+                                        <span>Pengaturan Akun</span>
                                     </Link>
                                 </DropdownMenuItem>
                                 <DropdownMenuSeparator />

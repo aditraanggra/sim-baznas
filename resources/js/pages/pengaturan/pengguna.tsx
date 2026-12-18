@@ -19,7 +19,7 @@ import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetT
 import { DataTable, type DataTableColumn } from '@/components/ui/table';
 import AppLayout from '@/layouts/app-layout';
 import { type BreadcrumbItem } from '@/types';
-import { Head, router, useForm } from '@inertiajs/react';
+import { Head, Link, router, useForm } from '@inertiajs/react';
 import { KeyRound, Pencil, Plus, Power, ShieldCheck } from 'lucide-react';
 import * as React from 'react';
 
@@ -35,9 +35,28 @@ interface BarisPengguna {
     email: string;
     status: 'aktif' | 'nonaktif' | string;
     upz_id: number | null;
+    amil_id: number | null;
     last_login_at: string | null;
     two_factor_aktif: boolean;
     peran: string[];
+    nip: string | null;
+    jabatan: string | null;
+    bidang_id: number | null;
+    bidang_nama: string | null;
+    status_kepegawaian: string | null;
+    tanggal_masuk: string | null;
+    nomor_sk: string | null;
+    telepon: string | null;
+}
+
+interface AmilTersedia {
+    id: number;
+    nip: string | null;
+    nama: string;
+    jabatan_nama: string | null;
+    bidang_nama: string | null;
+    status_aktif: string;
+    user_id: number | null;
 }
 
 interface PeranDefinisi {
@@ -56,10 +75,12 @@ export default function Pengguna({
     pengguna,
     daftar_peran,
     daftar_upz = [],
+    daftar_amil_tersedia = [],
 }: {
     pengguna: BarisPengguna[];
     daftar_peran: PeranDefinisi[];
     daftar_upz?: UpzOpsi[];
+    daftar_amil_tersedia?: AmilTersedia[];
 }) {
     const [drawerTerbuka, setDrawerTerbuka] = React.useState(false);
     const [targetReset, setTargetReset] = React.useState<BarisPengguna | null>(null);
@@ -73,6 +94,7 @@ export default function Pengguna({
         password: string;
         password_confirmation: string;
         upz_id: string;
+        amil_id: string;
         peran: string[];
     }>({
         id: '',
@@ -82,6 +104,7 @@ export default function Pengguna({
         password: '',
         password_confirmation: '',
         upz_id: '',
+        amil_id: '',
         peran: [],
     });
 
@@ -109,6 +132,7 @@ export default function Pengguna({
             password: '',
             password_confirmation: '',
             upz_id: '',
+            amil_id: '',
             peran: [],
         });
         setDrawerTerbuka(true);
@@ -124,10 +148,16 @@ export default function Pengguna({
             password: '',
             password_confirmation: '',
             upz_id: u.upz_id ? String(u.upz_id) : '',
+            amil_id: u.amil_id ? String(u.amil_id) : '',
             peran: u.peran,
         });
         setDrawerTerbuka(true);
     };
+
+    const opsiAmilUntukForm = React.useMemo(() => {
+        const userIdAktif = form.data.id ? Number(form.data.id) : null;
+        return daftar_amil_tersedia.filter((a) => a.user_id === null || (userIdAktif !== null && a.user_id === userIdAktif));
+    }, [daftar_amil_tersedia, form.data.id]);
 
     const kirimSimpan = (e: React.FormEvent) => {
         e.preventDefault();
@@ -173,6 +203,11 @@ export default function Pengguna({
                         {u.username ? `@${u.username} · ` : ''}
                         {u.email}
                     </p>
+                    {(u.jabatan || u.bidang_nama) && (
+                        <p className="text-muted-foreground mt-0.5 text-[11px]">
+                            {[u.jabatan, u.bidang_nama].filter(Boolean).join(' · ')}
+                        </p>
+                    )}
                 </div>
             ),
         },
@@ -399,6 +434,43 @@ export default function Pengguna({
                             </div>
                             {form.errors.peran && <p className="text-destructive text-xs">{form.errors.peran}</p>}
                         </fieldset>
+
+                        {!(form.data.peran.includes('upz') && form.data.peran.every((p) => p === 'upz')) && (
+                            <fieldset className="space-y-3 rounded-lg border p-3">
+                                <legend className="px-1 text-xs font-semibold">Tautan Data Amil (Modul SDM)</legend>
+
+                                <div className="space-y-1.5">
+                                    <Label htmlFor="pengguna-amil">Data Amil Terkait (opsional)</Label>
+                                    <Select
+                                        value={form.data.amil_id || '__kosong__'}
+                                        onValueChange={(v) => form.setData('amil_id', v === '__kosong__' ? '' : v)}
+                                    >
+                                        <SelectTrigger id="pengguna-amil" className="h-9">
+                                            <SelectValue placeholder="Pilih data amil dari modul SDM" />
+                                        </SelectTrigger>
+                                        <SelectContent>
+                                            <SelectItem value="__kosong__">Belum ditautkan</SelectItem>
+                                            {opsiAmilUntukForm.map((a) => (
+                                                <SelectItem key={a.id} value={String(a.id)}>
+                                                    {a.nama}
+                                                    {a.nip ? ` (${a.nip})` : ''}
+                                                    {a.jabatan_nama ? ` · ${a.jabatan_nama}` : ''}
+                                                </SelectItem>
+                                            ))}
+                                        </SelectContent>
+                                    </Select>
+                                    {form.errors.amil_id && <p className="text-destructive text-xs">{form.errors.amil_id}</p>}
+                                </div>
+
+                                <p className="text-muted-foreground text-xs leading-relaxed">
+                                    Data NIP, jabatan, bidang, status kepegawaian, dan SK dikelola terpusat oleh Bidang SAU di{' '}
+                                    <Link href="/umum/sdm/amil" className="text-primary underline underline-offset-4">
+                                        Modul Data Amil
+                                    </Link>
+                                    .
+                                </p>
+                            </fieldset>
+                        )}
 
                         <SheetFooter className="border-t pt-4">
                             <Button type="button" variant="outline" onClick={() => setDrawerTerbuka(false)} className="h-9">

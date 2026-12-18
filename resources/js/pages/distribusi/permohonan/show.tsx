@@ -12,7 +12,7 @@ import AppLayout from '@/layouts/app-layout';
 import { formatRupiah } from '@/lib/format';
 import { type BreadcrumbItem } from '@/types';
 import { Head, Link, useForm } from '@inertiajs/react';
-import { AlertTriangle, Ban, CheckCircle2, Copy, ExternalLink, FileDown, History, Pencil, Printer, QrCode, RotateCcw, Send, Trash2, Upload } from 'lucide-react';
+import { AlertTriangle, Ban, CheckCircle2, Copy, ExternalLink, FileDown, History, Pencil, PlusCircle, Printer, QrCode, RotateCcw, Send, Trash2, Upload, Wallet } from 'lucide-react';
 import * as React from 'react';
 
 interface PenerimaManfaatRow {
@@ -103,7 +103,10 @@ interface Props {
         jumlah_pm: number;
         nominal_diajukan: number | null;
         nominal_disetujui: number | null;
+        nominal_disetujui_awal?: number | null;
         nominal_realisasi: number | null;
+        sisa_dana_nominal?: number;
+        sisa_dana_status?: string;
         tanggal_realisasi: string | null;
         penerima_bantuan_tipe: string | null;
         penerima_bantuan_nama: string | null;
@@ -180,6 +183,69 @@ interface Props {
     bisa_ubah_detail?: boolean;
     opsi_rollback?: { status_kode: string; langkah: number; label: string }[];
     catatan_rollback_terakhir?: string | null;
+    pengeluaran_kas?: {
+        id: number;
+        nomor: string | null;
+        tanggal: string | null;
+        status: string;
+        jumlah: number;
+        penerima: string;
+        metode_bayar: string;
+        pembuat: string;
+        disetujui_oleh: string | null;
+        disetujui_at: string | null;
+    } | null;
+    pengeluaran_kas_list?: {
+        id: number;
+        nomor: string | null;
+        tanggal: string | null;
+        status: string;
+        jumlah: number;
+        penerima: string;
+        adalah_tambahan: boolean;
+        urutan_tambahan: number | null;
+        disetujui_oleh: string | null;
+        disetujui_at: string | null;
+    }[];
+    total_dana_diserahkan?: number;
+    tambahan_dana_list?: {
+        id: number;
+        urutan: number;
+        nominal_usulan: number;
+        nominal_disetujui: number | null;
+        alasan: string;
+        status: string;
+        status_label: string;
+        diajukan_oleh: string;
+        diajukan_at: string | null;
+        diproses_ketua_oleh: string | null;
+        diproses_ketua_at: string | null;
+        catatan_ketua: string | null;
+        dicairkan_at: string | null;
+        dibatalkan_oleh: string | null;
+        alasan_batal: string | null;
+        berkas_pendukung: { nama: string; url_unduh: string } | null;
+        pengeluaran_kas_aktif: { id: number; nomor: string | null; status: string; jumlah: number } | null;
+    }[];
+    tambahan_dana_aktif_id?: number | null;
+    terkunci_adendum_aktif?: boolean;
+    bisa_ajukan_tambahan_dana?: boolean;
+    bisa_proses_tambahan_ketua?: boolean;
+    bisa_batal_tambahan_dana?: boolean;
+    pengembalian_sisa?: {
+        id: number;
+        nomor: string | null;
+        tanggal: string | null;
+        jumlah: number;
+        penyetor: string;
+        keterangan: string;
+        diterima_oleh: string;
+        diterima_at: string | null;
+        url_tanda_terima: string;
+    } | null;
+    terkunci_pengeluaran_kas?: boolean;
+    bisa_lihat_keuangan?: boolean;
+    bisa_kelola_keuangan?: boolean;
 }
 
 const DAFTAR_LANGKAH_7 = [
@@ -240,9 +306,35 @@ export default function PermohonanShow({
     bisa_ubah_detail = false,
     opsi_rollback = [],
     catatan_rollback_terakhir = null,
+    pengeluaran_kas = null,
+    pengeluaran_kas_list = [],
+    total_dana_diserahkan = 0,
+    tambahan_dana_list = [],
+    tambahan_dana_aktif_id = null,
+    terkunci_adendum_aktif = false,
+    bisa_ajukan_tambahan_dana = false,
+    bisa_proses_tambahan_ketua = false,
+    bisa_batal_tambahan_dana = false,
+    pengembalian_sisa = null,
+    terkunci_pengeluaran_kas = false,
+    bisa_lihat_keuangan = false,
+    bisa_kelola_keuangan = false,
 }: Props) {
     const [dialogTolak, setDialogTolak] = React.useState(false);
     const [dialogRollback, setDialogRollback] = React.useState(false);
+    const [dialogAjukanTambahan, setDialogAjukanTambahan] = React.useState(false);
+    const [dialogBatalTambahan, setDialogBatalTambahan] = React.useState(false);
+    const [modeKetuaTolakTambahan, setModeKetuaTolakTambahan] = React.useState(false);
+
+    const plafonRealisasi =
+        total_dana_diserahkan > 0
+            ? total_dana_diserahkan
+            : (pengeluaran_kas?.jumlah ?? permohonan.nominal_realisasi ?? permohonan.nominal_disetujui ?? permohonan.nominal_diajukan ?? 0);
+
+    const tambahanAktif = React.useMemo(
+        () => tambahan_dana_list.find((t) => t.id === tambahan_dana_aktif_id) ?? null,
+        [tambahan_dana_list, tambahan_dana_aktif_id],
+    );
 
     const breadcrumbs: BreadcrumbItem[] = [
         { title: 'Pendistribusian', href: '/distribusi' },
@@ -297,7 +389,7 @@ export default function PermohonanShow({
         waka_tujuan_peran: permohonan.waka_tujuan_peran || 'waka_2',
         nominal_usulan: nominalUsulanWaka ?? nominalUsulanAsesmen ?? permohonan.nominal_diajukan ?? 0,
         nominal_disetujui: permohonan.nominal_disetujui ?? null,
-        nominal_realisasi: permohonan.nominal_realisasi ?? permohonan.nominal_disetujui ?? permohonan.nominal_diajukan ?? 0,
+        nominal_realisasi: plafonRealisasi,
         tanggal_realisasi: new Date().toISOString().slice(0, 10),
         penerima_bantuan_tipe: permohonan.jenis_pemohon === 'lembaga' ? 'pemohon' : 'penerima_manfaat',
         penerima_bantuan_nama: '',
@@ -316,6 +408,25 @@ export default function PermohonanShow({
         status_tujuan: opsi_rollback.length > 0 ? opsi_rollback[opsi_rollback.length - 1].status_kode : '',
         alasan_rollback: '',
     });
+    const formAjukanTambahan = useForm<{
+        nominal_usulan: number;
+        alasan: string;
+        berkas_pendukung: File | null;
+    }>({
+        nominal_usulan: 0,
+        alasan: '',
+        berkas_pendukung: null,
+    });
+    const formProsesTambahanKetua = useForm<{
+        keputusan: 'setujui' | 'tolak';
+        nominal_disetujui: number;
+        catatan_ketua: string;
+    }>({
+        keputusan: 'setujui',
+        nominal_disetujui: tambahanAktif?.nominal_usulan ?? 0,
+        catatan_ketua: '',
+    });
+    const formBatalTambahan = useForm({ alasan_batal: '' });
 
     const setDataLangkah = formLangkah.setData;
     React.useEffect(() => {
@@ -329,7 +440,7 @@ export default function PermohonanShow({
             waka_tujuan_peran: permohonan.waka_tujuan_peran || 'waka_2',
             nominal_usulan: nominalUsulanWaka ?? nominalUsulanAsesmen ?? permohonan.nominal_diajukan ?? 0,
             nominal_disetujui: permohonan.nominal_disetujui ?? null,
-            nominal_realisasi: permohonan.nominal_realisasi ?? permohonan.nominal_disetujui ?? permohonan.nominal_diajukan ?? 0,
+            nominal_realisasi: plafonRealisasi,
             petugas_lapangan_id: permohonan.petugas_lapangan_id ? String(permohonan.petugas_lapangan_id) : '',
             catatan_asesmen: permohonan.catatan_asesmen ?? '',
             instruksi: '',
@@ -349,12 +460,25 @@ export default function PermohonanShow({
         permohonan.nominal_diajukan,
         permohonan.nominal_disetujui,
         permohonan.nominal_realisasi,
+        plafonRealisasi,
         permohonan.petugas_lapangan_id,
         permohonan.catatan_asesmen,
         nominalUsulanWaka,
         nominalUsulanAsesmen,
         setDataLangkah,
     ]);
+
+    const setDataKetuaTambahan = formProsesTambahanKetua.setData;
+    React.useEffect(() => {
+        if (tambahanAktif) {
+            setDataKetuaTambahan((prev) => ({
+                ...prev,
+                nominal_disetujui: tambahanAktif.nominal_usulan,
+                catatan_ketua: '',
+            }));
+            setModeKetuaTolakTambahan(false);
+        }
+    }, [tambahanAktif, setDataKetuaTambahan]);
 
     const sumberTerpilih = sumber_dana_list.find((s) => String(s.id) === formLangkah.data.sumber_dana_id);
     const wajibAsnaf = Boolean(sumberTerpilih?.wajib_asnaf);
@@ -374,6 +498,8 @@ export default function PermohonanShow({
 
     const punyaPeran = (daftar: string[]) => daftar.some((p) => peran_user.includes(p));
     const selesai = permohonan.status_kode === 'dicairkan' || permohonan.status_kode === 'diterima_mustahik' || permohonan.status_kode === 'ditolak';
+    const adalahStafPendisPendag = punyaPeran(['staf_pendistribusian', 'staf_pendayagunaan', 'kabag_pendis_pendag', 'admin']);
+    const adalahBagianKeuangan = Boolean(bisa_kelola_keuangan || punyaPeran(['keuangan', 'kabag_pkp', 'admin']));
 
     const bolehProsesLangkahSekarang = React.useMemo(() => {
         if (selesai) return false;
@@ -387,7 +513,11 @@ export default function PermohonanShow({
         if (statusKode === 'asesmen') return ['staf_pendistribusian', 'staf_pendayagunaan', 'kabag_pendis_pendag'].some((r) => peran.includes(r));
         if (statusKode === 'disposisi_waka') return peran.includes(wakaTujuan || 'waka_2');
         if (statusKode === 'acc_ketua') return peran.includes('ketua');
-        if (statusKode === 'proses_staf') return ['staf_pendistribusian', 'staf_pendayagunaan', 'kabag_pendis_pendag'].some((r) => peran.includes(r));
+        if (statusKode === 'proses_staf') {
+            return ['staf_pendistribusian', 'staf_pendayagunaan', 'kabag_pendis_pendag', 'keuangan', 'kabag_pkp'].some((r) =>
+                peran.includes(r),
+            );
+        }
         if (statusKode === 'dana_tersedia') return peran.includes('pelayanan_mustahik');
         return false;
     }
@@ -437,6 +567,53 @@ export default function PermohonanShow({
         });
     };
 
+    const kirimAjukanTambahan = (e: React.FormEvent) => {
+        e.preventDefault();
+        formAjukanTambahan.post(route('distribusi.permohonan.tambahan-dana.ajukan', permohonan.id), {
+            forceFormData: true,
+            preserveScroll: true,
+            onSuccess: () => {
+                setDialogAjukanTambahan(false);
+                formAjukanTambahan.reset();
+            },
+        });
+    };
+
+    const kirimProsesTambahanKetua = (keputusan: 'setujui' | 'tolak') => {
+        if (!tambahanAktif) return;
+        formProsesTambahanKetua.transform((d) => ({
+            ...d,
+            keputusan,
+            nominal_disetujui: keputusan === 'setujui' ? d.nominal_disetujui : null,
+        }));
+        formProsesTambahanKetua.post(route('distribusi.permohonan.tambahan-dana.proses-ketua', [permohonan.id, tambahanAktif.id]), {
+            preserveScroll: true,
+        });
+    };
+
+    const kirimBatalTambahan = (e: React.FormEvent) => {
+        e.preventDefault();
+        if (!tambahanAktif) return;
+        formBatalTambahan.post(route('distribusi.permohonan.tambahan-dana.batalkan', [permohonan.id, tambahanAktif.id]), {
+            preserveScroll: true,
+            onSuccess: () => {
+                setDialogBatalTambahan(false);
+                formBatalTambahan.reset();
+            },
+        });
+    };
+
+    const adaPengeluaranFinal = pengeluaran_kas_list.length > 0;
+    const sisaDanaPratinjau = adaPengeluaranFinal ? Math.max(0, total_dana_diserahkan - (formLangkah.data.nominal_realisasi || 0)) : 0;
+    const melebihiDanaDiserahkan = adaPengeluaranFinal && (formLangkah.data.nominal_realisasi || 0) > total_dana_diserahkan;
+    const totalTambahanAcc = React.useMemo(
+        () =>
+            tambahan_dana_list
+                .filter((t) => t.status === 'menunggu_keuangan' || t.status === 'dicairkan')
+                .reduce((acc, t) => acc + (t.nominal_disetujui ?? t.nominal_usulan), 0),
+        [tambahan_dana_list],
+    );
+
     const salinKodeLacak = async () => {
         const urlPublik = `${window.location.origin}/publik/lacak-permohonan?kode_tracking=${encodeURIComponent(permohonan.kode_tracking)}`;
         try {
@@ -478,18 +655,20 @@ export default function PermohonanShow({
                                     </Link>
                                 </Button>
                             )}
-                            {bisa_rollback && opsi_rollback.length > 0 && (
+                            {bisa_rollback && opsi_rollback.length > 0 && !terkunci_pengeluaran_kas && (
                                 <Button type="button" variant="outline" className="h-9 gap-1.5" onClick={bukaDialogRollback}>
                                     <RotateCcw className="h-4 w-4" aria-hidden="true" />
                                     <span>Kembalikan Tahap</span>
                                 </Button>
                             )}
-                            {!selesai && punyaPeran(['ketua', 'waka_1', 'waka_2', 'waka_3', 'waka_4', 'kabag_pendis_pendag', 'pelayanan_mustahik', 'admin']) && (
-                                <Button type="button" variant="destructive" className="h-9 gap-1.5" onClick={() => setDialogTolak(true)}>
-                                    <Ban className="h-4 w-4" aria-hidden="true" />
-                                    <span>Tidak Setujui</span>
-                                </Button>
-                            )}
+                            {!selesai &&
+                                !terkunci_pengeluaran_kas &&
+                                punyaPeran(['ketua', 'waka_1', 'waka_2', 'waka_3', 'waka_4', 'kabag_pendis_pendag', 'pelayanan_mustahik', 'admin']) && (
+                                    <Button type="button" variant="destructive" className="h-9 gap-1.5" onClick={() => setDialogTolak(true)}>
+                                        <Ban className="h-4 w-4" aria-hidden="true" />
+                                        <span>Tidak Setujui</span>
+                                    </Button>
+                                )}
                         </div>
                     }
                 />
@@ -539,6 +718,16 @@ export default function PermohonanShow({
                                 <p className="text-foreground mt-1 text-sm font-semibold tabular-nums">
                                     {permohonan.nominal_disetujui ? formatRupiah(permohonan.nominal_disetujui) : 'Menunggu ACC'}
                                 </p>
+                                {permohonan.nominal_disetujui_awal && totalTambahanAcc > 0 && (
+                                    <p className="text-muted-foreground mt-0.5 text-[11px] tabular-nums">
+                                        Awal {formatRupiah(permohonan.nominal_disetujui_awal)} + Tambahan {formatRupiah(totalTambahanAcc)}
+                                    </p>
+                                )}
+                                {total_dana_diserahkan > 0 && (
+                                    <p className="text-muted-foreground mt-0.5 text-[11px] tabular-nums">
+                                        Diserahkan Keuangan: {formatRupiah(total_dana_diserahkan)}
+                                    </p>
+                                )}
                             </div>
                             <div className="border-border bg-surface-subtle/60 rounded-xl border p-3.5">
                                 <p className="text-muted-foreground text-xs">Realisasi Cair</p>
@@ -552,6 +741,16 @@ export default function PermohonanShow({
                                 {permohonan.tanggal_realisasi && (
                                     <p className="text-muted-foreground mt-0.5 text-[11px]">
                                         Cair {permohonan.tanggal_realisasi} · {permohonan.penerima_bantuan_nama} ({permohonan.penerima_bantuan_hubungan})
+                                    </p>
+                                )}
+                                {(permohonan.sisa_dana_nominal ?? 0) > 0 && (
+                                    <p
+                                        className={`mt-0.5 text-[11px] font-medium tabular-nums ${
+                                            permohonan.sisa_dana_status === 'selesai' ? 'text-success' : 'text-warning'
+                                        }`}
+                                    >
+                                        Sisa dana: {formatRupiah(permohonan.sisa_dana_nominal ?? 0)} (
+                                        {permohonan.sisa_dana_status === 'selesai' ? 'Sudah Dikembalikan' : 'Menunggu Pengembalian'})
                                     </p>
                                 )}
                             </div>
@@ -796,6 +995,80 @@ export default function PermohonanShow({
                                 </Link>
                             </div>
                         )}
+
+                        {pengeluaran_kas_list.length > 0 && (
+                            <div className="border-border space-y-2 border-t pt-4">
+                                <p className="text-foreground text-xs font-semibold">
+                                    Rincian Penyerahan Dana Keuangan ({pengeluaran_kas_list.length} transaksi)
+                                </p>
+                                <div className="divide-border border-border divide-y rounded-xl border text-xs">
+                                    {pengeluaran_kas_list.map((pk) => (
+                                        <div key={pk.id} className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5">
+                                            <div>
+                                                <p className="text-foreground font-medium">
+                                                    <span className="font-mono">{pk.nomor ?? `#${pk.id}`}</span>
+                                                    {pk.adalah_tambahan ? ` (Tambahan Dana Adendum ke-${pk.urutan_tambahan})` : ' (Dana Awal)'}
+                                                </p>
+                                                <p className="text-muted-foreground">
+                                                    {pk.tanggal ?? '-'} · Penerima: {pk.penerima}
+                                                </p>
+                                            </div>
+                                            <div className="flex items-center gap-2">
+                                                <span className="text-foreground font-semibold tabular-nums">{formatRupiah(pk.jumlah)}</span>
+                                                {bisa_lihat_keuangan && (
+                                                    <Link href={`/pkp/keuangan/pengeluaran/${pk.id}`} className="text-primary font-medium hover:underline">
+                                                        Detail
+                                                    </Link>
+                                                )}
+                                            </div>
+                                        </div>
+                                    ))}
+                                </div>
+                            </div>
+                        )}
+
+                        {tambahan_dana_list.length > 0 && (
+                            <div className="border-border space-y-2 border-t pt-4">
+                                <p className="text-foreground text-xs font-semibold">Riwayat Pengajuan Tambahan Dana (Adendum)</p>
+                                <div className="divide-border border-border divide-y rounded-xl border text-xs">
+                                    {tambahan_dana_list.map((td) => (
+                                        <div key={td.id} className="space-y-1 px-3.5 py-2.5">
+                                            <div className="flex flex-wrap items-center justify-between gap-2">
+                                                <span className="text-foreground font-semibold">
+                                                    Adendum ke-{td.urutan} · Diajukan {formatRupiah(td.nominal_usulan)}
+                                                    {td.nominal_disetujui !== null && td.nominal_disetujui !== td.nominal_usulan
+                                                        ? ` (ACC ${formatRupiah(td.nominal_disetujui)})`
+                                                        : ''}
+                                                </span>
+                                                <StatusBadge
+                                                    status={td.status}
+                                                    variant={td.status === 'menunggu_acc_ketua' || td.status === 'menunggu_keuangan' ? 'warning' : undefined}
+                                                    label={td.status_label}
+                                                />
+                                            </div>
+                                            <p className="text-muted-foreground">
+                                                Oleh {td.diajukan_oleh} ({td.diajukan_at ?? '-'}) · Alasan: {td.alasan}
+                                            </p>
+                                            {td.catatan_ketua && (
+                                                <p className="text-muted-foreground">Catatan Ketua: {td.catatan_ketua}</p>
+                                            )}
+                                            {td.alasan_batal && (
+                                                <p className="text-destructive">Alasan pembatalan: {td.alasan_batal}</p>
+                                            )}
+                                            {td.berkas_pendukung && (
+                                                <a
+                                                    href={td.berkas_pendukung.url_unduh}
+                                                    className="text-primary inline-flex items-center gap-1 font-medium hover:underline"
+                                                >
+                                                    <FileDown className="h-3.5 w-3.5" aria-hidden="true" />
+                                                    <span>Unduh {td.berkas_pendukung.nama}</span>
+                                                </a>
+                                            )}
+                                        </div>
+                                    ))}
+                                </div>
+                            </div>
+                        )}
                     </section>
 
                     {/* Panel Aksi Kontekstual per Tahap */}
@@ -803,32 +1076,290 @@ export default function PermohonanShow({
                         <h2 className="text-foreground text-base font-semibold">Tindak Lanjut Tahap {permohonan.langkah_sekarang}</h2>
 
                         {selesai ? (
-                            <EmptyState
-                                title="Alur Disposisi Selesai"
-                                description={
-                                    permohonan.status_kode === 'ditolak'
-                                        ? bisa_rollback
-                                            ? 'Permohonan ini berstatus tidak disetujui. Anda masih dapat membukanya kembali ke tahap sebelumnya lewat tombol Kembalikan Tahap di kanan atas.'
-                                            : 'Permohonan sudah ditutup dengan status tidak disetujui.'
-                                        : 'Bantuan sudah dicairkan dan masuk ke rekap realisasi.'
-                                }
-                            />
-                        ) : !bolehProsesLangkahSekarang ? (
-                            <div className="border-border bg-surface-subtle rounded-xl border p-4 text-xs">
-                                <p className="text-foreground font-semibold">Menunggu Tindak Lanjut Peran Berwenang</p>
-                                <p className="text-muted-foreground mt-1">
-                                    Tahap ini ditangani oleh{' '}
-                                    {permohonan.status_kode === 'revisi_pelayanan' && 'Pelayanan Mustahik (perbaikan data dan pengajuan ulang).'}
-                                    {permohonan.status_kode === 'diajukan' && 'Kepala Bagian Pendistribusian & Pendayagunaan.'}
-                                    {permohonan.status_kode === 'asesmen' && 'Staf Pendistribusian & Pendayagunaan (Asesmen).'}
-                                    {permohonan.status_kode === 'disposisi_waka' && `${LABEL_WAKA[permohonan.waka_tujuan_peran] ?? 'Wakil Ketua'}.`}
-                                    {permohonan.status_kode === 'acc_ketua' && 'Ketua BAZNAS.'}
-                                    {permohonan.status_kode === 'proses_staf' && 'Staf Pendistribusian & Pendayagunaan.'}
-                                    {permohonan.status_kode === 'dana_tersedia' && 'Pelayanan Mustahik.'}
-                                </p>
+                            <div className="space-y-4">
+                                <EmptyState
+                                    title="Alur Disposisi Selesai"
+                                    description={
+                                        permohonan.status_kode === 'ditolak'
+                                            ? bisa_rollback
+                                                ? 'Permohonan ini berstatus tidak disetujui. Anda masih dapat membukanya kembali ke tahap sebelumnya lewat tombol Kembalikan Tahap di kanan atas.'
+                                                : 'Permohonan sudah ditutup dengan status tidak disetujui.'
+                                            : 'Bantuan sudah dicairkan dan masuk ke rekap realisasi.'
+                                    }
+                                />
+
+                                {(permohonan.status_kode === 'dicairkan' || permohonan.status_kode === 'diterima_mustahik') &&
+                                    (permohonan.sisa_dana_nominal ?? 0) > 0 && (
+                                        <div
+                                            className={`space-y-2.5 rounded-xl border p-4 text-xs ${
+                                                permohonan.sisa_dana_status === 'selesai'
+                                                    ? 'border-success/30 bg-success-soft text-success'
+                                                    : 'border-warning/40 bg-warning-soft text-warning'
+                                            }`}
+                                        >
+                                            <div className="flex flex-wrap items-center justify-between gap-2">
+                                                <span className="font-semibold">Penyelesaian Sisa Dana Bantuan</span>
+                                                <StatusBadge
+                                                    status={permohonan.sisa_dana_status === 'selesai' ? 'final' : 'warning'}
+                                                    label={permohonan.sisa_dana_status === 'selesai' ? 'Sudah Dikembalikan' : 'Menunggu Pengembalian'}
+                                                />
+                                            </div>
+                                            <p className="font-semibold tabular-nums">
+                                                Nominal Sisa Dana: {formatRupiah(permohonan.sisa_dana_nominal ?? 0)}
+                                            </p>
+                                            {permohonan.sisa_dana_status === 'menunggu_pengembalian' ? (
+                                                <>
+                                                    <p>
+                                                        Realisasi lebih kecil dari dana yang diserahkan Keuangan. Serahkan uang sisa secara tunai ke Bagian Keuangan.
+                                                    </p>
+                                                    {(adalahBagianKeuangan || bisa_lihat_keuangan) && (
+                                                        <Button asChild size="sm" className="h-9 w-full gap-1.5">
+                                                            <Link href="/pkp/keuangan/pengeluaran?tab=pengembalian">
+                                                                <Wallet className="h-4 w-4" aria-hidden="true" />
+                                                                <span>
+                                                                    {adalahBagianKeuangan ? 'Catat Pengembalian Sisa di Keuangan' : 'Pantau Antrean Pengembalian'}
+                                                                </span>
+                                                            </Link>
+                                                        </Button>
+                                                    )}
+                                                </>
+                                            ) : (
+                                                pengembalian_sisa && (
+                                                    <div className="space-y-1.5">
+                                                        <p>
+                                                            Nomor Tanda Terima: <span className="font-mono font-semibold">{pengembalian_sisa.nomor ?? '-'}</span> ·{' '}
+                                                            {pengembalian_sisa.tanggal ?? '-'}
+                                                        </p>
+                                                        <p>
+                                                            Penyetor: {pengembalian_sisa.penyetor} · Diterima oleh {pengembalian_sisa.diterima_oleh}
+                                                        </p>
+                                                        {bisa_lihat_keuangan && (
+                                                            <Button asChild variant="outline" size="sm" className="h-9 w-full gap-1.5">
+                                                                <a href={pengembalian_sisa.url_tanda_terima} target="_blank" rel="noreferrer">
+                                                                    <Printer className="h-4 w-4" aria-hidden="true" />
+                                                                    <span>Cetak Tanda Terima Pengembalian (PDF)</span>
+                                                                </a>
+                                                            </Button>
+                                                        )}
+                                                    </div>
+                                                )
+                                            )}
+                                        </div>
+                                    )}
                             </div>
                         ) : (
-                            <form onSubmit={(e) => kirimLangkah(e, 'teruskan')} className="space-y-4">
+                            <>
+                                {permohonan.status_kode === 'dana_tersedia' && (tambahanAktif || bisa_ajukan_tambahan_dana) && (
+                                    <div className="border-border bg-surface-subtle/60 space-y-3 rounded-xl border p-4 text-xs">
+                                        <div className="flex flex-wrap items-center justify-between gap-2">
+                                            <div>
+                                                <p className="text-foreground font-semibold">Tambahan Dana (Adendum)</p>
+                                                <p className="text-muted-foreground mt-0.5">
+                                                    Gunakan jika kebutuhan bantuan di lapangan melebihi dana yang sudah diserahkan Keuangan.
+                                                </p>
+                                            </div>
+                                            {tambahanAktif && (
+                                                <StatusBadge
+                                                    status={tambahanAktif.status}
+                                                    variant={
+                                                        tambahanAktif.status === 'menunggu_acc_ketua' || tambahanAktif.status === 'menunggu_keuangan'
+                                                            ? 'warning'
+                                                            : undefined
+                                                    }
+                                                    label={tambahanAktif.status_label}
+                                                />
+                                            )}
+                                        </div>
+
+                                        {!tambahanAktif && bisa_ajukan_tambahan_dana && (
+                                            <Button
+                                                type="button"
+                                                variant="outline"
+                                                className="h-9 w-full gap-1.5"
+                                                onClick={() => {
+                                                    formAjukanTambahan.reset();
+                                                    formAjukanTambahan.clearErrors();
+                                                    setDialogAjukanTambahan(true);
+                                                }}
+                                            >
+                                                <PlusCircle className="h-4 w-4" aria-hidden="true" />
+                                                <span>Ajukan Tambahan Dana</span>
+                                            </Button>
+                                        )}
+
+                                        {tambahanAktif && (
+                                            <div className="border-border bg-card space-y-2.5 rounded-xl border p-3">
+                                                <div className="flex flex-wrap items-center justify-between gap-2">
+                                                    <span className="text-foreground font-semibold">Adendum ke-{tambahanAktif.urutan}</span>
+                                                    <span className="text-foreground font-semibold tabular-nums">
+                                                        {formatRupiah(tambahanAktif.nominal_disetujui ?? tambahanAktif.nominal_usulan)}
+                                                    </span>
+                                                </div>
+                                                <p className="text-muted-foreground">
+                                                    Diajukan oleh {tambahanAktif.diajukan_oleh} ({tambahanAktif.diajukan_at ?? '-'})
+                                                </p>
+                                                <p className="text-foreground">Alasan: {tambahanAktif.alasan}</p>
+
+                                                {tambahanAktif.berkas_pendukung && (
+                                                    <a
+                                                        href={tambahanAktif.berkas_pendukung.url_unduh}
+                                                        className="text-primary inline-flex items-center gap-1 font-medium hover:underline"
+                                                    >
+                                                        <FileDown className="h-3.5 w-3.5" aria-hidden="true" />
+                                                        <span>Unduh {tambahanAktif.berkas_pendukung.nama}</span>
+                                                    </a>
+                                                )}
+
+                                                {bisa_proses_tambahan_ketua && (
+                                                    <div className="border-border space-y-3 border-t pt-3">
+                                                        <div className="space-y-1.5">
+                                                            <Label htmlFor="td-ketua-nominal">Nominal ACC Tambahan Ketua</Label>
+                                                            <InputRupiah
+                                                                id="td-ketua-nominal"
+                                                                value={formProsesTambahanKetua.data.nominal_disetujui}
+                                                                onChange={(v) => formProsesTambahanKetua.setData('nominal_disetujui', v)}
+                                                                error={formProsesTambahanKetua.errors.nominal_disetujui}
+                                                            />
+                                                        </div>
+                                                        <div className="space-y-1.5">
+                                                            <Label htmlFor="td-ketua-catatan">
+                                                                {modeKetuaTolakTambahan ? 'Alasan Penolakan Ketua (Wajib)' : 'Catatan Ketua (Opsional)'}
+                                                            </Label>
+                                                            <Input
+                                                                id="td-ketua-catatan"
+                                                                value={formProsesTambahanKetua.data.catatan_ketua}
+                                                                onChange={(e) => formProsesTambahanKetua.setData('catatan_ketua', e.target.value)}
+                                                                placeholder={
+                                                                    modeKetuaTolakTambahan
+                                                                        ? 'Minimal 5 karakter...'
+                                                                        : 'Arahan untuk Keuangan...'
+                                                                }
+                                                                className="h-9"
+                                                            />
+                                                            {formProsesTambahanKetua.errors.catatan_ketua && (
+                                                                <p className="text-destructive text-xs font-medium">
+                                                                    {formProsesTambahanKetua.errors.catatan_ketua}
+                                                                </p>
+                                                            )}
+                                                            {(formProsesTambahanKetua.errors as Record<string, string | undefined>).maker_checker && (
+                                                                <p className="text-destructive text-xs font-medium">
+                                                                    {(formProsesTambahanKetua.errors as Record<string, string | undefined>).maker_checker}
+                                                                </p>
+                                                            )}
+                                                        </div>
+
+                                                        <div className="flex flex-wrap gap-2">
+                                                            <Button
+                                                                type="button"
+                                                                size="sm"
+                                                                className="h-9 flex-1 gap-1.5"
+                                                                disabled={formProsesTambahanKetua.processing}
+                                                                onClick={() => kirimProsesTambahanKetua('setujui')}
+                                                            >
+                                                                <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
+                                                                <span>ACC Tambahan Dana</span>
+                                                            </Button>
+                                                            {!modeKetuaTolakTambahan ? (
+                                                                <Button
+                                                                    type="button"
+                                                                    variant="outline"
+                                                                    size="sm"
+                                                                    className="text-destructive border-destructive/30 hover:bg-destructive-soft h-9"
+                                                                    onClick={() => setModeKetuaTolakTambahan(true)}
+                                                                >
+                                                                    Tolak
+                                                                </Button>
+                                                            ) : (
+                                                                <Button
+                                                                    type="button"
+                                                                    variant="destructive"
+                                                                    size="sm"
+                                                                    className="h-9"
+                                                                    disabled={formProsesTambahanKetua.processing}
+                                                                    onClick={() => kirimProsesTambahanKetua('tolak')}
+                                                                >
+                                                                    Konfirmasi Tolak
+                                                                </Button>
+                                                            )}
+                                                        </div>
+                                                    </div>
+                                                )}
+
+                                                {tambahanAktif.status === 'menunggu_keuangan' && adalahBagianKeuangan && (
+                                                    <div className="border-border border-t pt-2.5">
+                                                        {tambahanAktif.pengeluaran_kas_aktif ? (
+                                                            <Button asChild size="sm" variant="outline" className="h-9 w-full">
+                                                                <Link href={`/pkp/keuangan/pengeluaran/${tambahanAktif.pengeluaran_kas_aktif.id}`}>
+                                                                    Buka &amp; Finalkan Pengeluaran Kas Tambahan (
+                                                                    {tambahanAktif.pengeluaran_kas_aktif.nomor ??
+                                                                        `Draft #${tambahanAktif.pengeluaran_kas_aktif.id}`}
+                                                                    )
+                                                                </Link>
+                                                            </Button>
+                                                        ) : (
+                                                            <Button asChild size="sm" className="h-9 w-full gap-1.5">
+                                                                <Link
+                                                                    href={`/pkp/keuangan/pengeluaran/buat?permohonan_id=${permohonan.id}&tambahan_dana_id=${tambahanAktif.id}`}
+                                                                >
+                                                                    <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
+                                                                    <span>Buat Pengeluaran Kas Tambahan</span>
+                                                                </Link>
+                                                            </Button>
+                                                        )}
+                                                    </div>
+                                                )}
+
+                                                {bisa_batal_tambahan_dana && (
+                                                    <div className="border-border border-t pt-2.5">
+                                                        <Button
+                                                            type="button"
+                                                            variant="outline"
+                                                            size="sm"
+                                                            className="text-destructive border-destructive/30 hover:bg-destructive-soft h-9 w-full"
+                                                            onClick={() => {
+                                                                formBatalTambahan.reset();
+                                                                formBatalTambahan.clearErrors();
+                                                                setDialogBatalTambahan(true);
+                                                            }}
+                                                        >
+                                                            Batalkan Pengajuan Tambahan
+                                                        </Button>
+                                                    </div>
+                                                )}
+                                            </div>
+                                        )}
+                                    </div>
+                                )}
+
+                                {!bolehProsesLangkahSekarang ? (
+                                    <div className="border-border bg-surface-subtle rounded-xl border p-4 text-xs">
+                                        <p className="text-foreground font-semibold">Menunggu Tindak Lanjut Peran Berwenang</p>
+                                        <p className="text-muted-foreground mt-1">
+                                            Tahap ini ditangani oleh{' '}
+                                            {permohonan.status_kode === 'revisi_pelayanan' && 'Pelayanan Mustahik (perbaikan data dan pengajuan ulang).'}
+                                            {permohonan.status_kode === 'diajukan' && 'Kepala Bagian Pendistribusian & Pendayagunaan.'}
+                                            {permohonan.status_kode === 'asesmen' && 'Staf Pendistribusian & Pendayagunaan (Asesmen).'}
+                                            {permohonan.status_kode === 'disposisi_waka' && `${LABEL_WAKA[permohonan.waka_tujuan_peran] ?? 'Wakil Ketua'}.`}
+                                            {permohonan.status_kode === 'acc_ketua' && 'Ketua BAZNAS.'}
+                                            {permohonan.status_kode === 'proses_staf' && 'Staf Pendistribusian & Pendayagunaan.'}
+                                            {permohonan.status_kode === 'dana_tersedia' && 'Pelayanan Mustahik.'}
+                                        </p>
+                                    </div>
+                                ) : (
+                            <form
+                                onSubmit={(e) => {
+                                    if (permohonan.status_kode === 'proses_staf') {
+                                        if (adalahStafPendisPendag) {
+                                            kirimLangkah(e, 'catat_permintaan');
+                                        } else {
+                                            e.preventDefault();
+                                        }
+                                        return;
+                                    }
+                                    kirimLangkah(e, 'teruskan');
+                                }}
+                                className="space-y-4"
+                            >
                                 {/* Tahap 1 (Revisi): Pelayanan Mustahik */}
                                 {permohonan.status_kode === 'revisi_pelayanan' && (
                                     <div className="space-y-3">
@@ -1298,34 +1829,96 @@ export default function PermohonanShow({
                                     </>
                                 )}
 
-                                {/* Tahap 6: Staf Pendistribusian & Pendayagunaan */}
+                                {/* Tahap 6: Staf Pendistribusian & Pendayagunaan serta Bagian Keuangan */}
                                 {permohonan.status_kode === 'proses_staf' && (
                                     <div className="space-y-3">
                                         <div className="border-border bg-surface-subtle rounded-xl border p-3 text-xs">
                                             <p className="text-foreground font-semibold">Nominal ACC Ketua: {formatRupiah(permohonan.nominal_disetujui ?? 0)}</p>
                                             <p className="text-muted-foreground mt-1">
-                                                Koordinasikan permintaan dana ke Bagian Keuangan, lalu tandai Dana Tersedia apabila dana sudah siap diserahkan.
+                                                Staf Pendistribusian mengajukan permintaan dana ke Bagian Keuangan dari panel ini. Penyerahan dana diproses Bagian Keuangan melalui menu Pengeluaran Kas, lalu permohonan otomatis pindah ke Tahap 7 (Realisasi Bantuan) setelah Pengeluaran Kas difinalkan.
                                             </p>
                                         </div>
-                                        <div className="space-y-1.5">
-                                            <Label htmlFor="s-catatan">Catatan Pengambilan / Kesiapan Dana</Label>
-                                            <Input
-                                                id="s-catatan"
-                                                value={formLangkah.data.catatan}
-                                                onChange={(e) => formLangkah.setData('catatan', e.target.value)}
-                                                placeholder="Contoh: Dana sudah dicairkan dari kas Keuangan..."
-                                                className="h-9"
-                                            />
-                                        </div>
+
+                                        {pengeluaran_kas && (
+                                            <div className="border-border bg-card space-y-2 rounded-xl border p-3 text-xs">
+                                                <div className="flex flex-wrap items-center justify-between gap-2">
+                                                    <span className="text-foreground font-semibold">
+                                                        Pengeluaran Kas: {pengeluaran_kas.nomor ?? `Draft #${pengeluaran_kas.id}`}
+                                                    </span>
+                                                    <StatusBadge status={pengeluaran_kas.status} />
+                                                </div>
+                                                <p className="text-muted-foreground">
+                                                    Nominal {formatRupiah(pengeluaran_kas.jumlah)} · Penerima: {pengeluaran_kas.penerima}
+                                                </p>
+                                                {bisa_lihat_keuangan && (
+                                                    <Button asChild variant="outline" size="sm" className="h-8 text-xs">
+                                                        <Link href={`/pkp/keuangan/pengeluaran/${pengeluaran_kas.id}`}>
+                                                            {adalahBagianKeuangan ? 'Buka & Finalkan Pengeluaran Kas' : 'Lihat Detail Pengeluaran Kas'}
+                                                        </Link>
+                                                    </Button>
+                                                )}
+                                            </div>
+                                        )}
+
+                                        {adalahStafPendisPendag && (
+                                            <div className={pengeluaran_kas ? 'border-border space-y-2 border-t pt-3' : 'space-y-2'}>
+                                                <div className="space-y-1.5">
+                                                    <Label htmlFor="s-catatan">Catatan Pengajuan Dana ke Keuangan (Opsional)</Label>
+                                                    <Input
+                                                        id="s-catatan"
+                                                        value={formLangkah.data.catatan}
+                                                        onChange={(e) => formLangkah.setData('catatan', e.target.value)}
+                                                        placeholder="Contoh: Berkas ACC siap dicairkan hari ini..."
+                                                        className="min-h-11 sm:h-9"
+                                                    />
+                                                </div>
+                                                <Button
+                                                    type="submit"
+                                                    variant="outline"
+                                                    className="min-h-11 w-full gap-1.5 sm:h-9"
+                                                    disabled={formLangkah.processing}
+                                                >
+                                                    <Send className="h-4 w-4" aria-hidden="true" />
+                                                    <span>{formLangkah.processing ? 'Mengirim Pengajuan...' : 'Kirim Pengajuan / Pengingat ke Keuangan'}</span>
+                                                </Button>
+                                            </div>
+                                        )}
                                     </div>
                                 )}
 
                                 {/* Tahap 7: Pelayanan Mustahik - Pencairan */}
                                 {permohonan.status_kode === 'dana_tersedia' && (
                                     <div className="space-y-4">
-                                        <div className="border-success/30 bg-success-soft text-success rounded-xl border p-3 text-xs">
-                                            Dana sudah tersedia (ACC Ketua {formatRupiah(permohonan.nominal_disetujui ?? 0)}). Lengkapi data pencairan di bawah ini.
+                                        <div className="border-success/30 bg-success-soft text-success space-y-1 rounded-xl border p-3 text-xs">
+                                            <p className="font-semibold">
+                                                Total Dana Diserahkan Bagian Keuangan: {formatRupiah(plafonRealisasi)}.
+                                            </p>
+                                            {pengeluaran_kas_list.length > 0 && (
+                                                <p>
+                                                    Referensi kas:{' '}
+                                                    {pengeluaran_kas_list.map((pk, idx) => (
+                                                        <React.Fragment key={pk.id}>
+                                                            {idx > 0 ? ', ' : ''}
+                                                            <span className="font-mono font-medium">{pk.nomor ?? `#${pk.id}`}</span> (
+                                                            {formatRupiah(pk.jumlah)})
+                                                        </React.Fragment>
+                                                    ))}
+                                                </p>
+                                            )}
+                                            <p>Lengkapi data realisasi bantuan dan dokumentasi serah terima di bawah ini.</p>
                                         </div>
+
+                                        {terkunci_adendum_aktif && (
+                                            <div role="alert" className="border-warning/40 bg-warning-soft text-warning rounded-xl border p-3 text-xs">
+                                                Penyelesaian realisasi dikunci sementara selama pengajuan Tambahan Dana (Adendum) masih berjalan. Selesaikan persetujuan Ketua dan penyerahan Keuangan atau batalkan pengajuan tersebut terlebih dahulu.
+                                            </div>
+                                        )}
+
+                                        {terkunci_pengeluaran_kas && !terkunci_adendum_aktif && (
+                                            <div className="border-border bg-surface-subtle text-muted-foreground rounded-xl border p-3 text-xs">
+                                                Pengembalian tahap atau penolakan dikunci selama Pengeluaran Kas masih aktif. Batalkan Pengeluaran Kas di modul Keuangan bila perlu mengembalikan permohonan ke tahap sebelumnya.
+                                            </div>
+                                        )}
 
                                         <div className="grid gap-3 sm:grid-cols-2">
                                             <div className="space-y-1.5">
@@ -1335,7 +1928,12 @@ export default function PermohonanShow({
                                                     value={formLangkah.data.nominal_realisasi}
                                                     onChange={(v) => formLangkah.setData('nominal_realisasi', v)}
                                                 />
-                                                <p className="text-muted-foreground text-xs">Nilai ini dihitung pada Dasbor &amp; Laporan.</p>
+                                                <p className="text-muted-foreground text-xs">
+                                                    Batas dana tersedia: {formatRupiah(plafonRealisasi)}.
+                                                </p>
+                                                {formLangkah.errors.nominal_realisasi && (
+                                                    <p className="text-destructive text-xs font-medium">{formLangkah.errors.nominal_realisasi}</p>
+                                                )}
                                             </div>
 
                                             <div className="space-y-1.5">
@@ -1348,6 +1946,18 @@ export default function PermohonanShow({
                                                 />
                                             </div>
                                         </div>
+
+                                        {melebihiDanaDiserahkan && (
+                                            <div role="alert" className="border-destructive/40 bg-destructive-soft text-destructive rounded-xl border p-3 text-xs">
+                                                Nominal realisasi melebihi total dana yang diserahkan Keuangan ({formatRupiah(total_dana_diserahkan)}). Ajukan Tambahan Dana melalui panel di atas agar selisih disetujui Ketua dan dicairkan Keuangan terlebih dahulu.
+                                            </div>
+                                        )}
+
+                                        {sisaDanaPratinjau > 0 && (
+                                            <div className="border-warning/40 bg-warning-soft text-warning rounded-xl border p-3 text-xs">
+                                                Selisih sisa dana sebesar <strong className="font-semibold">{formatRupiah(sisaDanaPratinjau)}</strong> akan tercatat sebagai Menunggu Pengembalian ke Bagian Keuangan setelah realisasi disimpan. Isi alasan selisih di kolom catatan di bawah.
+                                            </div>
+                                        )}
 
                                         <div className="space-y-1.5">
                                             <Label htmlFor="r-tipe">Bantuan Diterima Oleh</Label>
@@ -1489,14 +2099,30 @@ export default function PermohonanShow({
                                         </div>
 
                                         <div className="space-y-1.5">
-                                            <Label htmlFor="r-catatan">Catatan Pencairan</Label>
+                                            <Label htmlFor="r-catatan">
+                                                {sisaDanaPratinjau > 0 ? (
+                                                    <>
+                                                        Alasan Selisih Sisa Dana <span className="text-destructive">*</span>
+                                                    </>
+                                                ) : (
+                                                    'Catatan Pencairan'
+                                                )}
+                                            </Label>
                                             <Input
                                                 id="r-catatan"
                                                 value={formLangkah.data.catatan}
                                                 onChange={(e) => formLangkah.setData('catatan', e.target.value)}
-                                                placeholder="Opsional..."
+                                                placeholder={
+                                                    sisaDanaPratinjau > 0
+                                                        ? 'Jelaskan mengapa realisasi lebih kecil dari dana diserahkan (min. 5 karakter)...'
+                                                        : 'Opsional...'
+                                                }
+                                                required={sisaDanaPratinjau > 0}
                                                 className="h-9"
                                             />
+                                            {formLangkah.errors.catatan && (
+                                                <p className="text-destructive text-xs font-medium">{formLangkah.errors.catatan}</p>
+                                            )}
                                         </div>
                                     </div>
                                 )}
@@ -1512,29 +2138,20 @@ export default function PermohonanShow({
                                     </div>
                                 )}
 
-                                {permohonan.status_kode === 'proses_staf' ? (
-                                    <div className="space-y-2">
-                                        <Button
-                                            type="button"
-                                            variant="outline"
-                                            className="h-9 w-full"
-                                            disabled={formLangkah.processing}
-                                            onClick={(e) => kirimLangkah(e, 'catat_permintaan')}
-                                        >
-                                            Catat Pengajuan ke Keuangan
-                                        </Button>
-                                        <Button type="submit" className="h-9 w-full gap-1.5" disabled={formLangkah.processing}>
-                                            <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
-                                            <span>Tandai Dana Tersedia</span>
-                                        </Button>
-                                    </div>
-                                ) : permohonan.status_kode === 'revisi_pelayanan' ? (
+                                {permohonan.status_kode === 'proses_staf' ? null : permohonan.status_kode === 'revisi_pelayanan' ? (
                                     <Button type="submit" variant="outline" className="h-9 w-full gap-1.5" disabled={formLangkah.processing}>
                                         <Send className="h-4 w-4" aria-hidden="true" />
                                         <span>Ajukan Ulang Tanpa Ubah Data</span>
                                     </Button>
                                 ) : (
-                                    <Button type="submit" className="h-9 w-full gap-1.5" disabled={formLangkah.processing}>
+                                    <Button
+                                        type="submit"
+                                        className="h-9 w-full gap-1.5"
+                                        disabled={
+                                            formLangkah.processing ||
+                                            (permohonan.status_kode === 'dana_tersedia' && (terkunci_adendum_aktif || melebihiDanaDiserahkan))
+                                        }
+                                    >
                                         <Send className="h-4 w-4" aria-hidden="true" />
                                         <span>
                                             {permohonan.status_kode === 'diajukan' && 'Teruskan ke Proses Asesmen'}
@@ -1546,6 +2163,8 @@ export default function PermohonanShow({
                                     </Button>
                                 )}
                             </form>
+                                )}
+                            </>
                         )}
                     </section>
                 </div>
@@ -1773,6 +2392,108 @@ export default function PermohonanShow({
                                 </Button>
                                 <Button type="submit" variant="destructive" disabled={formTolak.processing}>
                                     Konfirmasi Tidak Disetujui
+                                </Button>
+                            </DialogFooter>
+                        </form>
+                    </DialogContent>
+                </Dialog>
+
+                <Dialog open={dialogAjukanTambahan} onOpenChange={setDialogAjukanTambahan}>
+                    <DialogContent>
+                        <DialogHeader>
+                            <DialogTitle>Ajukan Tambahan Dana (Adendum)</DialogTitle>
+                            <DialogDescription>
+                                Pengajuan tambahan dana diteruskan langsung ke Ketua untuk ACC, lalu ke Bagian Keuangan sebelum realisasi Tahap 7 diselesaikan.
+                            </DialogDescription>
+                        </DialogHeader>
+                        <form onSubmit={kirimAjukanTambahan} className="space-y-4">
+                            <div className="space-y-1.5">
+                                <Label htmlFor="td-nominal">
+                                    Nominal Tambahan Dana <span className="text-destructive">*</span>
+                                </Label>
+                                <InputRupiah
+                                    id="td-nominal"
+                                    value={formAjukanTambahan.data.nominal_usulan}
+                                    onChange={(v) => formAjukanTambahan.setData('nominal_usulan', v)}
+                                    error={formAjukanTambahan.errors.nominal_usulan}
+                                />
+                            </div>
+                            <div className="space-y-1.5">
+                                <Label htmlFor="td-alasan">
+                                    Alasan Kebutuhan Tambahan <span className="text-destructive">*</span>
+                                </Label>
+                                <textarea
+                                    id="td-alasan"
+                                    rows={3}
+                                    required
+                                    value={formAjukanTambahan.data.alasan}
+                                    onChange={(e) => formAjukanTambahan.setData('alasan', e.target.value)}
+                                    placeholder="Jelaskan rincian kekurangan biaya atau perubahan kebutuhan di lapangan (min. 5 karakter)..."
+                                    className="border-border-strong bg-card text-foreground placeholder:text-muted-foreground focus-visible:ring-ring w-full rounded-md border px-3 py-2 text-sm focus-visible:ring-2 focus-visible:outline-hidden"
+                                />
+                                {formAjukanTambahan.errors.alasan && (
+                                    <p className="text-destructive text-xs">{formAjukanTambahan.errors.alasan}</p>
+                                )}
+                            </div>
+                            <div className="space-y-1.5">
+                                <Label htmlFor="td-berkas">Berkas Pendukung (Opsional, PDF/JPG/PNG maks. 5 MB)</Label>
+                                <Input
+                                    id="td-berkas"
+                                    type="file"
+                                    accept=".pdf,.jpg,.jpeg,.png"
+                                    onChange={(e) => formAjukanTambahan.setData('berkas_pendukung', e.target.files?.[0] ?? null)}
+                                    className="h-9"
+                                />
+                                {formAjukanTambahan.errors.berkas_pendukung && (
+                                    <p className="text-destructive text-xs">{formAjukanTambahan.errors.berkas_pendukung}</p>
+                                )}
+                            </div>
+                            <DialogFooter>
+                                <Button type="button" variant="outline" onClick={() => setDialogAjukanTambahan(false)}>
+                                    Batal
+                                </Button>
+                                <Button type="submit" disabled={formAjukanTambahan.processing}>
+                                    {formAjukanTambahan.processing ? 'Mengirim...' : 'Kirim ke Ketua untuk ACC'}
+                                </Button>
+                            </DialogFooter>
+                        </form>
+                    </DialogContent>
+                </Dialog>
+
+                <Dialog open={dialogBatalTambahan} onOpenChange={setDialogBatalTambahan}>
+                    <DialogContent>
+                        <DialogHeader>
+                            <DialogTitle>Batalkan Pengajuan Tambahan Dana?</DialogTitle>
+                            <DialogDescription>
+                                Setelah dibatalkan, permohonan tetap berada di Tahap 7 dan dapat menyelesaikan realisasi dengan plafon dana sebelumnya.
+                            </DialogDescription>
+                        </DialogHeader>
+                        <form onSubmit={kirimBatalTambahan} className="space-y-4">
+                            <div className="space-y-1.5">
+                                <Label htmlFor="td-alasan-batal">Alasan Pembatalan (Wajib)</Label>
+                                <Input
+                                    id="td-alasan-batal"
+                                    required
+                                    value={formBatalTambahan.data.alasan_batal}
+                                    onChange={(e) => formBatalTambahan.setData('alasan_batal', e.target.value)}
+                                    placeholder="Minimal 5 karakter..."
+                                    className="h-9"
+                                />
+                                {formBatalTambahan.errors.alasan_batal && (
+                                    <p className="text-destructive text-xs">{formBatalTambahan.errors.alasan_batal}</p>
+                                )}
+                                {(formBatalTambahan.errors as Record<string, string | undefined>).status && (
+                                    <p className="text-destructive text-xs">
+                                        {(formBatalTambahan.errors as Record<string, string | undefined>).status}
+                                    </p>
+                                )}
+                            </div>
+                            <DialogFooter>
+                                <Button type="button" variant="outline" onClick={() => setDialogBatalTambahan(false)}>
+                                    Tutup
+                                </Button>
+                                <Button type="submit" variant="destructive" disabled={formBatalTambahan.processing}>
+                                    {formBatalTambahan.processing ? 'Memproses...' : 'Ya, Batalkan Adendum'}
                                 </Button>
                             </DialogFooter>
                         </form>

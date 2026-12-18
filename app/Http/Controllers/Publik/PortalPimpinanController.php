@@ -8,7 +8,7 @@ use App\Models\DokumenArsip;
 use App\Models\KategoriDokumen;
 use App\Models\TautanAkses;
 use App\Services\Pdf\DokumenPdfService;
-use App\Services\Pkp\LaporanKinerjaZisService;
+use App\Services\Pkp\LaporanPimpinanService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 use Inertia\Inertia;
@@ -16,7 +16,7 @@ use Symfony\Component\HttpFoundation\Response;
 
 class PortalPimpinanController extends Controller
 {
-    public function index(Request $request, string $token, LaporanKinerjaZisService $kinerjaService): Response
+    public function index(Request $request, string $token, LaporanPimpinanService $pimpinanService): Response
     {
         $resolved = $this->selesaikanTautan($request, $token);
         if ($resolved instanceof Response) {
@@ -34,14 +34,20 @@ class PortalPimpinanController extends Controller
             default => in_array($tabDiminta, ['kinerja', 'arsip'], true) ? $tabDiminta : 'kinerja',
         };
 
+        $menuAktif = LaporanPimpinanService::normalisasiMenu($request->query('menu'));
+
         $tahunInput = $request->filled('tahun_kinerja')
             ? (int) $request->input('tahun_kinerja')
             : ($request->filled('tahun') && $tabAktif === 'kinerja' ? (int) $request->input('tahun') : null);
-        $tahunKinerja = $kinerjaService->tentukanTahunDefault($tahunInput);
+        $tahunKinerja = $pimpinanService->tentukanTahunDefault($tahunInput);
+
+        $bulanInput = $request->filled('bulan') ? (int) $request->input('bulan') : null;
+        $bulan = ($bulanInput !== null && $bulanInput >= 1 && $bulanInput <= 12) ? $bulanInput : null;
+        $modeBulan = $request->input('mode_bulan') === 'ytd' ? 'ytd' : 'bulanan';
 
         $kinerja = null;
         if ($tautan->bolehKinerja()) {
-            $kinerja = $kinerjaService->ringkasanTahunan($tahunKinerja);
+            $kinerja = $pimpinanService->ringkasan($tahunKinerja, $bulan, $modeBulan);
 
             if ($tabAktif === 'kinerja') {
                 AksesDokumenLog::create([
@@ -190,10 +196,16 @@ class PortalPimpinanController extends Controller
                 'kadaluarsa_at' => $tautan->kadaluarsa_at?->timezone('Asia/Jakarta')->format('d/m/Y H:i'),
             ],
             'tab_aktif' => $tabAktif,
+            'menu_aktif' => $menuAktif,
             'kinerja' => $kinerja,
             'arsip' => $arsip,
             'url_pdf_kinerja' => $tautan->bolehKinerja()
-                ? route('akses.kinerja.pdf', ['token' => $token, 'tahun' => $tahunKinerja])
+                ? route('akses.kinerja.pdf', array_filter([
+                    'token' => $token,
+                    'tahun' => $tahunKinerja,
+                    'bulan' => $bulan,
+                    'mode_bulan' => $bulan !== null ? $modeBulan : null,
+                ], fn ($v) => $v !== null))
                 : null,
         ])
             ->toResponse($request)
@@ -203,7 +215,7 @@ class PortalPimpinanController extends Controller
     public function unduhPdfKinerja(
         Request $request,
         string $token,
-        LaporanKinerjaZisService $kinerjaService,
+        LaporanPimpinanService $pimpinanService,
         DokumenPdfService $pdfService,
     ): Response {
         $resolved = $this->selesaikanTautan($request, $token);
@@ -212,11 +224,15 @@ class PortalPimpinanController extends Controller
         }
 
         $tautan = $resolved;
-        abort_unless($tautan->bolehKinerja(), 403, 'Tautan ini tidak memiliki izin melihat Laporan Kinerja ZIS.');
+        abort_unless($tautan->bolehKinerja(), 403, 'Tautan ini tidak memiliki izin melihat Laporan Pengelolaan ZIS.');
 
         $tahunInput = $request->filled('tahun') ? (int) $request->input('tahun') : null;
-        $tahun = $kinerjaService->tentukanTahunDefault($tahunInput);
-        $data = $kinerjaService->ringkasanTahunan($tahun);
+        $tahun = $pimpinanService->tentukanTahunDefault($tahunInput);
+        $bulanInput = $request->filled('bulan') ? (int) $request->input('bulan') : null;
+        $bulan = ($bulanInput !== null && $bulanInput >= 1 && $bulanInput <= 12) ? $bulanInput : null;
+        $modeBulan = $request->input('mode_bulan') === 'ytd' ? 'ytd' : 'bulanan';
+
+        $data = $pimpinanService->ringkasan($tahun, $bulan, $modeBulan);
 
         $tautan->forceFill(['terakhir_diakses_at' => now()])->save();
 
@@ -232,10 +248,11 @@ class PortalPimpinanController extends Controller
             'waktu' => now(),
         ]);
 
-        $namaBerkas = "Ringkasan-Kinerja-ZIS-{$tahun}.pdf";
+        $sufiksBulan = $bulan !== null ? '-B'.str_pad((string) $bulan, 2, '0', STR_PAD_LEFT) : '';
+        $namaBerkas = "Laporan-Pengelolaan-ZIS-{$tahun}{$sufiksBulan}.pdf";
 
-        return $pdfService->stream('pdf.ringkasan-kinerja-zis', $namaBerkas, [
-            'judul' => "RINGKASAN KINERJA PENGELOLAAN ZIS TAHUN {$tahun}",
+        return $pdfService->stream('pdf.ringkasan-pimpinan-zis', $namaBerkas, [
+            'judul' => "LAPORAN PENGELOLAAN ZIS TAHUN {$tahun}",
             'tahun' => $tahun,
             'kinerja' => $data,
         ], [

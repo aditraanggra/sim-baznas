@@ -2,8 +2,10 @@
 
 namespace App\Http\Middleware;
 
+use App\Models\DisposisiSurat;
 use App\Models\Notifikasi;
 use App\Services\Distribusi\AntreanDisposisiService;
+use App\Services\FiturService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Schema;
 use Inertia\Inertia;
@@ -24,12 +26,21 @@ class HandleInertiaRequests extends Middleware
     public function share(Request $request): array
     {
         $user = $request->user();
+        if ($user) {
+            if (Schema::hasTable('user_profiles')) {
+                $user->loadMissing('profile.fotoBerkas');
+            }
+            if (Schema::hasTable('amil')) {
+                $user->loadMissing(['amil.jabatan:id,nama', 'amil.fotoBerkas']);
+            }
+        }
 
         return array_merge(parent::share($request), [
             ...parent::share($request),
             'name' => config('app.name'),
             'csrf_token' => Inertia::always(fn () => $request->session()->token()),
             'tahun_aktif' => (int) $request->session()->get('tahun_aktif', date('Y')),
+            'fitur' => fn () => FiturService::semua(),
             'bidang_daftar' => array_values(config('sisfozis.bidang', [])),
             'auth' => [
                 'user' => $user ? [
@@ -43,6 +54,9 @@ class HandleInertiaRequests extends Middleware
                     'admin_sistem' => $user->hasRole('admin'),
                     'wajib_2fa' => $user->wajib2Fa(),
                     'two_factor_aktif' => $user->sudahAktif2Fa(),
+                    'avatar' => $user->avatarUrl(60),
+                    'jabatan' => (Schema::hasTable('amil') ? $user->amil?->namaJabatan() : null)
+                        ?? (Schema::hasTable('user_profiles') ? $user->profile?->jabatan : null),
                 ] : null,
             ],
             'notifikasi' => fn () => $user && Schema::hasTable('notifikasi') ? [
@@ -68,6 +82,11 @@ class HandleInertiaRequests extends Middleware
                 && Schema::hasTable('permohonan')
                 && Schema::hasTable('disposisi')
                 ? app(AntreanDisposisiService::class)->hitungUntuk($user)
+                : 0,
+            'disposisi_surat_menunggu_count' => fn () => $user
+                && ! $user->adalahUpzEksternal()
+                && Schema::hasTable('disposisi_surat')
+                ? DisposisiSurat::query()->where('kepada_user_id', $user->id)->where('status', 'menunggu')->count()
                 : 0,
             'flash' => [
                 'sukses' => fn () => $request->session()->get('sukses'),

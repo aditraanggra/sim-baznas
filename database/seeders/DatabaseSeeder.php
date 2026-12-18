@@ -11,6 +11,7 @@ class DatabaseSeeder extends Seeder
         $this->call([
             PeranSeeder::class,
             BidangSeeder::class,
+            JabatanSeeder::class,
             WilayahSeeder::class,
             MasterDanaSeeder::class,
             MasterOperasionalSeeder::class,

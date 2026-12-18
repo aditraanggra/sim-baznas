@@ -14,6 +14,7 @@ use App\Models\PengeluaranKas;
 use App\Models\Penyaluran;
 use App\Models\PeriodeAkuntansi;
 use App\Models\SaldoDanaPengaturan;
+use App\Services\FiturService;
 use App\Services\PenomoranService;
 use Carbon\Carbon;
 use Carbon\CarbonInterface;
@@ -62,6 +63,10 @@ class GeneratorJurnalService
 
     public function buatUntukPenerimaan(Penerimaan $penerimaan, bool $abaikanCekCutover = false): ?Jurnal
     {
+        if (! FiturService::akuntansiAktif()) {
+            return null;
+        }
+
         if ($penerimaan->status !== 'final') {
             return null;
         }
@@ -183,6 +188,10 @@ class GeneratorJurnalService
 
     public function buatUntukPenyaluran(Penyaluran $penyaluran, bool $abaikanCekCutover = false): ?Jurnal
     {
+        if (! FiturService::akuntansiAktif()) {
+            return null;
+        }
+
         if ($penyaluran->status !== 'dicairkan') {
             return null;
         }
@@ -207,7 +216,20 @@ class GeneratorJurnalService
         $coaKasTunaiId = $pengaturan?->coa_kas_tunai_id ?? $this->cariCoaKode('1101.01');
         $coaKasId = $penyaluran->rekening?->coa_id ?? $coaKasTunaiId;
 
-        if (! $coaKasId) {
+        $pengeluaranTerkait = $penyaluran->permohonan_id
+            ? PengeluaranKas::query()
+                ->where('permohonan_id', $penyaluran->permohonan_id)
+                ->where('jenis', PengeluaranKas::JENIS_PENYALURAN_BANTUAN)
+                ->where('status', PengeluaranKas::STATUS_FINAL)
+                ->latest('id')
+                ->first()
+            : null;
+
+        $coaKreditId = $pengeluaranTerkait
+            ? ($pengeluaranTerkait->coa_lawan_id ?: $this->cariCoaKode('1102.03'))
+            : $coaKasId;
+
+        if (! $coaKreditId) {
             return null;
         }
 
@@ -237,9 +259,11 @@ class GeneratorJurnalService
             ];
 
             $baris[] = [
-                'coa_id' => $coaKasId,
+                'coa_id' => $coaKreditId,
                 'dana_kelompok_id' => $sd->dana_kelompok_id,
-                'uraian' => "Kas keluar penyaluran {$penyaluran->nomor}",
+                'uraian' => $pengeluaranTerkait
+                    ? "Pertanggungjawaban uang muka penyaluran {$penyaluran->nomor} ({$pengeluaranTerkait->nomor})"
+                    : "Kas keluar penyaluran {$penyaluran->nomor}",
                 'debit' => 0,
                 'kredit' => $jumlah,
                 'urutan' => $urutan++,
@@ -252,11 +276,15 @@ class GeneratorJurnalService
             return null;
         }
 
+        $keteranganJurnal = $pengeluaranTerkait
+            ? "Jurnal pertanggungjawaban penyaluran {$penyaluran->nomor} ({$penyaluran->mustahik?->nama}) atas {$pengeluaranTerkait->nomor}"
+            : "Jurnal otomatis penyaluran {$penyaluran->nomor} ({$penyaluran->mustahik?->nama})";
+
         return $this->simpanDraftOtomatis(
             tanggal: $penyaluran->tanggal,
             refTabel: 'penyaluran',
             refId: $penyaluran->id,
-            keterangan: "Jurnal otomatis penyaluran {$penyaluran->nomor} ({$penyaluran->mustahik?->nama})",
+            keterangan: $keteranganJurnal,
             baris: $baris,
             totalDebit: $total,
             totalKredit: $total,
@@ -266,6 +294,10 @@ class GeneratorJurnalService
 
     public function buatUntukPengeluaranKas(PengeluaranKas $pengeluaran, bool $abaikanCekCutover = false): ?Jurnal
     {
+        if (! FiturService::akuntansiAktif()) {
+            return null;
+        }
+
         if ($pengeluaran->status !== PengeluaranKas::STATUS_FINAL) {
             return null;
         }
@@ -323,6 +355,10 @@ class GeneratorJurnalService
 
     public function buatUntukPenyusutanPeriode(PeriodeAkuntansi $periode, bool $abaikanCekCutover = false): ?Jurnal
     {
+        if (! FiturService::akuntansiAktif() || ! FiturService::penyusutanAsetAktif()) {
+            return null;
+        }
+
         $tanggalAkhir = Carbon::create($periode->tahun, $periode->bulan, 1)->endOfMonth();
 
         if (! $abaikanCekCutover && ! $this->cutoverAktifUntuk($tanggalAkhir)) {
@@ -405,6 +441,10 @@ class GeneratorJurnalService
 
     public function buatUntukSelisihCashOpname(CashOpname $opname): ?Jurnal
     {
+        if (! FiturService::akuntansiAktif()) {
+            return null;
+        }
+
         if ($opname->status !== CashOpname::STATUS_FINAL || $opname->selisih === 0) {
             return null;
         }
@@ -488,6 +528,10 @@ class GeneratorJurnalService
 
     public function tanganiPembatalanSumber(string $refTabel, int $refId, string $alasan): void
     {
+        if (! FiturService::akuntansiAktif()) {
+            return;
+        }
+
         $jurnal = Jurnal::query()
             ->with('details')
             ->where('sumber', Jurnal::SUMBER_OTOMATIS)

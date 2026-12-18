@@ -11,6 +11,7 @@ use App\Http\Controllers\Controller;
 use App\Models\PosisiKeuanganLaporan;
 use App\Services\Keuangan\AksesKeuanganService;
 use App\Services\Keuangan\PosisiKeuanganManualService;
+use App\Services\Keuangan\RekapRekeningService;
 use App\Services\Pdf\DokumenPdfService;
 use Carbon\Carbon;
 use Illuminate\Http\RedirectResponse;
@@ -26,6 +27,7 @@ class PosisiKeuanganManualController extends Controller
         Request $request,
         AksesKeuanganService $akses,
         PosisiKeuanganManualService $service,
+        RekapRekeningService $rekapRekening,
     ): Response {
         $user = $request->user();
         $akses->pastikanBolehLihat($user);
@@ -52,12 +54,14 @@ class PosisiKeuanganManualController extends Controller
         }
 
         $tanggalHariIni = Carbon::now('Asia/Jakarta')->toDateString();
+        $tanggalCutoffAwal = $laporanTerpilih['tanggal_cutoff'] ?? $tanggalHariIni;
 
         return Inertia::render('pkp/keuangan/posisi-keuangan/saldo-rekening', [
             'daftar_laporan' => $daftar,
             'laporan_terpilih' => $laporanTerpilih,
             'tampilkan_arsip' => $tampilkanArsip,
             'mode_buat_baru' => $buatBaru || $laporanTerpilih === null,
+            'rekap_rekening_cutoff' => $rekapRekening->saldoSampaiTanggal($tanggalCutoffAwal),
             'template_baru' => [
                 'tanggal_periode' => $tanggalHariIni,
                 'tanggal_cutoff' => $tanggalHariIni,

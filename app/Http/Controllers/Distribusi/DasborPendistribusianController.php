@@ -6,6 +6,7 @@ use App\Actions\Rkat\RkatBidangAction;
 use App\Http\Controllers\Controller;
 use App\Models\Mustahik;
 use App\Models\Permohonan;
+use App\Models\PermohonanTambahanDana;
 use App\Services\Distribusi\AntreanDisposisiService;
 use App\Services\SaldoDanaService;
 use Carbon\Carbon;
@@ -173,23 +174,57 @@ class DasborPendistribusianController extends Controller
         $peranUser = $user->getRoleNames()->all();
 
         $antreanDisposisi = $antreanService->antreanUntuk($user)
-            ->map(fn (Permohonan $p) => [
-                'id' => $p->id,
-                'nomor' => $p->nomor,
-                'tanggal' => $p->tanggal?->format('d/m/Y'),
-                'penerima_manfaat' => $p->mustahik?->nama,
-                'pemohon_nama' => $p->pemohon_nama,
-                'jumlah_pm' => (int) ($p->jumlah_pm ?? 1),
-                'program' => $p->program?->nama,
-                'sumber_dana' => $p->sumberDana?->nama,
-                'nominal_diajukan' => $p->nominal_diajukan,
-                'nominal_disetujui' => $p->nominal_disetujui,
-                'status_kode' => $p->status_kode,
-                'status_label' => Permohonan::labelStatusUntuk($p->status_kode),
-                'langkah_sekarang' => $p->langkah_sekarang,
-                'kesiapan_keuangan' => $p->kesiapan_keuangan,
-                'instruksi' => $p->disposisi->first()?->instruksi,
-            ]);
+            ->map(function (Permohonan $p) use ($user): array {
+                $adalahPengembalian = in_array($p->status_kode, ['dicairkan', 'diterima_mustahik'], true)
+                    && $p->sisa_dana_nominal > 0
+                    && $p->sisa_dana_status === 'menunggu_pengembalian';
+
+                $tambahanAktif = $p->tambahanDanaAktif;
+                $adalahTambahan = ! $adalahPengembalian && $p->status_kode === 'dana_tersedia' && $tambahanAktif !== null;
+
+                $jenisAntrean = 'permohonan';
+                $labelAntrean = "Tahap {$p->langkah_sekarang}: ".Permohonan::labelStatusUntuk($p->status_kode);
+                $nominalAntrean = $p->nominal_disetujui ?? $p->nominal_diajukan;
+                $instruksi = $p->disposisi->first()?->instruksi;
+                $urlTujuan = route('distribusi.permohonan.show', $p->id);
+
+                if ($adalahPengembalian) {
+                    $jenisAntrean = 'pengembalian_sisa';
+                    $labelAntrean = 'Menunggu Pengembalian Sisa Dana';
+                    $nominalAntrean = (int) $p->sisa_dana_nominal;
+                    $instruksi = 'Realisasi bantuan lebih kecil dari dana diserahkan Keuangan. Konfirmasi penerimaan sisa dana tunai pada modul Pengeluaran Kas.';
+                    if ($user->hasAnyRole(['keuangan', 'kabag_pkp', 'admin'])) {
+                        $urlTujuan = '/pkp/keuangan/pengeluaran?tab=pengembalian';
+                    }
+                } elseif ($adalahTambahan && $tambahanAktif) {
+                    $jenisAntrean = 'tambahan_dana';
+                    $labelAntrean = PermohonanTambahanDana::labelStatusUntuk($tambahanAktif->status)." (Adendum ke-{$tambahanAktif->urutan})";
+                    $nominalAntrean = $tambahanAktif->nominalEfektif();
+                    $instruksi = $tambahanAktif->alasan;
+                }
+
+                return [
+                    'id' => $p->id,
+                    'nomor' => $p->nomor,
+                    'tanggal' => $p->tanggal?->format('d/m/Y'),
+                    'penerima_manfaat' => $p->mustahik?->nama,
+                    'pemohon_nama' => $p->pemohon_nama,
+                    'jumlah_pm' => (int) ($p->jumlah_pm ?? 1),
+                    'program' => $p->program?->nama,
+                    'sumber_dana' => $p->sumberDana?->nama,
+                    'nominal_diajukan' => $p->nominal_diajukan,
+                    'nominal_disetujui' => $p->nominal_disetujui,
+                    'status_kode' => $p->status_kode,
+                    'status_label' => Permohonan::labelStatusUntuk($p->status_kode),
+                    'langkah_sekarang' => $p->langkah_sekarang,
+                    'kesiapan_keuangan' => $p->kesiapan_keuangan,
+                    'instruksi' => $instruksi,
+                    'jenis_antrean' => $jenisAntrean,
+                    'label_antrean' => $labelAntrean,
+                    'nominal_antrean' => $nominalAntrean,
+                    'url_tujuan' => $urlTujuan,
+                ];
+            });
 
         return Inertia::render('distribusi/disposisi-saya', [
             'antrean' => $antreanDisposisi,

@@ -10,12 +10,14 @@ use App\Models\CashOpname;
 use App\Models\Coa;
 use App\Models\KeuanganPengaturan;
 use App\Models\User;
+use App\Services\FiturService;
 use App\Services\Keuangan\AksesKeuanganService;
 use App\Services\Keuangan\BkuService;
 use App\Services\Pdf\DokumenPdfService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
 use Symfony\Component\HttpFoundation\Response as HttpResponse;
@@ -92,13 +94,21 @@ class CashOpnameController extends Controller
     {
         $akses->pastikanBolehLihat($request->user());
 
+        $akuntansiAktif = FiturService::akuntansiAktif();
+
         $validated = $request->validate([
-            'coa_kas_id' => ['required', 'integer', 'exists:coa,id'],
+            'coa_kas_id' => [Rule::requiredIf($akuntansiAktif), 'nullable', 'integer', 'exists:coa,id'],
             'tanggal' => ['required', 'date'],
         ]);
 
+        $coaKasId = ! empty($validated['coa_kas_id'])
+            ? (int) $validated['coa_kas_id']
+            : (int) (KeuanganPengaturan::aktif()?->coa_kas_tunai_id
+                ?? Coa::where('aktif', true)->where('bisa_diposting', true)->where('sub_tipe', 'kas')->value('id')
+                ?? 0);
+
         return response()->json([
-            'saldo_buku' => $bku->hitungSaldoBukuKas((int) $validated['coa_kas_id'], $validated['tanggal']),
+            'saldo_buku' => $coaKasId > 0 ? $bku->hitungSaldoBukuKas($coaKasId, $validated['tanggal']) : 0,
         ]);
     }
 
@@ -138,7 +148,7 @@ class CashOpnameController extends Controller
                 'final_at' => $cashOpname->final_at?->timezone('Asia/Jakarta')->format('d/m/Y H:i'),
                 'dibatalkan_oleh' => $cashOpname->dibatalkanOleh?->name,
                 'alasan_batal' => $cashOpname->alasan_batal,
-                'jurnal_penyesuaian' => $cashOpname->jurnalPenyesuaian ? [
+                'jurnal_penyesuaian' => FiturService::akuntansiAktif() && $cashOpname->jurnalPenyesuaian ? [
                     'id' => $cashOpname->jurnalPenyesuaian->id,
                     'nomor' => $cashOpname->jurnalPenyesuaian->nomor,
                     'status' => $cashOpname->jurnalPenyesuaian->status,

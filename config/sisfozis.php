@@ -40,7 +40,7 @@ return [
         'kabag_pkp' => ['nama' => 'Kepala Bagian PKP', 'bidang_utama' => 'pkp', 'internal' => true],
         'staf_pendistribusian' => ['nama' => 'Staff Pendistribusian', 'bidang_utama' => 'distribusi', 'internal' => true],
         'staf_pendayagunaan' => ['nama' => 'Staff Pendayagunaan', 'bidang_utama' => 'distribusi', 'internal' => true],
-        'amil' => ['nama' => 'Amil', 'bidang_utama' => 'umum', 'internal' => true],
+        'amil' => ['nama' => 'Amil', 'bidang_utama' => null, 'internal' => true],
         'waka_1' => ['nama' => 'Wakil Ketua I', 'bidang_utama' => 'pengumpulan', 'internal' => true],
         'waka_2' => ['nama' => 'Wakil Ketua II', 'bidang_utama' => 'distribusi', 'internal' => true],
         'waka_3' => ['nama' => 'Wakil Ketua III', 'bidang_utama' => 'pkp', 'internal' => true],
@@ -137,9 +137,7 @@ return [
             'distribusi' => ['view'],
             'umum' => ['view'],
         ],
-        'amil' => [
-            'umum' => ['view'],
-        ],
+        'amil' => [],
         'upz' => [
             'umum' => ['view'],
         ],
@@ -158,6 +156,11 @@ return [
     'aktifkan_2fa_login' => env('SISFOZIS_2FA_LOGIN', false),
     'paksa_2fa_middleware' => false,
     'sandi_kuat_ketat' => false,
+
+    'fitur' => [
+        'akuntansi_psak109' => (bool) env('SISFOZIS_FITUR_AKUNTANSI', false),
+        'penyusutan_aset' => (bool) env('SISFOZIS_FITUR_PENYUSUTAN_ASET', false),
+    ],
 
     'kop_surat' => [
         'lembaga' => 'BADAN AMIL ZAKAT NASIONAL (BAZNAS)',

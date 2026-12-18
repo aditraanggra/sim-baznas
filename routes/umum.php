@@ -3,14 +3,17 @@
 use App\Actions\Rkat\RkatBidangAction;
 use App\Http\Controllers\Pkp\ArsipDokumenController;
 use App\Http\Controllers\RkatBidangController;
+use App\Http\Controllers\Umum\AmilController;
 use App\Http\Controllers\Umum\ArsipSuratController;
 use App\Http\Controllers\Umum\AsetController;
+use App\Http\Controllers\Umum\JabatanController;
 use App\Http\Controllers\Umum\PenyusutanAsetController;
 use App\Http\Controllers\Umum\SuratKeluarController;
 use App\Http\Controllers\Umum\SuratMasukController;
 use App\Http\Controllers\Umum\TemplateSuratController;
 use App\Http\Controllers\Umum\UpzController;
 use App\Models\KategoriDokumen;
+use App\Services\Sdm\AksesSdmService;
 use App\Services\Umum\AksesAsetService;
 use Illuminate\Support\Facades\Route;
 
@@ -133,7 +136,7 @@ Route::middleware(['auth', 'bidang:umum,view'])
                     ->middleware('bidang:umum,update')
                     ->name('kondisi.toggle');
 
-                Route::prefix('penyusutan')->name('penyusutan.')->group(function () {
+                Route::prefix('penyusutan')->name('penyusutan.')->middleware('fitur:penyusutan_aset')->group(function () {
                     Route::get('/', [PenyusutanAsetController::class, 'index'])->name('index');
                     Route::post('periode', [PenyusutanAsetController::class, 'buatPeriode'])->name('periode.store');
                     Route::post('{periode}/jalankan', [PenyusutanAsetController::class, 'jalankan'])
@@ -171,6 +174,47 @@ Route::middleware(['auth', 'bidang:umum,view'])
                 Route::get('{aset}/stiker-pdf', [AsetController::class, 'stikerSatuanPdf'])
                     ->whereNumber('aset')
                     ->name('stiker-pdf');
+            });
+
+        Route::prefix('sdm')
+            ->name('sdm.')
+            ->middleware('peran:'.implode(',', AksesSdmService::PERAN_LIHAT_SDM))
+            ->group(function () {
+                Route::prefix('amil')->name('amil.')->group(function () {
+                    Route::get('/', [AmilController::class, 'index'])->name('index');
+                    Route::get('ekspor-excel', [AmilController::class, 'exportExcel'])->name('ekspor-excel');
+                    Route::get('{amil}', [AmilController::class, 'show'])->whereNumber('amil')->name('show');
+
+                    Route::middleware('peran:'.implode(',', AksesSdmService::PERAN_KELOLA_SDM))->group(function () {
+                        Route::post('/', [AmilController::class, 'store'])->name('store');
+                        Route::match(['put', 'patch', 'post'], '{amil}', [AmilController::class, 'update'])
+                            ->whereNumber('amil')
+                            ->name('update');
+                        Route::post('{amil}/status', [AmilController::class, 'ubahStatus'])
+                            ->whereNumber('amil')
+                            ->name('status');
+                        Route::post('{amil}/foto', [AmilController::class, 'unggahFoto'])
+                            ->whereNumber('amil')
+                            ->name('foto.store');
+                        Route::delete('{amil}/foto', [AmilController::class, 'hapusFoto'])
+                            ->whereNumber('amil')
+                            ->name('foto.destroy');
+                        Route::post('{amil}/dokumen', [AmilController::class, 'simpanDokumen'])
+                            ->whereNumber('amil')
+                            ->name('dokumen.store');
+                        Route::post('{amil}/dokumen/{dokumen}/arsipkan', [AmilController::class, 'arsipkanDokumen'])
+                            ->whereNumber(['amil', 'dokumen'])
+                            ->name('dokumen.arsipkan');
+                    });
+                });
+
+                Route::prefix('jabatan')->name('jabatan.')->group(function () {
+                    Route::get('/', [JabatanController::class, 'index'])->name('index');
+                    Route::middleware('peran:'.implode(',', AksesSdmService::PERAN_KELOLA_SDM))->group(function () {
+                        Route::post('/', [JabatanController::class, 'simpan'])->name('simpan');
+                        Route::post('toggle-aktif', [JabatanController::class, 'toggleAktif'])->name('toggle');
+                    });
+                });
             });
 
         Route::get('arsip', [ArsipDokumenController::class, 'redirectDefault'])

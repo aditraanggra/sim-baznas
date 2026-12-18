@@ -57,6 +57,9 @@ use Illuminate\Validation\ValidationException;
 use Inertia\Testing\AssertableInertia as Assert;
 
 beforeEach(function () {
+    config()->set('sisfozis.fitur.akuntansi_psak109', true);
+    config()->set('sisfozis.fitur.penyusutan_aset', true);
+
     $this->seed([
         PeranSeeder::class,
         BidangSeeder::class,

@@ -6,6 +6,7 @@ import {
     BookCheck,
     BookOpen,
     BookText,
+    Briefcase,
     Building2,
     CalendarRange,
     CheckSquare,
@@ -23,6 +24,7 @@ import {
     ListTree,
     Mail,
     Package,
+    Palette,
     PlusCircle,
     Printer,
     Receipt,
@@ -32,7 +34,9 @@ import {
     ShieldCheck,
     TrendingDown,
     Upload,
+    User,
     UserCheck,
+    UserCog,
     Users,
     Wallet,
 } from 'lucide-react';
@@ -79,6 +83,7 @@ export const BIDANG_META: Record<string, { kode: string; nama: string; warna: st
     umum: { kode: 'umum', nama: 'SDM, Administrasi dan Umum', warna: '#1D4ED8', url: '/umum' },
     pkp: { kode: 'pkp', nama: 'Perencanaan, Keuangan dan Pelaporan', warna: '#5B21B6', url: '/pkp' },
     pengaturan: { kode: 'pengaturan', nama: 'Administrasi Sistem', warna: '#259148', url: '/pengaturan/pengguna' },
+    akun: { kode: 'akun', nama: 'Pengaturan Akun', warna: '#2F5BEA', url: '/settings/password' },
 };
 
 export function buatMenuArsipDokumen(bidang: 'pengumpulan' | 'distribusi' | 'umum' | 'pkp'): NavItem {
@@ -162,6 +167,13 @@ export const navPerBidang: Record<string, NavGroup[]> = {
             items: [{ title: 'Data UPZ & SK UPZ', url: '/umum/upz', icon: ShieldCheck }],
         },
         {
+            title: 'SDM & Kepegawaian',
+            items: [
+                { title: 'Data Amil', url: '/umum/sdm/amil', icon: UserCog },
+                { title: 'Master Jabatan', url: '/umum/sdm/jabatan', icon: Briefcase },
+            ],
+        },
+        {
             title: 'Administrasi & Persuratan',
             items: [
                 { title: 'Surat Masuk', url: '/umum/surat/masuk', icon: Mail },
@@ -214,6 +226,7 @@ export const navPerBidang: Record<string, NavGroup[]> = {
         {
             title: 'Posisi Keuangan',
             items: [
+                { title: 'Rekap Transaksi Rekening', url: '/pkp/keuangan/rekap-rekening', icon: ArrowLeftRight },
                 { title: 'Format Cetak', url: '/pkp/keuangan/posisi-keuangan/format-cetak', icon: Printer },
                 { title: 'Saldo Rekening', url: '/pkp/keuangan/posisi-keuangan/saldo-rekening', icon: Landmark },
             ],
@@ -245,6 +258,22 @@ export const navPengaturanGroups: NavGroup[] = [
     },
 ];
 
+export const navAkunGroups: NavGroup[] = [
+    {
+        title: 'Akun Saya',
+        items: [
+            { title: 'Profil Saya', url: '/profil', icon: User },
+            { title: 'Kata Sandi', url: '/settings/password', icon: KeyRound },
+            { title: 'Autentikasi 2FA', url: '/settings/two-factor', icon: ShieldCheck },
+            { title: 'Tampilan', url: '/settings/appearance', icon: Palette },
+        ],
+    },
+    {
+        title: 'Navigasi',
+        items: [{ title: 'Beranda Modul', url: '/dashboard', icon: LayoutGrid }],
+    },
+];
+
 export const navPengaturan: NavGroup = {
     title: 'Administrasi Sistem',
     items: [
@@ -262,5 +291,6 @@ export function deteksiBidangAktif(url: string): { kode: string; nama: string; w
     if (url.startsWith('/distribusi')) return BIDANG_META.distribusi;
     if (url.startsWith('/umum')) return BIDANG_META.umum;
     if (url.startsWith('/pengaturan')) return BIDANG_META.pengaturan;
+    if (url.startsWith('/settings') || url.startsWith('/profil') || url.startsWith('/disposisi-surat')) return BIDANG_META.akun;
     return BIDANG_META.pkp;
 }

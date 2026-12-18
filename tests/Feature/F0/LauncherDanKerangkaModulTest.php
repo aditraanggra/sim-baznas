@@ -16,7 +16,7 @@ it('F0-17: halaman launcher menampilkan kartu bidang dan peran_label sesuai pera
         ->assertOk()
         ->assertInertia(fn (Assert $page) => $page
             ->component('dashboard')
-            ->where('auth.user.kartu_launcher', ['pengumpulan', 'umum'])
+            ->where('auth.user.kartu_launcher', ['pengumpulan'])
             ->where('auth.user.peran_label', ['Pelayanan Muzakki', 'Amil'])
             ->where('auth.user.admin_sistem', false));
 
@@ -54,6 +54,7 @@ it('F0-18: rute modul bidang menegakkan middleware bidang di server sesuai matri
 
     $this->actingAs($pelayananMuzakki)->get('/pengumpulan')->assertOk();
     $this->actingAs($pelayananMuzakki)->get('/distribusi')->assertForbidden();
+    $this->actingAs($pelayananMuzakki)->get('/umum')->assertForbidden();
     $this->actingAs($pelayananMuzakki)->get('/pkp')->assertForbidden();
 
     $this->actingAs($pelayananMustahik)->get('/distribusi')->assertOk();

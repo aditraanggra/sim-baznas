@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\BerkasPrivatController;
+use App\Http\Controllers\DisposisiSuratMandiriController;
 use App\Http\Controllers\NotifikasiController;
 use App\Http\Controllers\PencarianGlobalController;
 use App\Http\Controllers\Pkp\DasborKeuanganController;
@@ -34,6 +35,22 @@ Route::middleware(['auth'])->group(function () {
     Route::get('pencarian-global', [PencarianGlobalController::class, 'index'])->name('pencarian-global');
     Route::post('notifikasi/{notifikasi}/baca', [NotifikasiController::class, 'tandaiDibaca'])->name('notifikasi.baca');
     Route::post('notifikasi/baca-semua', [NotifikasiController::class, 'tandaiSemuaDibaca'])->name('notifikasi.baca-semua');
+
+    Route::prefix('disposisi-surat')->name('disposisi-surat.')->group(function () {
+        Route::get('/', [DisposisiSuratMandiriController::class, 'index'])->name('index');
+        Route::get('{suratMasuk}', [DisposisiSuratMandiriController::class, 'show'])
+            ->whereNumber('suratMasuk')
+            ->name('show');
+        Route::post('{suratMasuk}/disposisi', [DisposisiSuratMandiriController::class, 'disposisi'])
+            ->whereNumber('suratMasuk')
+            ->name('disposisi');
+        Route::post('{suratMasuk}/disposisi/{disposisiSurat}/selesai', [DisposisiSuratMandiriController::class, 'selesaikanDisposisi'])
+            ->whereNumber(['suratMasuk', 'disposisiSurat'])
+            ->name('selesai');
+        Route::get('{suratMasuk}/lembar-disposisi-pdf', [DisposisiSuratMandiriController::class, 'lembarDisposisiPdf'])
+            ->whereNumber('suratMasuk')
+            ->name('lembar-disposisi-pdf');
+    });
 
     Route::get('umum', [DasborUmumController::class, 'index'])
         ->middleware('bidang:umum,view')

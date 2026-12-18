@@ -66,11 +66,10 @@ it('ADM-T04: arsip full-text PostgreSQL, ekspor Buku Agenda Excel & PDF, serta C
         ->assertOk()
         ->assertInertia(fn (Assert $page) => $page->where('ringkasan.total', 1));
 
-    // Staf bidang lain tanpa disposisi mendapat 0 hasil di arsip maupun Ctrl+K
+    // Staf bidang lain dengan peran amil tidak lagi berhak membuka arsip surat di modul Umum
     $this->actingAs($stafLain)
         ->get(route('umum.surat.arsip.index', ['q' => 'Musrenbang']))
-        ->assertOk()
-        ->assertInertia(fn (Assert $page) => $page->where('ringkasan.total', 0));
+        ->assertForbidden();
 
     // Ekspor Buku Agenda Excel & PDF
     $excel = $this->actingAs($adminArsip)->get(route('umum.surat.arsip.excel', ['q' => 'Musrenbang']));
@@ -97,7 +96,7 @@ it('ADM-T04: arsip full-text PostgreSQL, ekspor Buku Agenda Excel & PDF, serta C
 it('ADM-T04: dasbor bidang umum menampilkan ringkasan sesuai peran internal vs UPZ eksternal', function () {
     $adminArsip = User::factory()->create()->assignRole(['admin_arsip', 'amil']);
     $upz = User::factory()->create()->assignRole('upz');
-    $tanpaUmum = User::factory()->create()->assignRole('pelayanan_mustahik');
+    $tanpaUmum = User::factory()->create()->assignRole(['pelayanan_mustahik', 'amil']);
 
     $this->actingAs($adminArsip)
         ->get(route('umum.index'))

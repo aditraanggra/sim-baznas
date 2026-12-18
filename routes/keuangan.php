@@ -8,6 +8,7 @@ use App\Http\Controllers\Pkp\JurnalController;
 use App\Http\Controllers\Pkp\LaporanKeuanganController;
 use App\Http\Controllers\Pkp\PengeluaranKasController;
 use App\Http\Controllers\Pkp\PosisiKeuanganManualController;
+use App\Http\Controllers\Pkp\RekapRekeningController;
 use App\Services\Keuangan\AksesKeuanganService;
 use Illuminate\Support\Facades\Route;
 
@@ -25,15 +26,17 @@ Route::middleware([
     ->name('pkp.keuangan.')
     ->group(function () use ($peranKelolaAtauSetujui): void {
         // KEU-T01: COA & Pengaturan
-        Route::get('coa', [CoaController::class, 'index'])->name('coa.index');
-        Route::get('coa/template-impor', [CoaController::class, 'unduhTemplateImpor'])->name('coa.template-impor');
+        Route::middleware('fitur:akuntansi_psak109')->group(function (): void {
+            Route::get('coa', [CoaController::class, 'index'])->name('coa.index');
+            Route::get('coa/template-impor', [CoaController::class, 'unduhTemplateImpor'])->name('coa.template-impor');
 
-        Route::middleware([AksesKeuanganService::middlewarePeran(AksesKeuanganService::PERAN_KELOLA)])->group(function (): void {
-            Route::post('coa', [CoaController::class, 'simpan'])->name('coa.simpan');
-            Route::post('coa/{coa}/toggle-aktif', [CoaController::class, 'toggleAktif'])->name('coa.toggle-aktif');
-            Route::post('coa/impor/pratinjau', [CoaController::class, 'pratinjauImpor'])->name('coa.impor.pratinjau');
-            Route::post('coa/impor/terapkan', [CoaController::class, 'terapkanImpor'])->name('coa.impor.terapkan');
-            Route::post('pengaturan', [CoaController::class, 'simpanPengaturan'])->name('pengaturan.simpan');
+            Route::middleware([AksesKeuanganService::middlewarePeran(AksesKeuanganService::PERAN_KELOLA)])->group(function (): void {
+                Route::post('coa', [CoaController::class, 'simpan'])->name('coa.simpan');
+                Route::post('coa/{coa}/toggle-aktif', [CoaController::class, 'toggleAktif'])->name('coa.toggle-aktif');
+                Route::post('coa/impor/pratinjau', [CoaController::class, 'pratinjauImpor'])->name('coa.impor.pratinjau');
+                Route::post('coa/impor/terapkan', [CoaController::class, 'terapkanImpor'])->name('coa.impor.terapkan');
+                Route::post('pengaturan', [CoaController::class, 'simpanPengaturan'])->name('pengaturan.simpan');
+            });
         });
 
         // KEU-T02: Buku Kas Umum (BKU)
@@ -41,14 +44,25 @@ Route::middleware([
         Route::get('bku/pdf', [BkuController::class, 'eksporPdf'])->name('bku.pdf');
         Route::get('bku/excel', [BkuController::class, 'eksporExcel'])->name('bku.excel');
 
-        // KEU-T03: Pengeluaran Kas & Mutasi Kas/Bank
+        // KEU-T03: Pengeluaran Kas, Mutasi Kas/Bank, dan Pengembalian Sisa Dana
         Route::get('pengeluaran', [PengeluaranKasController::class, 'index'])->name('pengeluaran.index');
         Route::middleware([AksesKeuanganService::middlewarePeran(AksesKeuanganService::PERAN_KELOLA)])->group(function (): void {
             Route::get('pengeluaran/buat', [PengeluaranKasController::class, 'create'])->name('pengeluaran.create');
             Route::post('pengeluaran', [PengeluaranKasController::class, 'store'])->name('pengeluaran.store');
+            Route::post('pengeluaran/pengembalian-sisa', [PengeluaranKasController::class, 'simpanPengembalianSisa'])
+                ->name('pengeluaran.pengembalian-sisa.store');
             Route::get('pengeluaran/{pengeluaran}/ubah', [PengeluaranKasController::class, 'edit'])->name('pengeluaran.edit');
             Route::post('pengeluaran/{pengeluaran}/ajukan', [PengeluaranKasController::class, 'ajukan'])->name('pengeluaran.ajukan');
+            Route::post('pengeluaran/{pengeluaran}/finalkan-penyaluran', [PengeluaranKasController::class, 'finalkanPenyaluran'])
+                ->name('pengeluaran.finalkan-penyaluran');
         });
+        Route::post('pengeluaran/pengembalian-sisa/{pengembalian}/batalkan', [PengeluaranKasController::class, 'batalkanPengembalianSisa'])
+            ->middleware(AksesKeuanganService::middlewarePeran(AksesKeuanganService::PERAN_SETUJUI))
+            ->name('pengeluaran.pengembalian-sisa.batalkan');
+        Route::get('pengeluaran/pengembalian-sisa/{pengembalian}/tanda-terima', [PengeluaranKasController::class, 'cetakTandaTerimaPengembalian'])
+            ->name('pengeluaran.pengembalian-sisa.tanda-terima');
+        Route::get('pengeluaran/pengembalian-sisa/{pengembalian}/bukti', [PengeluaranKasController::class, 'unduhBuktiPengembalian'])
+            ->name('pengeluaran.pengembalian-sisa.bukti');
         Route::post('pengeluaran/{pengeluaran}/setujui', [PengeluaranKasController::class, 'setujui'])
             ->middleware(AksesKeuanganService::middlewarePeran(AksesKeuanganService::PERAN_SETUJUI))
             ->name('pengeluaran.setujui');
@@ -65,7 +79,9 @@ Route::middleware([
         Route::middleware([AksesKeuanganService::middlewarePeran(AksesKeuanganService::PERAN_KELOLA)])->group(function (): void {
             Route::post('cash-opname', [CashOpnameController::class, 'store'])->name('cash-opname.store');
             Route::post('cash-opname/{cashOpname}/finalkan', [CashOpnameController::class, 'finalkan'])->name('cash-opname.finalkan');
-            Route::post('cash-opname/{cashOpname}/jurnal-selisih', [JurnalController::class, 'buatJurnalSelisihOpname'])->name('cash-opname.jurnal-selisih');
+            Route::post('cash-opname/{cashOpname}/jurnal-selisih', [JurnalController::class, 'buatJurnalSelisihOpname'])
+                ->middleware('fitur:akuntansi_psak109')
+                ->name('cash-opname.jurnal-selisih');
         });
         Route::post('cash-opname/{cashOpname}/batalkan', [CashOpnameController::class, 'batalkan'])
             ->middleware(AksesKeuanganService::middlewarePeran($peranKelolaAtauSetujui))
@@ -73,46 +89,48 @@ Route::middleware([
         Route::get('cash-opname/{cashOpname}', [CashOpnameController::class, 'show'])->name('cash-opname.show');
         Route::get('cash-opname/{cashOpname}/berita-acara', [CashOpnameController::class, 'cetakBeritaAcara'])->name('cash-opname.berita-acara');
 
-        // KEU-T05: Jurnal, Template, Periode Akuntansi, Buku Besar & Neraca Saldo
-        Route::get('jurnal', [JurnalController::class, 'index'])->name('jurnal.index');
-        Route::get('template-jurnal', [JurnalController::class, 'templateIndex'])->name('jurnal.template');
-        Route::middleware([AksesKeuanganService::middlewarePeran(AksesKeuanganService::PERAN_KELOLA)])->group(function (): void {
-            Route::get('jurnal/buat', [JurnalController::class, 'create'])->name('jurnal.create');
-            Route::post('jurnal', [JurnalController::class, 'store'])->name('jurnal.store');
-            Route::post('jurnal/sinkron-cutover', [JurnalController::class, 'sinkronCutover'])->name('jurnal.sinkron-cutover');
-            Route::get('jurnal/{jurnal}/ubah', [JurnalController::class, 'edit'])->name('jurnal.edit');
-            Route::post('jurnal/{jurnal}/batalkan', [JurnalController::class, 'batalkan'])->name('jurnal.batalkan');
-            Route::post('template-jurnal', [JurnalController::class, 'simpanTemplate'])->name('jurnal.template.simpan');
-        });
-        Route::middleware([AksesKeuanganService::middlewarePeran(AksesKeuanganService::PERAN_POSTING_JURNAL)])->group(function (): void {
-            Route::post('jurnal/posting-massal', [JurnalController::class, 'postingMassal'])->name('jurnal.posting-massal');
-            Route::post('jurnal/{jurnal}/posting', [JurnalController::class, 'posting'])->name('jurnal.posting');
-            Route::post('jurnal/{jurnal}/jurnal-balik', [JurnalController::class, 'jurnalBalik'])->name('jurnal.jurnal-balik');
-        });
-        Route::middleware([AksesKeuanganService::middlewarePeran(AksesKeuanganService::PERAN_SETUJUI)])->group(function (): void {
-            Route::post('periode/{periode}/tutup', [JurnalController::class, 'tutupPeriode'])->name('periode.tutup');
-            Route::post('periode/{periode}/buka', [JurnalController::class, 'bukaPeriode'])->name('periode.buka');
-        });
-        Route::get('jurnal/{jurnal}', [JurnalController::class, 'show'])->name('jurnal.show');
-        Route::get('jurnal/{jurnal}/pdf', [JurnalController::class, 'cetakPdf'])->name('jurnal.pdf');
+        // KEU-T05 & KEU-T06: Jurnal, Template, Periode Akuntansi, Buku Besar, Neraca Saldo & Laporan PSAK 109
+        Route::middleware('fitur:akuntansi_psak109')->group(function (): void {
+            Route::get('jurnal', [JurnalController::class, 'index'])->name('jurnal.index');
+            Route::get('template-jurnal', [JurnalController::class, 'templateIndex'])->name('jurnal.template');
+            Route::middleware([AksesKeuanganService::middlewarePeran(AksesKeuanganService::PERAN_KELOLA)])->group(function (): void {
+                Route::get('jurnal/buat', [JurnalController::class, 'create'])->name('jurnal.create');
+                Route::post('jurnal', [JurnalController::class, 'store'])->name('jurnal.store');
+                Route::post('jurnal/sinkron-cutover', [JurnalController::class, 'sinkronCutover'])->name('jurnal.sinkron-cutover');
+                Route::get('jurnal/{jurnal}/ubah', [JurnalController::class, 'edit'])->name('jurnal.edit');
+                Route::post('jurnal/{jurnal}/batalkan', [JurnalController::class, 'batalkan'])->name('jurnal.batalkan');
+                Route::post('template-jurnal', [JurnalController::class, 'simpanTemplate'])->name('jurnal.template.simpan');
+            });
+            Route::middleware([AksesKeuanganService::middlewarePeran(AksesKeuanganService::PERAN_POSTING_JURNAL)])->group(function (): void {
+                Route::post('jurnal/posting-massal', [JurnalController::class, 'postingMassal'])->name('jurnal.posting-massal');
+                Route::post('jurnal/{jurnal}/posting', [JurnalController::class, 'posting'])->name('jurnal.posting');
+                Route::post('jurnal/{jurnal}/jurnal-balik', [JurnalController::class, 'jurnalBalik'])->name('jurnal.jurnal-balik');
+            });
+            Route::middleware([AksesKeuanganService::middlewarePeran(AksesKeuanganService::PERAN_SETUJUI)])->group(function (): void {
+                Route::post('periode/{periode}/tutup', [JurnalController::class, 'tutupPeriode'])->name('periode.tutup');
+                Route::post('periode/{periode}/buka', [JurnalController::class, 'bukaPeriode'])->name('periode.buka');
+            });
+            Route::get('jurnal/{jurnal}', [JurnalController::class, 'show'])->name('jurnal.show');
+            Route::get('jurnal/{jurnal}/pdf', [JurnalController::class, 'cetakPdf'])->name('jurnal.pdf');
 
-        Route::get('buku-besar', [BukuBesarController::class, 'index'])->name('buku-besar.index');
-        Route::get('buku-besar/pdf', [BukuBesarController::class, 'eksporPdf'])->name('buku-besar.pdf');
-        Route::get('buku-besar/excel', [BukuBesarController::class, 'eksporExcel'])->name('buku-besar.excel');
+            Route::get('buku-besar', [BukuBesarController::class, 'index'])->name('buku-besar.index');
+            Route::get('buku-besar/pdf', [BukuBesarController::class, 'eksporPdf'])->name('buku-besar.pdf');
+            Route::get('buku-besar/excel', [BukuBesarController::class, 'eksporExcel'])->name('buku-besar.excel');
 
-        // KEU-T06: Laporan Keuangan PSAK 109/409, CaLK & Pengesahan
-        Route::get('laporan', [LaporanKeuanganController::class, 'index'])->name('laporan.index');
-        Route::middleware([AksesKeuanganService::middlewarePeran(AksesKeuanganService::PERAN_KELOLA)])->group(function (): void {
-            Route::post('laporan', [LaporanKeuanganController::class, 'store'])->name('laporan.store');
-            Route::post('laporan/{laporan}/revisi', [LaporanKeuanganController::class, 'revisi'])->name('laporan.revisi');
-            Route::post('laporan/{laporan}/arsipkan', [LaporanKeuanganController::class, 'arsipkan'])->name('laporan.arsipkan');
+            // KEU-T06: Laporan Keuangan PSAK 109/409, CaLK & Pengesahan
+            Route::get('laporan', [LaporanKeuanganController::class, 'index'])->name('laporan.index');
+            Route::middleware([AksesKeuanganService::middlewarePeran(AksesKeuanganService::PERAN_KELOLA)])->group(function (): void {
+                Route::post('laporan', [LaporanKeuanganController::class, 'store'])->name('laporan.store');
+                Route::post('laporan/{laporan}/revisi', [LaporanKeuanganController::class, 'revisi'])->name('laporan.revisi');
+                Route::post('laporan/{laporan}/arsipkan', [LaporanKeuanganController::class, 'arsipkan'])->name('laporan.arsipkan');
+            });
+            Route::post('laporan/{laporan}/sahkan', [LaporanKeuanganController::class, 'sahkan'])
+                ->middleware(AksesKeuanganService::middlewarePeran(AksesKeuanganService::PERAN_SETUJUI))
+                ->name('laporan.sahkan');
+            Route::get('laporan/{laporan}', [LaporanKeuanganController::class, 'show'])->name('laporan.show');
+            Route::get('laporan/{laporan}/pdf', [LaporanKeuanganController::class, 'eksporPdf'])->name('laporan.pdf');
+            Route::get('laporan/{laporan}/excel', [LaporanKeuanganController::class, 'eksporExcel'])->name('laporan.excel');
         });
-        Route::post('laporan/{laporan}/sahkan', [LaporanKeuanganController::class, 'sahkan'])
-            ->middleware(AksesKeuanganService::middlewarePeran(AksesKeuanganService::PERAN_SETUJUI))
-            ->name('laporan.sahkan');
-        Route::get('laporan/{laporan}', [LaporanKeuanganController::class, 'show'])->name('laporan.show');
-        Route::get('laporan/{laporan}/pdf', [LaporanKeuanganController::class, 'eksporPdf'])->name('laporan.pdf');
-        Route::get('laporan/{laporan}/excel', [LaporanKeuanganController::class, 'eksporExcel'])->name('laporan.excel');
 
         // Posisi Keuangan Manual (Format Cetak & Saldo Rekening)
         Route::get('posisi-keuangan/format-cetak', [PosisiKeuanganManualController::class, 'formatCetak'])
@@ -131,4 +149,35 @@ Route::middleware([
             ->name('posisi.pdf');
         Route::get('posisi-keuangan/{laporan}/excel', [PosisiKeuanganManualController::class, 'eksporExcel'])
             ->name('posisi.excel');
+
+        // Rekap Transaksi Rekening
+        Route::get('rekap-rekening', [RekapRekeningController::class, 'index'])
+            ->name('rekap-rekening.index');
+        Route::get('rekap-rekening/saldo-cutoff', [RekapRekeningController::class, 'saldoCutoff'])
+            ->name('rekap-rekening.saldo-cutoff');
+        Route::get('rekap-rekening/pdf', [RekapRekeningController::class, 'eksporPdf'])
+            ->name('rekap-rekening.pdf');
+        Route::get('rekap-rekening/excel', [RekapRekeningController::class, 'eksporExcel'])
+            ->name('rekap-rekening.excel');
+        Route::get('rekap-rekening/bank/{rekening}', [RekapRekeningController::class, 'bukuMutasi'])
+            ->name('rekap-rekening.buku-mutasi');
+
+        Route::middleware([AksesKeuanganService::middlewarePeran(AksesKeuanganService::PERAN_KELOLA)])->group(function (): void {
+            Route::post('rekap-rekening/saldo-awal', [RekapRekeningController::class, 'simpanSaldoAwal'])
+                ->name('rekap-rekening.saldo-awal');
+            Route::post('rekap-rekening/masuk', [RekapRekeningController::class, 'simpanMasuk'])
+                ->name('rekap-rekening.masuk');
+            Route::post('rekap-rekening/keluar', [RekapRekeningController::class, 'simpanKeluar'])
+                ->name('rekap-rekening.keluar');
+            Route::post('rekap-rekening/finalkan-massal', [RekapRekeningController::class, 'finalkanMassal'])
+                ->name('rekap-rekening.finalkan-massal');
+            Route::post('rekap-rekening/{transaksi}/finalkan', [RekapRekeningController::class, 'finalkan'])
+                ->name('rekap-rekening.finalkan');
+        });
+
+        Route::post('rekap-rekening/{transaksi}/batalkan', [RekapRekeningController::class, 'batalkan'])
+            ->middleware(AksesKeuanganService::middlewarePeran($peranKelolaAtauSetujui))
+            ->name('rekap-rekening.batalkan');
+        Route::get('rekap-rekening/{transaksi}/bukti', [RekapRekeningController::class, 'unduhBukti'])
+            ->name('rekap-rekening.bukti');
     });

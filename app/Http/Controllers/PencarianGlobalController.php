@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Amil;
 use App\Models\Aset;
 use App\Models\Mustahik;
 use App\Models\Muzakki;
@@ -13,9 +14,11 @@ use App\Models\SuratKeluar;
 use App\Models\SuratMasuk;
 use App\Models\Upz;
 use App\Services\Administrasi\AksesPersuratanService;
+use App\Services\Sdm\AksesSdmService;
 use App\Services\Umum\AksesAsetService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Schema;
 
 class PencarianGlobalController extends Controller
 {
@@ -23,6 +26,7 @@ class PencarianGlobalController extends Controller
         Request $request,
         AksesPersuratanService $aksesPersuratan,
         AksesAsetService $aksesAset,
+        AksesSdmService $aksesSdm,
     ): JsonResponse {
         $user = $request->user();
         $q = trim($request->string('q')->toString());
@@ -127,27 +131,72 @@ class PencarianGlobalController extends Controller
                     ];
                 });
 
-            if (! $user->adalahUpzEksternal()) {
-                $suratMasukQuery = SuratMasuk::query()
+            if (! $user->adalahUpzEksternal() && $aksesAset->bolehLihat($user)) {
+                Aset::query()
+                    ->with('kategori:id,nama')
                     ->where(fn ($sub) => $sub
-                        ->where('nomor_agenda', 'ilike', "%{$q}%")
-                        ->orWhere('nomor_surat', 'ilike', "%{$q}%")
-                        ->orWhere('pengirim', 'ilike', "%{$q}%")
-                        ->orWhere('perihal', 'ilike', "%{$q}%"));
-
-                $aksesPersuratan->terapkanCakupanSuratMasuk($suratMasukQuery, $user)
-                    ->orderByDesc('tanggal_terima')
+                        ->where('nomor_aset', 'ilike', "%{$q}%")
+                        ->orWhere('nama', 'ilike', "%{$q}%")
+                        ->orWhere('lokasi', 'ilike', "%{$q}%"))
+                    ->orderByDesc('id')
                     ->limit(5)
-                    ->get(['id', 'nomor_agenda', 'pengirim', 'perihal'])
-                    ->each(function (SuratMasuk $m) use (&$hasil): void {
+                    ->get(['id', 'nomor_aset', 'nama', 'lokasi', 'kategori_aset_id'])
+                    ->each(function (Aset $a) use (&$hasil): void {
                         $hasil[] = [
-                            'kategori' => 'Surat Masuk',
-                            'judul' => "{$m->nomor_agenda} — {$m->perihal}",
-                            'subjudul' => $m->pengirim,
-                            'url' => route('umum.surat.masuk.show', $m->id),
+                            'kategori' => 'Aset',
+                            'judul' => "{$a->nomor_aset} - {$a->nama}",
+                            'subjudul' => trim(($a->kategori?->nama ?? 'Aset').' · '.$a->lokasi),
+                            'url' => route('umum.aset.show', $a->id),
                         ];
                     });
+            }
 
+            if ($aksesSdm->bolehLihatDirektori($user) && Schema::hasTable('amil')) {
+                Amil::query()
+                    ->with(['jabatan:id,nama', 'bidang:id,nama'])
+                    ->where(fn ($sub) => $sub
+                        ->where('nama', 'ilike', "%{$q}%")
+                        ->orWhere('nip', 'ilike', "%{$q}%"))
+                    ->orderBy('nama')
+                    ->limit(5)
+                    ->get(['id', 'nip', 'nama', 'jabatan_id', 'jabatan_catatan', 'bidang_id'])
+                    ->each(function (Amil $a) use (&$hasil): void {
+                        $hasil[] = [
+                            'kategori' => 'Data Amil',
+                            'judul' => $a->nip ? "{$a->nama} ({$a->nip})" : $a->nama,
+                            'subjudul' => trim(collect([$a->namaJabatan(), $a->bidang?->nama])->filter()->implode(' · ')) ?: 'Amil BAZNAS',
+                            'url' => route('umum.sdm.amil.show', $a->id),
+                        ];
+                    });
+            }
+        }
+
+        if (! $user->adalahUpzEksternal()) {
+            $bolehAksesUmum = $user->bolehAksiBidang('umum', 'view');
+
+            $suratMasukQuery = SuratMasuk::query()
+                ->where(fn ($sub) => $sub
+                    ->where('nomor_agenda', 'ilike', "%{$q}%")
+                    ->orWhere('nomor_surat', 'ilike', "%{$q}%")
+                    ->orWhere('pengirim', 'ilike', "%{$q}%")
+                    ->orWhere('perihal', 'ilike', "%{$q}%"));
+
+            $aksesPersuratan->terapkanCakupanSuratMasuk($suratMasukQuery, $user)
+                ->orderByDesc('tanggal_terima')
+                ->limit(5)
+                ->get(['id', 'nomor_agenda', 'pengirim', 'perihal'])
+                ->each(function (SuratMasuk $m) use (&$hasil, $bolehAksesUmum): void {
+                    $hasil[] = [
+                        'kategori' => 'Surat Masuk',
+                        'judul' => "{$m->nomor_agenda} — {$m->perihal}",
+                        'subjudul' => $m->pengirim,
+                        'url' => $bolehAksesUmum
+                            ? route('umum.surat.masuk.show', $m->id)
+                            : route('disposisi-surat.show', $m->id),
+                    ];
+                });
+
+            if ($bolehAksesUmum) {
                 $suratKeluarQuery = SuratKeluar::query()
                     ->where(fn ($sub) => $sub
                         ->where('nomor', 'ilike', "%{$q}%")
@@ -166,26 +215,6 @@ class PencarianGlobalController extends Controller
                             'url' => route('umum.surat.keluar.show', $k->id),
                         ];
                     });
-
-                if ($aksesAset->bolehLihat($user)) {
-                    Aset::query()
-                        ->with('kategori:id,nama')
-                        ->where(fn ($sub) => $sub
-                            ->where('nomor_aset', 'ilike', "%{$q}%")
-                            ->orWhere('nama', 'ilike', "%{$q}%")
-                            ->orWhere('lokasi', 'ilike', "%{$q}%"))
-                        ->orderByDesc('id')
-                        ->limit(5)
-                        ->get(['id', 'nomor_aset', 'nama', 'lokasi', 'kategori_aset_id'])
-                        ->each(function (Aset $a) use (&$hasil): void {
-                            $hasil[] = [
-                                'kategori' => 'Aset',
-                                'judul' => "{$a->nomor_aset} - {$a->nama}",
-                                'subjudul' => trim(($a->kategori?->nama ?? 'Aset').' · '.$a->lokasi),
-                                'url' => route('umum.aset.show', $a->id),
-                            ];
-                        });
-                }
             }
         }
 

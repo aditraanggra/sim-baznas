@@ -5,6 +5,7 @@ namespace App\Actions\Keuangan;
 use App\Actions\Action;
 use App\Models\Concerns\MencatatAudit;
 use App\Models\PengeluaranKas;
+use App\Services\Distribusi\TransisiDanaKeuanganService;
 use App\Services\Keuangan\AksesKeuanganService;
 use App\Services\Keuangan\BkuService;
 use App\Services\Keuangan\GeneratorJurnalService;
@@ -22,6 +23,7 @@ class SetujuiPengeluaranKas extends Action
         private readonly AksesKeuanganService $akses,
         private readonly BkuService $bku,
         private readonly PenomoranService $penomoran,
+        private readonly TransisiDanaKeuanganService $transisiDana,
     ) {}
 
     public function jalankan(array $data): PengeluaranKas
@@ -75,7 +77,13 @@ class SetujuiPengeluaranKas extends Action
 
             app(GeneratorJurnalService::class)->buatUntukPengeluaranKas($locked);
 
-            return $locked->fresh();
+            if ($locked->adalahTambahanDana() && $locked->tambahanDana) {
+                $this->transisiDana->tandaiTambahanDanaCairDariPengeluaran($locked->tambahanDana, $locked, $user);
+            } elseif ($locked->adalahPenyaluranBantuan() && $locked->permohonan) {
+                $this->transisiDana->tandaiDanaTersediaDariPengeluaran($locked->permohonan, $locked, $user);
+            }
+
+            return $locked->fresh(['permohonan', 'tambahanDana']);
         });
     }
 }

@@ -16,6 +16,14 @@ class NotifikasiController extends Controller
         $service->tandaiDibaca($notifikasi, $request->user());
 
         if ($notifikasi->tautan) {
+            if (
+                preg_match('/^\/umum\/surat\/masuk\/(\d+)/', $notifikasi->tautan, $cocok)
+                && ! $request->user()->bolehAksiBidang('umum', 'view')
+                && ! $request->user()->adalahUpzEksternal()
+            ) {
+                return redirect()->route('disposisi-surat.show', (int) $cocok[1]);
+            }
+
             return redirect($notifikasi->tautan);
         }
 

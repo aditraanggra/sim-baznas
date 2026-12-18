@@ -6,6 +6,7 @@ use App\Actions\Distribusi\FinalkanBeritaAcaraPenyaluran;
 use App\Actions\Distribusi\ProsesLangkahPermohonan;
 use App\Actions\Distribusi\TolakPermohonan;
 use App\Actions\Distribusi\UbahDetailPermohonan;
+use App\Actions\Keuangan\SimpanPengeluaranKas;
 use App\Models\Asnaf;
 use App\Models\AuditLog;
 use App\Models\BentukBantuan;
@@ -13,6 +14,7 @@ use App\Models\Desa;
 use App\Models\Disposisi;
 use App\Models\MetodeBayar;
 use App\Models\Mustahik;
+use App\Models\PengeluaranKas;
 use App\Models\Penyaluran;
 use App\Models\PenyaluranItem;
 use App\Models\Permohonan;
@@ -21,6 +23,7 @@ use App\Models\Program;
 use App\Models\SumberDana;
 use App\Models\User;
 use Database\Seeders\BidangSeeder;
+use Database\Seeders\CoaPsak109Seeder;
 use Database\Seeders\MasterDanaSeeder;
 use Database\Seeders\MasterOperasionalSeeder;
 use Database\Seeders\PeranSeeder;
@@ -37,6 +40,7 @@ beforeEach(function () {
         WilayahSeeder::class,
         MasterDanaSeeder::class,
         MasterOperasionalSeeder::class,
+        CoaPsak109Seeder::class,
     ]);
 });
 
@@ -113,11 +117,16 @@ function siapkanKonteksUbahDetail(string $targetStatus = 'diajukan'): array
             'nominal_disetujui' => 2_000_000,
         ]);
 
-        test()->actingAs($stafPendis);
-        $permohonan = app(ProsesLangkahPermohonan::class)->jalankan([
+        test()->actingAs($keuangan);
+        app(SimpanPengeluaranKas::class)->jalankan([
+            'tanggal' => '2026-12-05',
+            'jenis' => PengeluaranKas::JENIS_PENYALURAN_BANTUAN,
             'permohonan_id' => $permohonan->id,
-            'aksi' => 'dana_tersedia',
+            'penerima' => $stafPendis->name,
+            'uraian' => "Penyerahan dana {$permohonan->nomor}",
+            'langsung_final' => true,
         ]);
+        $permohonan = $permohonan->fresh();
 
         test()->actingAs($pelayanan);
         $permohonan = app(ProsesLangkahPermohonan::class)->jalankan([

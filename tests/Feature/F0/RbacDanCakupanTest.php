@@ -54,11 +54,17 @@ it('F0-03 K7: SimpanPengguna otomatis memberi peran amil untuk pengguna internal
         ->and($pengurusUpz->adalahUpzEksternal())->toBeTrue();
 });
 
-it('F0-03: kartuLauncher dan matriks peran x bidang x aksi sesuai K7', function () {
+it('F0-03: kartuLauncher dan matriks peran x bidang x aksi sesuai K7 dan K22', function () {
     $pelayananMuzakki = User::factory()->create()->assignRole(['pelayanan_muzakki', 'amil']);
-    expect($pelayananMuzakki->kartuLauncher())->toBe(['pengumpulan', 'umum'])
+    expect($pelayananMuzakki->kartuLauncher())->toBe(['pengumpulan'])
         ->and($pelayananMuzakki->bolehAksiBidang('pengumpulan', 'create'))->toBeTrue()
+        ->and($pelayananMuzakki->bolehAksiBidang('umum', 'view'))->toBeFalse()
         ->and($pelayananMuzakki->bolehAksiBidang('distribusi', 'view'))->toBeFalse();
+
+    $amilMurni = User::factory()->create()->assignRole(['amil']);
+    expect($amilMurni->kartuLauncher())->toBe([])
+        ->and($amilMurni->bolehAksiBidang('umum', 'view'))->toBeFalse();
+    $this->actingAs($amilMurni)->get('/umum')->assertForbidden();
 
     $pelayananMuzakkiTanpaAmil = User::factory()->create()->assignRole(['pelayanan_muzakki']);
     expect($pelayananMuzakkiTanpaAmil->kartuLauncher())->toBe(['pengumpulan']);

@@ -5,12 +5,14 @@ use App\Actions\Distribusi\ProsesLangkahPermohonan;
 use App\Actions\Distribusi\SimpanMustahik;
 use App\Actions\Distribusi\UnggahDokumenMustahik;
 use App\Actions\Distribusi\VerifikasiMustahik;
+use App\Actions\Keuangan\SimpanPengeluaranKas;
 use App\Models\Asnaf;
 use App\Models\AuditLog;
 use App\Models\Desa;
 use App\Models\Disposisi;
 use App\Models\JenisDokumen;
 use App\Models\Kegiatan;
+use App\Models\PengeluaranKas;
 use App\Models\Penyaluran;
 use App\Models\Permohonan;
 use App\Models\Program;
@@ -18,6 +20,7 @@ use App\Models\SumberDana;
 use App\Models\User;
 use App\Services\IdentitasPribadiService;
 use Database\Seeders\BidangSeeder;
+use Database\Seeders\CoaPsak109Seeder;
 use Database\Seeders\MasterDanaSeeder;
 use Database\Seeders\MasterOperasionalSeeder;
 use Database\Seeders\PeranSeeder;
@@ -35,6 +38,7 @@ beforeEach(function () {
         WilayahSeeder::class,
         MasterDanaSeeder::class,
         MasterOperasionalSeeder::class,
+        CoaPsak109Seeder::class,
     ]);
 });
 
@@ -198,20 +202,31 @@ it('PDP-T03, PDP-T04 & PDP-T05 K8 Q-14: rute permohonan 6 tahap baru dan wewenan
         ->and($permohonan->langkah_sekarang)->toBe(6)
         ->and($permohonan->kesiapan_keuangan)->toBe('diminta');
 
-    // Peran Keuangan TIDAK berwenang menandai Dana Tersedia; hanya Staff Pendis/Pendag.
+    // Tombol manual Dana Tersedia ditolak untuk siapa pun (termasuk Staf Pendis & Keuangan); perpindahan Tahap 6 -> 7 lewat Pengeluaran Kas.
     $this->actingAs($keuangan);
     expect(fn () => app(ProsesLangkahPermohonan::class)->jalankan([
         'permohonan_id' => $permohonan->id,
         'aksi' => 'dana_tersedia',
-    ]))->toThrow(AuthorizationException::class);
+    ]))->toThrow(ValidationException::class);
 
-    // Tahap 6 -> 7: Staff Pendis menandai Dana Tersedia.
     $this->actingAs($stafPendis);
-    $permohonan = app(ProsesLangkahPermohonan::class)->jalankan([
+    expect(fn () => app(ProsesLangkahPermohonan::class)->jalankan([
         'permohonan_id' => $permohonan->id,
         'aksi' => 'dana_tersedia',
-        'catatan' => 'Dana sudah diambil dari Bagian Keuangan.',
+    ]))->toThrow(ValidationException::class);
+
+    // Tahap 6 -> 7: Bagian Keuangan membuat & memfinalkan Pengeluaran Kas Penyaluran Bantuan -> otomatis Dana Tersedia.
+    $this->actingAs($keuangan);
+    app(SimpanPengeluaranKas::class)->jalankan([
+        'tanggal' => '2026-11-22',
+        'jenis' => PengeluaranKas::JENIS_PENYALURAN_BANTUAN,
+        'permohonan_id' => $permohonan->id,
+        'penerima' => $stafPendis->name,
+        'uraian' => "Penyerahan dana bantuan {$permohonan->nomor}",
+        'langsung_final' => true,
     ]);
+
+    $permohonan = $permohonan->fresh();
     expect($permohonan->status_kode)->toBe('dana_tersedia')
         ->and($permohonan->kesiapan_keuangan)->toBe('siap')
         ->and($permohonan->langkah_sekarang)->toBe(7);
@@ -274,7 +289,15 @@ it('PDP-T04 & PDP-T08 K8: Administrator dapat menuntaskan 7 tahap sendirian dan 
     $permohonan = $proses(['nominal_disetujui' => 1_800_000]);
     expect($permohonan->status_kode)->toBe('proses_staf');
 
-    $proses(['aksi' => 'dana_tersedia']);
+    app(SimpanPengeluaranKas::class)->jalankan([
+        'tanggal' => now()->toDateString(),
+        'jenis' => PengeluaranKas::JENIS_PENYALURAN_BANTUAN,
+        'permohonan_id' => $permohonan->id,
+        'penerima' => 'Bidang Pendistribusian',
+        'uraian' => "Penyerahan dana {$permohonan->nomor}",
+        'langsung_final' => true,
+    ]);
+
     $selesai = $proses([
         'nominal_realisasi' => 1_800_000,
         'tanggal_realisasi' => now()->toDateString(),

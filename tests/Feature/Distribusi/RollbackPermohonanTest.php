@@ -5,15 +5,19 @@ use App\Actions\Distribusi\PerbaruiPermohonan;
 use App\Actions\Distribusi\ProsesLangkahPermohonan;
 use App\Actions\Distribusi\RollbackPermohonan;
 use App\Actions\Distribusi\TolakPermohonan;
+use App\Actions\Keuangan\BatalkanPengeluaranKas;
+use App\Actions\Keuangan\SimpanPengeluaranKas;
 use App\Models\Asnaf;
 use App\Models\AuditLog;
 use App\Models\Desa;
 use App\Models\Disposisi;
+use App\Models\PengeluaranKas;
 use App\Models\Permohonan;
 use App\Models\Program;
 use App\Models\SumberDana;
 use App\Models\User;
 use Database\Seeders\BidangSeeder;
+use Database\Seeders\CoaPsak109Seeder;
 use Database\Seeders\MasterDanaSeeder;
 use Database\Seeders\MasterOperasionalSeeder;
 use Database\Seeders\PeranSeeder;
@@ -31,6 +35,7 @@ beforeEach(function () {
         WilayahSeeder::class,
         MasterDanaSeeder::class,
         MasterOperasionalSeeder::class,
+        CoaPsak109Seeder::class,
     ]);
 });
 
@@ -133,13 +138,18 @@ function siapkanPermohonanPadaTahap(string $targetStatus): array
         return compact('permohonan', 'pelayanan', 'kabag', 'staf', 'waka2', 'waka1', 'ketua', 'keuangan', 'admin', 'program', 'zf', 'fakir');
     }
 
-    test()->actingAs($staf);
-    $permohonan = app(ProsesLangkahPermohonan::class)->jalankan([
+    test()->actingAs($keuangan);
+    $pengeluaran = app(SimpanPengeluaranKas::class)->jalankan([
+        'tanggal' => now()->toDateString(),
+        'jenis' => PengeluaranKas::JENIS_PENYALURAN_BANTUAN,
         'permohonan_id' => $permohonan->id,
-        'aksi' => 'dana_tersedia',
+        'penerima' => $staf->name,
+        'uraian' => "Penyerahan dana {$permohonan->nomor}",
+        'langsung_final' => true,
     ]);
+    $permohonan = $permohonan->fresh();
     if ($targetStatus === 'dana_tersedia') {
-        return compact('permohonan', 'pelayanan', 'kabag', 'staf', 'waka2', 'waka1', 'ketua', 'keuangan', 'admin', 'program', 'zf', 'fakir');
+        return compact('permohonan', 'pengeluaran', 'pelayanan', 'kabag', 'staf', 'waka2', 'waka1', 'ketua', 'keuangan', 'admin', 'program', 'zf', 'fakir');
     }
 
     test()->actingAs($pelayanan);
@@ -153,7 +163,7 @@ function siapkanPermohonanPadaTahap(string $targetStatus): array
     return compact('permohonan', 'pelayanan', 'kabag', 'staf', 'waka2', 'waka1', 'ketua', 'keuangan', 'admin', 'program', 'zf', 'fakir');
 }
 
-it('Rollback loncat langsung dari Dana Tersedia ke Revisi Pelayanan Mustahik mereset keputusan pasca-tujuan namun menjaga berkas & log', function () {
+it('Rollback loncat langsung pasca pembatalan Pengeluaran Kas dari Dana Tersedia ke Revisi Pelayanan Mustahik mereset keputusan namun menjaga berkas & log', function () {
     $ctx = siapkanPermohonanPadaTahap('dana_tersedia');
     $permohonan = $ctx['permohonan'];
 
@@ -161,8 +171,24 @@ it('Rollback loncat langsung dari Dana Tersedia ke Revisi Pelayanan Mustahik mer
         ->and($permohonan->kesiapan_keuangan)->toBe('siap')
         ->and($permohonan->keuangan_siap_at)->not->toBeNull();
 
-    // Pelayanan Mustahik sebagai pemegang tahap Dana Tersedia melompat balik ke Revisi Pelayanan Mustahik (Tahap 1).
-    $this->actingAs($ctx['pelayanan'])
+    // Selama Pengeluaran Kas final aktif, rollback dari Dana Tersedia ditolak.
+    $this->actingAs($ctx['pelayanan']);
+    expect(fn () => app(RollbackPermohonan::class)->jalankan([
+        'permohonan_id' => $permohonan->id,
+        'status_tujuan' => 'revisi_pelayanan',
+        'alasan_rollback' => 'NIK dan proposal lampiran awal perlu diperbaiki pemohon.',
+    ]))->toThrow(ValidationException::class);
+
+    // Setelah Kabag PKP membatalkan Pengeluaran Kas di modul Keuangan, permohonan otomatis mundur ke Tahap 6 (proses_staf).
+    $kabagPkp = User::factory()->create()->assignRole(['kabag_pkp', 'amil']);
+    $this->actingAs($kabagPkp);
+    app(BatalkanPengeluaranKas::class)->jalankan([
+        'id' => $ctx['pengeluaran']->id,
+        'alasan_batal' => 'Data proposal permohonan perlu direvisi oleh Pelayanan Mustahik.',
+    ]);
+
+    // Kabag Pendis melakukan rollback ke Revisi Pelayanan Mustahik (Tahap 1).
+    $this->actingAs($ctx['kabag'])
         ->post(route('distribusi.permohonan.rollback', $permohonan), [
             'status_tujuan' => 'revisi_pelayanan',
             'alasan_rollback' => 'NIK dan proposal lampiran awal perlu diperbaiki pemohon.',
@@ -323,16 +349,18 @@ it('Rollback dari Proses Staff ke ACC Ketua maupun ke Asesmen mereset nominal AC
         ->and($kembaliAsesmen->kesiapan_keuangan)->toBe('belum');
 });
 
-it('Rollback dari Dana Tersedia ke Proses Staff mempertahankan nominal ACC Ketua dan mereset kesiapan keuangan ke diminta', function () {
+it('Pembatalan Pengeluaran Kas dari Dana Tersedia otomatis mengembalikan ke Proses Staff sambil mempertahankan nominal ACC Ketua dan mereset kesiapan keuangan ke diminta', function () {
     $ctx = siapkanPermohonanPadaTahap('dana_tersedia');
     $permohonan = $ctx['permohonan'];
 
-    $this->actingAs($ctx['kabag']);
-    $hasil = app(RollbackPermohonan::class)->jalankan([
-        'permohonan_id' => $permohonan->id,
-        'status_tujuan' => 'proses_staf',
-        'alasan_rollback' => 'Nomor rekening penyaluran dari Keuangan perlu dikoreksi.',
+    $kabagPkp = User::factory()->create()->assignRole(['kabag_pkp', 'amil']);
+    $this->actingAs($kabagPkp);
+    app(BatalkanPengeluaranKas::class)->jalankan([
+        'id' => $ctx['pengeluaran']->id,
+        'alasan_batal' => 'Nominal atau tanggal penyerahan kas di Keuangan perlu diterbitkan ulang.',
     ]);
+
+    $hasil = $permohonan->fresh();
 
     expect($hasil->status_kode)->toBe('proses_staf')
         ->and($hasil->langkah_sekarang)->toBe(6)
