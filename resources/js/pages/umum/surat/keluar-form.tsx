@@ -42,9 +42,10 @@ interface Props {
     jenis_list: { id: number; kode: string; nama: string }[];
     template_list: TemplateItem[];
     surat_masuk_list: { id: number; label: string }[];
+    penandatangan_default?: { nama: string; jabatan: string };
 }
 
-export default function SuratKeluarForm({ surat, surat_masuk_awal_id, jenis_list, template_list, surat_masuk_list }: Props) {
+export default function SuratKeluarForm({ surat, surat_masuk_awal_id, jenis_list, template_list, surat_masuk_list, penandatangan_default }: Props) {
     const isEdit = Boolean(surat);
 
     const breadcrumbs: BreadcrumbItem[] = [
@@ -86,8 +87,8 @@ export default function SuratKeluarForm({ surat, surat_masuk_awal_id, jenis_list
         isi: surat?.isi ?? template_list.find((t) => String(t.id) === String(templateAwal))?.isi ?? '',
         data_placeholder: surat?.data_placeholder ?? {},
         tembusan: surat?.tembusan ?? '',
-        nama_penandatangan: surat?.nama_penandatangan ?? 'H. Yosef Umar',
-        jabatan_penandatangan: surat?.jabatan_penandatangan ?? 'Ketua BAZNAS Kabupaten Cianjur',
+        nama_penandatangan: surat?.nama_penandatangan ?? penandatangan_default?.nama ?? 'KH. Deny Saeful Rohman',
+        jabatan_penandatangan: surat?.jabatan_penandatangan ?? penandatangan_default?.jabatan ?? 'Ketua BAZNAS Kabupaten Cianjur',
         berkas_lampiran: null,
         ajukan_persetujuan: false,
     });

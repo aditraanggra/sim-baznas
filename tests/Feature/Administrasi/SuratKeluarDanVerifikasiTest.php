@@ -169,3 +169,15 @@ it('ADM-T03: revisi kembali ke draft, pembatalan tanpa hard delete, PDF kop seri
     expect(SuratKeluar::find($suratFinal->id))->not->toBeNull()
         ->and($suratFinal->fresh()->status_kode)->toBe('dibatalkan');
 });
+
+it('mengisi default penandatangan surat keluar dengan nama Ketua BAZNAS', function () {
+    $adminArsip = User::factory()->create()->assignRole(['admin_arsip', 'amil']);
+
+    $this->actingAs($adminArsip)
+        ->get(route('umum.surat.keluar.create'))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->component('umum/surat/keluar-form')
+            ->where('penandatangan_default.nama', 'KH. Deny Saeful Rohman')
+            ->where('penandatangan_default.jabatan', 'Ketua BAZNAS Kabupaten Cianjur'));
+});

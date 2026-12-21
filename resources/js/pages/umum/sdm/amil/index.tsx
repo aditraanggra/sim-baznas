@@ -1,6 +1,7 @@
 import { InputNIK, InputTelepon, PageHeader, StatusBadge } from '@/components/app';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
+import { DatePicker } from '@/components/ui/calendar';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -691,20 +692,19 @@ export default function AmilIndex({
                             </div>
 
                             <div className="grid gap-3 sm:grid-cols-2">
-                                <div>
-                                    <InputNIK
-                                        id="amil-nik"
-                                        label={`NIK (16 digit)${amilSedangDiubah?.nik_masked ? ` · Tersimpan: ${amilSedangDiubah.nik_masked}` : ''}`}
-                                        value={form.data.nik}
-                                        onChange={(v) => form.setData('nik', v)}
-                                        error={form.errors.nik}
-                                        helperText={amilSedangDiubah?.punya_nik ? 'Isi hanya jika ingin mengubah NIK.' : undefined}
-                                        className="h-9"
-                                    />
-                                </div>
+                                <InputNIK
+                                    id="amil-nik"
+                                    label={`NIK (16 digit)${amilSedangDiubah?.nik_masked ? ` · ${amilSedangDiubah.nik_masked}` : ''}`}
+                                    value={form.data.nik}
+                                    onChange={(v) => form.setData('nik', v)}
+                                    error={form.errors.nik}
+                                    helperText={amilSedangDiubah?.punya_nik ? 'Isi hanya jika ingin mengubah NIK.' : undefined}
+                                />
 
                                 <div className="space-y-1.5">
-                                    <Label htmlFor="amil-jk">Jenis Kelamin</Label>
+                                    <Label htmlFor="amil-jk" className="block truncate">
+                                        Jenis Kelamin
+                                    </Label>
                                     <Select
                                         value={form.data.jenis_kelamin || '__kosong__'}
                                         onValueChange={(v) => form.setData('jenis_kelamin', v === '__kosong__' ? '' : v)}
@@ -726,12 +726,13 @@ export default function AmilIndex({
 
                             <div className="grid gap-3 sm:grid-cols-2">
                                 <div className="space-y-1.5">
-                                    <Label htmlFor="amil-telepon">Telepon / WhatsApp</Label>
+                                    <Label htmlFor="amil-telepon" className="block truncate">
+                                        Telepon / WhatsApp
+                                    </Label>
                                     <InputTelepon
                                         id="amil-telepon"
                                         value={form.data.telepon}
                                         onChange={(v) => form.setData('telepon', v)}
-                                        className="h-9"
                                     />
                                     {form.errors.telepon && <p className="text-destructive text-xs">{form.errors.telepon}</p>}
                                 </div>
@@ -761,13 +762,14 @@ export default function AmilIndex({
                                 </div>
 
                                 <div className="space-y-1.5">
-                                    <Label htmlFor="amil-tanggal-lahir">Tanggal Lahir</Label>
-                                    <Input
+                                    <Label htmlFor="amil-tanggal-lahir" className="block truncate">
+                                        Tanggal Lahir
+                                    </Label>
+                                    <DatePicker
                                         id="amil-tanggal-lahir"
-                                        type="date"
                                         value={form.data.tanggal_lahir}
-                                        onChange={(e) => form.setData('tanggal_lahir', e.target.value)}
-                                        className="h-9"
+                                        onChange={(v) => form.setData('tanggal_lahir', v)}
+                                        clearable
                                     />
                                 </div>
 
@@ -850,24 +852,27 @@ export default function AmilIndex({
 
                             <div className="grid gap-3 sm:grid-cols-2">
                                 <div className="space-y-1.5">
-                                    <Label htmlFor="amil-jabatan-catatan">Nama Jabatan Tambahan (opsional)</Label>
+                                    <Label htmlFor="amil-jabatan-catatan" className="block truncate">
+                                        Jabatan Tambahan (opsional)
+                                    </Label>
                                     <Input
                                         id="amil-jabatan-catatan"
                                         value={form.data.jabatan_catatan}
                                         onChange={(e) => form.setData('jabatan_catatan', e.target.value)}
-                                        placeholder="Jika jabatan spesifik belum ada di master"
+                                        placeholder="Jika belum ada di master"
                                         className="h-9"
                                     />
                                 </div>
 
                                 <div className="space-y-1.5">
-                                    <Label htmlFor="amil-tanggal-masuk">Tanggal Masuk</Label>
-                                    <Input
+                                    <Label htmlFor="amil-tanggal-masuk" className="block truncate">
+                                        Tanggal Masuk
+                                    </Label>
+                                    <DatePicker
                                         id="amil-tanggal-masuk"
-                                        type="date"
                                         value={form.data.tanggal_masuk}
-                                        onChange={(e) => form.setData('tanggal_masuk', e.target.value)}
-                                        className="h-9"
+                                        onChange={(v) => form.setData('tanggal_masuk', v)}
+                                        clearable
                                     />
                                 </div>
                             </div>
@@ -911,18 +916,22 @@ export default function AmilIndex({
 
                             <div className="grid gap-3 sm:grid-cols-2">
                                 <div className="space-y-1.5">
-                                    <Label htmlFor="amil-nomor-sk">Nomor SK Terakhir</Label>
+                                    <Label htmlFor="amil-nomor-sk" className="block truncate">
+                                        Nomor SK Terakhir
+                                    </Label>
                                     <Input
                                         id="amil-nomor-sk"
                                         value={form.data.nomor_sk_terakhir}
                                         onChange={(e) => form.setData('nomor_sk_terakhir', e.target.value)}
-                                        placeholder="Opsional, bisa diunggah di tab SK"
+                                        placeholder="Opsional, unggah di tab SK"
                                         className="h-9"
                                     />
                                 </div>
 
                                 <div className="space-y-1.5">
-                                    <Label htmlFor="amil-user">Tautkan Akun Login (opsional)</Label>
+                                    <Label htmlFor="amil-user" className="block truncate">
+                                        Tautkan Akun Login (opsional)
+                                    </Label>
                                     <Select
                                         value={form.data.user_id || '__kosong__'}
                                         onValueChange={(v) => form.setData('user_id', v === '__kosong__' ? '' : v)}

@@ -347,6 +347,10 @@ class SuratKeluarController extends Controller
             'jenis_list' => $jenisList,
             'template_list' => $templateList,
             'surat_masuk_list' => $suratMasukList,
+            'penandatangan_default' => [
+                'nama' => (string) config('sisfozis.pejabat_disposisi.ketua_nama', 'KH. Deny Saeful Rohman'),
+                'jabatan' => 'Ketua BAZNAS Kabupaten Cianjur',
+            ],
         ];
     }
 }

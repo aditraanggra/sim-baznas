@@ -12,6 +12,7 @@ import {
 } from '@/components/ui/alert-dialog';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
+import { DatePicker } from '@/components/ui/calendar';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
@@ -816,12 +817,11 @@ export default function AmilShow({ amil, dokumen, daftar_jabatan, daftar_bidang,
                             <div>
                                 <InputNIK
                                     id="ubah-nik"
-                                    label={`NIK Baru (16 digit)${amil.nik_masked ? ` · Tersimpan: ${amil.nik_masked}` : ''}`}
+                                    label={`NIK Baru (16 digit)${amil.nik_masked ? ` · ${amil.nik_masked}` : ''}`}
                                     value={formUbah.data.nik}
                                     onChange={(v) => formUbah.setData('nik', v)}
                                     error={formUbah.errors.nik}
                                     helperText={amil.punya_nik ? 'Kosongkan jika tidak mengubah NIK.' : undefined}
-                                    className="h-9"
                                 />
                             </div>
                             <div className="space-y-1.5">
@@ -830,7 +830,6 @@ export default function AmilShow({ amil, dokumen, daftar_jabatan, daftar_bidang,
                                     id="ubah-telepon"
                                     value={formUbah.data.telepon}
                                     onChange={(v) => formUbah.setData('telepon', v)}
-                                    className="h-9"
                                 />
                             </div>
                         </div>
@@ -878,13 +877,14 @@ export default function AmilShow({ amil, dokumen, daftar_jabatan, daftar_bidang,
                                 />
                             </div>
                             <div className="space-y-1.5">
-                                <Label htmlFor="ubah-tanggal-lahir">Tanggal Lahir</Label>
-                                <Input
+                                <Label htmlFor="ubah-tanggal-lahir" className="block truncate">
+                                    Tanggal Lahir
+                                </Label>
+                                <DatePicker
                                     id="ubah-tanggal-lahir"
-                                    type="date"
                                     value={formUbah.data.tanggal_lahir}
-                                    onChange={(e) => formUbah.setData('tanggal_lahir', e.target.value)}
-                                    className="h-9"
+                                    onChange={(v) => formUbah.setData('tanggal_lahir', v)}
+                                    clearable
                                 />
                             </div>
                             <div className="space-y-1.5">
@@ -992,13 +992,14 @@ export default function AmilShow({ amil, dokumen, daftar_jabatan, daftar_bidang,
 
                         <div className="grid gap-3 sm:grid-cols-2">
                             <div className="space-y-1.5">
-                                <Label htmlFor="ubah-tanggal-masuk">Tanggal Masuk</Label>
-                                <Input
+                                <Label htmlFor="ubah-tanggal-masuk" className="block truncate">
+                                    Tanggal Masuk
+                                </Label>
+                                <DatePicker
                                     id="ubah-tanggal-masuk"
-                                    type="date"
                                     value={formUbah.data.tanggal_masuk}
-                                    onChange={(e) => formUbah.setData('tanggal_masuk', e.target.value)}
-                                    className="h-9"
+                                    onChange={(v) => formUbah.setData('tanggal_masuk', v)}
+                                    clearable
                                 />
                             </div>
                             <div className="space-y-1.5">
@@ -1064,12 +1065,11 @@ export default function AmilShow({ amil, dokumen, daftar_jabatan, daftar_bidang,
                         {formStatus.data.status_aktif === 'berhenti' && (
                             <div className="space-y-1.5">
                                 <Label htmlFor="tanggal-berhenti">Tanggal Berhenti</Label>
-                                <Input
+                                <DatePicker
                                     id="tanggal-berhenti"
-                                    type="date"
                                     value={formStatus.data.tanggal_berhenti}
-                                    onChange={(e) => formStatus.setData('tanggal_berhenti', e.target.value)}
-                                    className="h-9"
+                                    onChange={(v) => formStatus.setData('tanggal_berhenti', v)}
+                                    clearable
                                 />
                             </div>
                         )}
@@ -1152,37 +1152,41 @@ export default function AmilShow({ amil, dokumen, daftar_jabatan, daftar_bidang,
                             </div>
 
                             <div className="space-y-1.5">
-                                <Label htmlFor="dok-terbit">Tanggal Terbit</Label>
-                                <Input
+                                <Label htmlFor="dok-terbit" className="block truncate">
+                                    Tanggal Terbit
+                                </Label>
+                                <DatePicker
                                     id="dok-terbit"
-                                    type="date"
                                     value={dokumenForm.tanggal_terbit}
-                                    onChange={(e) => setDokumenForm((p) => ({ ...p, tanggal_terbit: e.target.value }))}
-                                    className="h-9"
+                                    onChange={(v) => setDokumenForm((p) => ({ ...p, tanggal_terbit: v }))}
+                                    clearable
                                 />
                             </div>
                         </div>
 
                         <div className="grid gap-3 sm:grid-cols-2">
                             <div className="space-y-1.5">
-                                <Label htmlFor="dok-mulai">Berlaku Mulai</Label>
-                                <Input
+                                <Label htmlFor="dok-mulai" className="block truncate">
+                                    Berlaku Mulai
+                                </Label>
+                                <DatePicker
                                     id="dok-mulai"
-                                    type="date"
                                     value={dokumenForm.berlaku_mulai}
-                                    onChange={(e) => setDokumenForm((p) => ({ ...p, berlaku_mulai: e.target.value }))}
-                                    className="h-9"
+                                    onChange={(v) => setDokumenForm((p) => ({ ...p, berlaku_mulai: v }))}
+                                    clearable
                                 />
                             </div>
 
                             <div className="space-y-1.5">
-                                <Label htmlFor="dok-sampai">Berlaku Sampai (kosong = tetap)</Label>
-                                <Input
+                                <Label htmlFor="dok-sampai" className="block truncate">
+                                    Berlaku Sampai
+                                </Label>
+                                <DatePicker
                                     id="dok-sampai"
-                                    type="date"
                                     value={dokumenForm.berlaku_sampai}
-                                    onChange={(e) => setDokumenForm((p) => ({ ...p, berlaku_sampai: e.target.value }))}
-                                    className="h-9"
+                                    onChange={(v) => setDokumenForm((p) => ({ ...p, berlaku_sampai: v }))}
+                                    placeholder="Kosong = tetap"
+                                    clearable
                                 />
                                 {dokumenErrors.berlaku_sampai && (
                                     <p className="text-destructive text-xs">{dokumenErrors.berlaku_sampai}</p>
