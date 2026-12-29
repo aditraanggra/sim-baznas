@@ -1,5 +1,14 @@
 <?php
 
+use App\Http\Controllers\Pkp\Bku\BkuCashOpnameController;
+use App\Http\Controllers\Pkp\Bku\BkuDebitController;
+use App\Http\Controllers\Pkp\Bku\BkuKreditController;
+use App\Http\Controllers\Pkp\Bku\BkuLaporanBulananController;
+use App\Http\Controllers\Pkp\Bku\BkuMateraiController;
+use App\Http\Controllers\Pkp\Bku\BkuNotaController;
+use App\Http\Controllers\Pkp\Bku\BkuPencairanController;
+use App\Http\Controllers\Pkp\Bku\BkuSlipGajiController;
+use App\Http\Controllers\Pkp\Bku\BkuVerifikasiController;
 use App\Http\Controllers\Pkp\BkuController;
 use App\Http\Controllers\Pkp\BukuBesarController;
 use App\Http\Controllers\Pkp\CashOpnameController;
@@ -180,4 +189,124 @@ Route::middleware([
             ->name('rekap-rekening.batalkan');
         Route::get('rekap-rekening/{transaksi}/bukti', [RekapRekeningController::class, 'unduhBukti'])
             ->name('rekap-rekening.bukti');
+
+        // =========================================================================
+        // Modul BKU Amil (13 Menu Keuangan: Transaksi, Materai, Laporan, Penggajian)
+        // =========================================================================
+
+        // 1. Debit (Masuk)
+        Route::prefix('debit')->name('debit.')->group(function (): void {
+            Route::get('/', [BkuDebitController::class, 'index'])->name('index');
+            Route::get('excel', [BkuDebitController::class, 'excel'])->name('excel');
+            Route::get('cetak', [BkuDebitController::class, 'cetak'])->name('cetak');
+
+            Route::middleware([AksesKeuanganService::middlewarePeran(AksesKeuanganService::PERAN_KELOLA)])->group(function (): void {
+                Route::post('/', [BkuDebitController::class, 'store'])->name('store');
+                Route::delete('massal', [BkuDebitController::class, 'hapusMassal'])->name('hapus-massal');
+                Route::post('impor', [BkuDebitController::class, 'impor'])->name('impor');
+                Route::get('template-impor', [BkuDebitController::class, 'templateImpor'])->name('template-impor');
+            });
+        });
+
+        // 2. Kredit (Keluar) & Kwitansi
+        Route::prefix('kredit')->name('kredit.')->group(function (): void {
+            Route::get('/', [BkuKreditController::class, 'index'])->name('index');
+            Route::get('excel', [BkuKreditController::class, 'excel'])->name('excel');
+            Route::get('cetak', [BkuKreditController::class, 'cetak'])->name('cetak');
+            Route::get('kwitansi', [BkuKreditController::class, 'kwitansi'])->name('kwitansi');
+
+            Route::middleware([AksesKeuanganService::middlewarePeran(AksesKeuanganService::PERAN_KELOLA)])->group(function (): void {
+                Route::post('/', [BkuKreditController::class, 'store'])->name('store');
+                Route::delete('massal', [BkuKreditController::class, 'hapusMassal'])->name('hapus-massal');
+                Route::post('impor', [BkuKreditController::class, 'impor'])->name('impor');
+                Route::get('template-impor', [BkuKreditController::class, 'templateImpor'])->name('template-impor');
+            });
+
+            Route::get('{kredit}', [BkuKreditController::class, 'show'])->whereNumber('kredit')->name('show');
+        });
+
+        // 3. Cash Opname BKU
+        Route::prefix('kas-opname')->name('kas-opname.')->group(function (): void {
+            Route::get('/', [BkuCashOpnameController::class, 'index'])->name('index');
+            Route::middleware([AksesKeuanganService::middlewarePeran(AksesKeuanganService::PERAN_KELOLA)])->group(function (): void {
+                Route::post('/', [BkuCashOpnameController::class, 'store'])->name('store');
+                Route::delete('massal', [BkuCashOpnameController::class, 'hapusMassal'])->name('hapus-massal');
+            });
+            Route::get('{opname}', [BkuCashOpnameController::class, 'show'])->whereNumber('opname')->name('show');
+            Route::get('{opname}/cetak', [BkuCashOpnameController::class, 'cetak'])->whereNumber('opname')->name('cetak');
+        });
+
+        // 4 & 5. Materai (Debit & Kredit)
+        Route::prefix('materai/{tipe}')
+            ->whereIn('tipe', ['debit', 'kredit'])
+            ->name('materai.')
+            ->group(function (): void {
+                Route::get('/', [BkuMateraiController::class, 'index'])->name('index');
+                Route::get('excel', [BkuMateraiController::class, 'excel'])->name('excel');
+                Route::get('cetak', [BkuMateraiController::class, 'cetak'])->name('cetak');
+                Route::middleware([AksesKeuanganService::middlewarePeran(AksesKeuanganService::PERAN_KELOLA)])->group(function (): void {
+                    Route::post('/', [BkuMateraiController::class, 'store'])->name('store');
+                    Route::delete('massal', [BkuMateraiController::class, 'hapusMassal'])->name('hapus-massal');
+                });
+            });
+
+        // 6. Laporan Bulanan
+        Route::prefix('laporan-bulanan')->name('laporan-bulanan.')->group(function (): void {
+            Route::get('/', [BkuLaporanBulananController::class, 'index'])->name('index');
+            Route::get('excel', [BkuLaporanBulananController::class, 'excel'])->name('excel');
+            Route::get('cetak', [BkuLaporanBulananController::class, 'cetak'])->name('cetak');
+        });
+
+        // 7. Pencairan Dana
+        Route::prefix('pencairan')->name('pencairan.')->group(function (): void {
+            Route::get('/', [BkuPencairanController::class, 'index'])->name('index');
+            Route::middleware([AksesKeuanganService::middlewarePeran(AksesKeuanganService::PERAN_KELOLA)])->group(function (): void {
+                Route::post('/', [BkuPencairanController::class, 'store'])->name('store');
+                Route::delete('massal', [BkuPencairanController::class, 'hapusMassal'])->name('hapus-massal');
+            });
+            Route::get('{pencairan}', [BkuPencairanController::class, 'show'])->whereNumber('pencairan')->name('show');
+            Route::get('{pencairan}/cetak', [BkuPencairanController::class, 'cetak'])->whereNumber('pencairan')->name('cetak');
+        });
+
+        // 8. Verifikasi Data (KETAT: hanya keuangan, kabag_pkp, admin)
+        Route::prefix('verifikasi')
+            ->name('verifikasi.')
+            ->middleware([AksesKeuanganService::middlewarePeran(AksesKeuanganService::PERAN_KELOLA)])
+            ->group(function (): void {
+                Route::get('/', [BkuVerifikasiController::class, 'index'])->name('index');
+                Route::post('unggah', [BkuVerifikasiController::class, 'unggah'])->name('unggah');
+                Route::delete('massal', [BkuVerifikasiController::class, 'hapusMassal'])->name('hapus-massal');
+                Route::get('template', [BkuVerifikasiController::class, 'template'])->name('template');
+                Route::get('cetak', [BkuVerifikasiController::class, 'cetak'])->name('cetak');
+                Route::get('{verifikasi}', [BkuVerifikasiController::class, 'show'])->whereNumber('verifikasi')->name('show');
+                Route::put('{verifikasi}', [BkuVerifikasiController::class, 'update'])->whereNumber('verifikasi')->name('update');
+            });
+
+        // 9. Slip Gaji (KETAT: hanya keuangan, kabag_pkp, admin)
+        Route::prefix('slip-gaji')
+            ->name('slip-gaji.')
+            ->middleware([AksesKeuanganService::middlewarePeran(AksesKeuanganService::PERAN_KELOLA)])
+            ->group(function (): void {
+                Route::get('/', [BkuSlipGajiController::class, 'index'])->name('index');
+                Route::post('pegawai', [BkuSlipGajiController::class, 'simpanPegawai'])->name('pegawai.simpan');
+                Route::delete('pegawai/{pegawai}', [BkuSlipGajiController::class, 'hapusPegawai'])->whereNumber('pegawai')->name('pegawai.hapus');
+                Route::patch('pegawai/{pegawai}/koperasi', [BkuSlipGajiController::class, 'ubahKoperasi'])->whereNumber('pegawai')->name('pegawai.koperasi');
+                Route::post('tanggal', [BkuSlipGajiController::class, 'simpanTanggal'])->name('tanggal');
+                Route::post('periode', [BkuSlipGajiController::class, 'buatPeriode'])->name('periode.buat');
+                Route::delete('periode', [BkuSlipGajiController::class, 'hapusPeriode'])->name('periode.hapus');
+                Route::get('cetak', [BkuSlipGajiController::class, 'cetak'])->name('cetak');
+            });
+
+        // 10, 11, 12. Nota Gaji, Nota Mamin, Nota Pendamping
+        Route::prefix('nota/{jenis}')
+            ->whereIn('jenis', ['gaji', 'mamin', 'pendamping'])
+            ->name('nota.')
+            ->group(function (): void {
+                Route::get('/', [BkuNotaController::class, 'index'])->name('index');
+                Route::middleware([AksesKeuanganService::middlewarePeran(AksesKeuanganService::PERAN_KELOLA)])->group(function (): void {
+                    Route::post('/', [BkuNotaController::class, 'store'])->name('store');
+                    Route::delete('massal', [BkuNotaController::class, 'hapusMassal'])->name('hapus-massal');
+                });
+                Route::get('{nota}/cetak', [BkuNotaController::class, 'cetak'])->whereNumber('nota')->name('cetak');
+            });
     });

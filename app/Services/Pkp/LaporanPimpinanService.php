@@ -77,8 +77,9 @@ class LaporanPimpinanService
         $tanggalAkhir = $periode['tanggal_akhir'];
         $bulanAkhir = $periode['bulan_akhir'];
 
-        $bulanFilterRkat = $periode['mode_bulan'] === 'ytd' ? $bulanAkhir : null;
-        $realisasi = $this->realisasiService->hitung($tahun, $bulanFilterRkat);
+        $bulanFilterRkat = $periode['bulan'];
+        $modeFilterRkat = $periode['mode_bulan'] === 'bulanan' ? 'bulanan' : 'ytd';
+        $realisasi = $this->realisasiService->hitung($tahun, $bulanFilterRkat, null, $modeFilterRkat);
 
         $posisiKeuangan = $this->hitungPosisiKeuangan($tahun, $bulanAkhir, $tanggalAkhir);
         $laporanFinal = $posisiKeuangan['laporan_final'];
@@ -87,12 +88,14 @@ class LaporanPimpinanService
             $tahun,
             $tanggalAwal,
             $tanggalAkhir,
+            $realisasi,
             $laporanFinal,
         );
         $kinerjaDistribusi = $this->hitungKinerjaDistribusi(
             $tahun,
             $tanggalAwal,
             $tanggalAkhir,
+            $realisasi,
             $kinerjaPengumpulan['total_penerimaan'],
         );
         $kinerjaOperasional = $this->hitungKinerjaOperasional(
@@ -273,6 +276,7 @@ class LaporanPimpinanService
     }
 
     /**
+     * @param  array<string, mixed>  $realisasi
      * @param  array<string, mixed>|null  $laporanFinal
      * @return array<string, mixed>
      */
@@ -280,6 +284,7 @@ class LaporanPimpinanService
         int $tahun,
         string $tanggalAwal,
         string $tanggalAkhir,
+        array $realisasi,
         ?array $laporanFinal,
     ): array {
         $ringkasPenerimaan = DB::table('penerimaan as p')
@@ -409,8 +414,117 @@ class LaporanPimpinanService
             'jumlah_penerimaan' => $laporanFinal['jumlah_penerimaan'],
         ] : null;
 
+        $rkatL2 = collect($realisasi['baris'] ?? [])
+            ->filter(fn (array $b) => $b['grup'] === 'L2')
+            ->map(fn (array $b) => [
+                'id' => $b['id'],
+                'kode' => $b['kode'],
+                'nama' => $b['nama'],
+                'tingkat' => $b['tingkat'],
+                'induk_id' => $b['induk_id'],
+                'target_rkat' => (int) ($b['target_rkat'] ?? 0),
+                'realisasi' => (int) ($b['realisasi'] ?? 0),
+                'selisih' => (int) ($b['selisih'] ?? 0),
+                'persen' => $b['persen'] ?? null,
+                'persen_label' => $b['persen_label'] ?? '-',
+            ])
+            ->values()
+            ->all();
+
+        $totalPenerimaan = (int) ($ringkasPenerimaan->total_penerimaan ?? 0);
+
+        $muzakkiMunfikRow = DB::table('penerimaan as p')
+            ->join('penerimaan_item as pi', 'pi.penerimaan_id', '=', 'p.id')
+            ->join('sumber_dana as sd', 'sd.id', '=', 'pi.sumber_dana_id')
+            ->join('jenis_dana as jd', 'jd.id', '=', 'sd.jenis_dana_id')
+            ->leftJoin('muzakki as m', 'm.id', '=', 'p.muzakki_id')
+            ->where('p.status', 'final')
+            ->whereBetween('p.tanggal', [$tanggalAwal, $tanggalAkhir])
+            ->selectRaw("
+                COUNT(DISTINCT p.muzakki_id) as total_unik,
+                COUNT(DISTINCT CASE WHEN jd.kode = 'ZAKAT' THEN p.muzakki_id END) as muzakki,
+                COUNT(DISTINCT CASE WHEN jd.kode = 'ZAKAT' AND m.jenis = 'perorangan' THEN p.muzakki_id END) as muzakki_perorangan,
+                COUNT(DISTINCT CASE WHEN jd.kode = 'ZAKAT' AND m.jenis = 'lembaga' THEN p.muzakki_id END) as muzakki_lembaga,
+                COUNT(DISTINCT CASE WHEN jd.kode <> 'ZAKAT' THEN p.muzakki_id END) as munfik,
+                COUNT(DISTINCT CASE WHEN jd.kode <> 'ZAKAT' AND m.jenis = 'perorangan' THEN p.muzakki_id END) as munfik_perorangan,
+                COUNT(DISTINCT CASE WHEN jd.kode <> 'ZAKAT' AND m.jenis = 'lembaga' THEN p.muzakki_id END) as munfik_lembaga
+            ")
+            ->first();
+
+        $muzakkiMunfik = [
+            'total_unik' => (int) ($muzakkiMunfikRow->total_unik ?? 0),
+            'muzakki' => (int) ($muzakkiMunfikRow->muzakki ?? 0),
+            'muzakki_perorangan' => (int) ($muzakkiMunfikRow->muzakki_perorangan ?? 0),
+            'muzakki_lembaga' => (int) ($muzakkiMunfikRow->muzakki_lembaga ?? 0),
+            'munfik' => (int) ($muzakkiMunfikRow->munfik ?? 0),
+            'munfik_perorangan' => (int) ($muzakkiMunfikRow->munfik_perorangan ?? 0),
+            'munfik_lembaga' => (int) ($muzakkiMunfikRow->munfik_lembaga ?? 0),
+        ];
+
+        $kanalRows = DB::table('penerimaan as p')
+            ->join('penerimaan_item as pi', 'pi.penerimaan_id', '=', 'p.id')
+            ->join('metode_bayar as mb', 'mb.id', '=', 'p.metode_bayar_id')
+            ->where('p.status', 'final')
+            ->whereBetween('p.tanggal', [$tanggalAwal, $tanggalAkhir])
+            ->groupBy('mb.id', 'mb.kode', 'mb.nama', 'mb.kategori_kanal')
+            ->selectRaw("
+                mb.id,
+                mb.kode,
+                mb.nama,
+                COALESCE(mb.kategori_kanal, 'non_digital') as kategori_kanal,
+                COUNT(DISTINCT p.id) as jumlah_transaksi,
+                COALESCE(SUM(pi.jumlah), 0)::bigint as nilai
+            ")
+            ->orderByDesc('nilai')
+            ->get();
+
+        $totalDigital = 0;
+        $transaksiDigital = 0;
+        $totalNonDigital = 0;
+        $transaksiNonDigital = 0;
+        $rincianMetode = [];
+
+        foreach ($kanalRows as $kr) {
+            $nilai = (int) $kr->nilai;
+            $trx = (int) $kr->jumlah_transaksi;
+            $kanal = $kr->kategori_kanal === 'digital' ? 'digital' : 'non_digital';
+            if ($kanal === 'digital') {
+                $totalDigital += $nilai;
+                $transaksiDigital += $trx;
+            } else {
+                $totalNonDigital += $nilai;
+                $transaksiNonDigital += $trx;
+            }
+            $rincianMetode[] = [
+                'kode' => $kr->kode,
+                'nama' => $kr->nama,
+                'kategori_kanal' => $kanal,
+                'jumlah_transaksi' => $trx,
+                'nilai' => $nilai,
+                'porsi_label' => HitungRkat::tampil(HitungRkat::persen($nilai, $totalPenerimaan)),
+            ];
+        }
+
+        $digitalVsNonDigital = [
+            'digital' => [
+                'label' => 'Digital',
+                'nilai' => $totalDigital,
+                'jumlah_transaksi' => $transaksiDigital,
+                'porsi_label' => HitungRkat::tampil(HitungRkat::persen($totalDigital, $totalPenerimaan)),
+            ],
+            'non_digital' => [
+                'label' => 'Non-Digital',
+                'nilai' => $totalNonDigital,
+                'jumlah_transaksi' => $transaksiNonDigital,
+                'porsi_label' => HitungRkat::tampil(HitungRkat::persen($totalNonDigital, $totalPenerimaan)),
+            ],
+            'rincian_metode' => $rincianMetode,
+        ];
+
+        $rekapUpzKhusus = $this->hitungRekapUpzKhusus($tanggalAwal, $tanggalAkhir, $totalPenerimaan);
+
         return [
-            'total_penerimaan' => (int) ($ringkasPenerimaan->total_penerimaan ?? 0),
+            'total_penerimaan' => $totalPenerimaan,
             'jumlah_transaksi' => (int) ($ringkasPenerimaan->jumlah_transaksi ?? 0),
             'muzakki_menyetor' => (int) ($ringkasPenerimaan->muzakki_menyetor ?? 0),
             'muzakki_perorangan_menyetor' => (int) ($ringkasPenerimaan->muzakki_perorangan_menyetor ?? 0),
@@ -422,6 +536,10 @@ class LaporanPimpinanService
             'total_upz' => (int) ($ringkasPenerimaan->total_upz ?? 0),
             'upz_menyetor' => (int) ($ringkasPenerimaan->upz_menyetor ?? 0),
             'total_upz_aktif' => DB::table('upz')->whereNull('deleted_at')->where('aktif', true)->count(),
+            'rkat_l2' => $rkatL2,
+            'muzakki_munfik' => $muzakkiMunfik,
+            'digital_vs_nondigital' => $digitalVsNonDigital,
+            'rekap_upz_khusus' => $rekapUpzKhusus,
             'tren_bulanan' => $trenBulanan,
             'komposisi_dana' => $komposisiDana,
             'per_sumber_dana' => $perSumberDana,
@@ -432,12 +550,115 @@ class LaporanPimpinanService
     }
 
     /**
+     * Rekap penerimaan UPZ khusus terpisah: DIBALEKA, Kemenag, Kantor Kecamatan, dan BUMD.
+     *
+     * @return list<array{
+     *     kode: string,
+     *     label: string,
+     *     total_upz_aktif: int,
+     *     upz_menyetor: int,
+     *     jumlah_transaksi: int,
+     *     total_setoran: int,
+     *     porsi_label: string,
+     *     rincian_upz: list<array{id: int, kode: string, nama: string, jumlah_transaksi: int, total_setoran: int}>
+     * }>
+     */
+    private function hitungRekapUpzKhusus(string $tanggalAwal, string $tanggalAkhir, int $totalPenerimaan): array
+    {
+        $daftarUpz = DB::table('upz as u')
+            ->leftJoin('jenis_upz as ju', 'ju.id', '=', 'u.jenis_upz_id')
+            ->whereNull('u.deleted_at')
+            ->where('u.aktif', true)
+            ->orderBy('u.nama')
+            ->get(['u.id', 'u.kode', 'u.nama', 'ju.kode as jenis_kode']);
+
+        $setoranPerUpz = DB::table('penerimaan as p')
+            ->join('penerimaan_item as pi', 'pi.penerimaan_id', '=', 'p.id')
+            ->where('p.status', 'final')
+            ->whereNotNull('p.upz_id')
+            ->whereBetween('p.tanggal', [$tanggalAwal, $tanggalAkhir])
+            ->groupBy('p.upz_id')
+            ->selectRaw('
+                p.upz_id,
+                COUNT(DISTINCT p.id) as jumlah_transaksi,
+                COALESCE(SUM(pi.jumlah), 0)::bigint as total_setoran
+            ')
+            ->get()
+            ->keyBy('upz_id');
+
+        $kelompok = [
+            'dibaleka' => ['kode' => 'dibaleka', 'label' => 'UPZ DIBALEKA', 'upz' => []],
+            'kemenag' => ['kode' => 'kemenag', 'label' => 'UPZ Kemenag', 'upz' => []],
+            'kantor_kecamatan' => ['kode' => 'kantor_kecamatan', 'label' => 'UPZ Kantor Kecamatan', 'upz' => []],
+            'bumd' => ['kode' => 'bumd', 'label' => 'UPZ BUMD', 'upz' => []],
+        ];
+
+        foreach ($daftarUpz as $u) {
+            $jenisKode = mb_strtoupper((string) ($u->jenis_kode ?? ''), 'UTF-8');
+            $kodeUpz = mb_strtoupper((string) ($u->kode ?? ''), 'UTF-8');
+            $namaLower = mb_strtolower((string) $u->nama, 'UTF-8');
+
+            $targetKey = null;
+            if ($jenisKode === 'DIBALEKA' || str_contains($namaLower, 'dibaleka')) {
+                $targetKey = 'dibaleka';
+            } elseif (str_contains($namaLower, 'kemenag') || str_contains($namaLower, 'kementerian agama') || str_contains($kodeUpz, 'KEMENAG')) {
+                $targetKey = 'kemenag';
+            } elseif ($jenisKode === 'KECAMATAN' || str_contains($namaLower, 'kecamatan')) {
+                $targetKey = 'kantor_kecamatan';
+            } elseif (
+                $jenisKode === 'PERUSAHAAN'
+                || $jenisKode === 'BUMD'
+                || str_contains($namaLower, 'bumd')
+                || str_contains($namaLower, 'perumda')
+                || str_contains($namaLower, 'pdam')
+                || str_contains($namaLower, 'bpr')
+            ) {
+                $targetKey = 'bumd';
+            }
+
+            if ($targetKey !== null) {
+                $stat = $setoranPerUpz->get($u->id);
+                $kelompok[$targetKey]['upz'][] = [
+                    'id' => (int) $u->id,
+                    'kode' => (string) $u->kode,
+                    'nama' => (string) $u->nama,
+                    'jumlah_transaksi' => (int) ($stat->jumlah_transaksi ?? 0),
+                    'total_setoran' => (int) ($stat->total_setoran ?? 0),
+                ];
+            }
+        }
+
+        return array_values(array_map(function (array $item) use ($totalPenerimaan): array {
+            $rincian = $item['upz'];
+            usort($rincian, fn (array $a, array $b) => [$b['total_setoran'], $a['nama']] <=> [$a['total_setoran'], $b['nama']]);
+
+            $totalSetoran = array_sum(array_column($rincian, 'total_setoran'));
+            $jumlahTrx = array_sum(array_column($rincian, 'jumlah_transaksi'));
+            $upzMenyetor = count(array_filter($rincian, fn (array $r) => $r['total_setoran'] > 0));
+            $porsi = HitungRkat::persen($totalSetoran, $totalPenerimaan);
+
+            return [
+                'kode' => $item['kode'],
+                'label' => $item['label'],
+                'total_upz_aktif' => count($rincian),
+                'upz_menyetor' => $upzMenyetor,
+                'jumlah_transaksi' => $jumlahTrx,
+                'total_setoran' => $totalSetoran,
+                'porsi_label' => HitungRkat::tampil($porsi),
+                'rincian_upz' => $rincian,
+            ];
+        }, $kelompok));
+    }
+
+    /**
+     * @param  array<string, mixed>  $realisasi
      * @return array<string, mixed>
      */
     private function hitungKinerjaDistribusi(
         int $tahun,
         string $tanggalAwal,
         string $tanggalAkhir,
+        array $realisasi,
         int $totalPenerimaan,
     ): array {
         $ringkasPenyaluran = DB::table('penyaluran as py')
@@ -550,6 +771,26 @@ class LaporanPimpinanService
         $totalPenyaluran = (int) ($ringkasPenyaluran->total_penyaluran ?? 0);
         $rasioPenyaluran = HitungRkat::persen($totalPenyaluran, $totalPenerimaan);
 
+        $formatPosRkat = fn (string $grup): array => collect($realisasi['baris'] ?? [])
+            ->filter(fn (array $b) => $b['grup'] === $grup)
+            ->map(fn (array $b) => [
+                'id' => $b['id'],
+                'kode' => $b['kode'],
+                'nama' => $b['nama'],
+                'tingkat' => $b['tingkat'],
+                'induk_id' => $b['induk_id'],
+                'target_rkat' => (int) ($b['target_rkat'] ?? 0),
+                'realisasi' => (int) ($b['realisasi'] ?? 0),
+                'selisih' => (int) ($b['selisih'] ?? 0),
+                'persen' => $b['persen'] ?? null,
+                'persen_label' => $b['persen_label'] ?? '-',
+            ])
+            ->values()
+            ->all();
+
+        $perPosL3 = $formatPosRkat('L3');
+        $perPosL4 = $formatPosRkat('L4');
+
         return [
             'total_penyaluran' => $totalPenyaluran,
             'total_komitmen' => (int) ($ringkasPenyaluran->total_komitmen ?? 0),
@@ -563,6 +804,10 @@ class LaporanPimpinanService
             'permohonan_ditolak' => $permohonanDitolak,
             'rasio_penyaluran' => $rasioPenyaluran,
             'rasio_penyaluran_label' => HitungRkat::tampil($rasioPenyaluran),
+            'ringkasan_l3' => $realisasi['ringkasan_lampiran']['L3'] ?? ['target_rkat' => 0, 'realisasi' => 0, 'selisih' => 0, 'persen' => null, 'persen_label' => '-'],
+            'ringkasan_l4' => $realisasi['ringkasan_lampiran']['L4'] ?? ['target_rkat' => 0, 'realisasi' => 0, 'selisih' => 0, 'persen' => null, 'persen_label' => '-'],
+            'per_pos_l3' => $perPosL3,
+            'per_pos_l4' => $perPosL4,
             'tren_bulanan' => $trenBulanan,
             'penyaluran_per_program' => $perProgram,
             'penyaluran_per_asnaf' => $perAsnaf,
@@ -731,7 +976,44 @@ class LaporanPimpinanService
             ];
         }
 
+        $ringkasanL6 = $realisasi['ringkasan_lampiran']['L6'] ?? ['target_rkat' => 0, 'realisasi' => 0, 'persen' => null, 'persen_label' => '-'];
+        $targetRkatL6 = (int) ($ringkasanL6['target_rkat'] ?? 0);
+        $realisasiL6 = (int) ($ringkasanL6['realisasi'] ?? 0);
+        $persenSerapanL6 = HitungRkat::persen($realisasiL6, $targetRkatL6);
+
+        $perPosL6 = collect($realisasi['baris'] ?? [])
+            ->filter(fn (array $b) => $b['grup'] === 'L6')
+            ->map(function (array $b): array {
+                $target = (int) ($b['target_rkat'] ?? 0);
+                $realisasiPos = (int) ($b['realisasi'] ?? 0);
+                $persen = HitungRkat::persen($realisasiPos, $target);
+
+                return [
+                    'id' => $b['id'],
+                    'kode' => $b['kode'],
+                    'nama' => $b['nama'],
+                    'tingkat' => $b['tingkat'],
+                    'induk_id' => $b['induk_id'],
+                    'target_rkat' => $target,
+                    'realisasi' => $realisasiPos,
+                    'selisih' => $target - $realisasiPos,
+                    'persen_label' => HitungRkat::tampil($persen),
+                ];
+            })
+            ->filter(fn (array $b) => $b['target_rkat'] > 0 || $b['realisasi'] > 0 || $b['induk_id'] === null)
+            ->values()
+            ->all();
+
+        $penerimaanAmilEfektif = $realisasiL6 > 0 ? $realisasiL6 : $estimasiHakAmil;
+        $surplusDefisitAmil = $penerimaanAmilEfektif - $realisasiL7;
+
         return [
+            'target_rkat_l6' => $targetRkatL6,
+            'realisasi_l6' => $realisasiL6,
+            'persen_serapan_l6' => $persenSerapanL6,
+            'persen_serapan_l6_label' => HitungRkat::tampil($persenSerapanL6),
+            'per_pos_l6' => $perPosL6,
+            'surplus_defisit_amil' => $surplusDefisitAmil,
             'target_rkat_l7' => $targetRkatL7,
             'realisasi_l7' => $realisasiL7,
             'realisasi_kas_operasional' => $realisasiKasOperasional,

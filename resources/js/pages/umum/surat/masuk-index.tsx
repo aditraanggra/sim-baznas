@@ -1,4 +1,12 @@
-import { InputCari, PageHeader, StatusBadge, UnggahBerkas } from '@/components/app';
+import {
+    InputCari,
+    InputTelepon,
+    PageHeader,
+    StatusBadge,
+    UnggahBerkas,
+    type WilayahDesaOpsi,
+    type WilayahKecamatanOpsi,
+} from '@/components/app';
 import { Button } from '@/components/ui/button';
 import { DatePicker } from '@/components/ui/calendar';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -43,6 +51,8 @@ interface Props {
         disposisi_saya: boolean;
     };
     bisa_catat: boolean;
+    kecamatan_list: WilayahKecamatanOpsi[];
+    desa_list: WilayahDesaOpsi[];
 }
 
 const breadcrumbs: BreadcrumbItem[] = [
@@ -50,7 +60,7 @@ const breadcrumbs: BreadcrumbItem[] = [
     { title: 'Surat Masuk', href: '/umum/surat/masuk' },
 ];
 
-export default function SuratMasukIndex({ surat_list, filter, bisa_catat }: Props) {
+export default function SuratMasukIndex({ surat_list, filter, bisa_catat, kecamatan_list, desa_list }: Props) {
     const [cari, setCari] = React.useState(filter.cari);
     const [sheetTerbuka, setSheetTerbuka] = React.useState(false);
 
@@ -59,6 +69,10 @@ export default function SuratMasukIndex({ surat_list, filter, bisa_catat }: Prop
         tanggal_surat: string;
         tanggal_terima: string;
         pengirim: string;
+        alamat: string;
+        kecamatan_id: string;
+        desa_id: string;
+        no_hp: string;
         perihal: string;
         ringkasan: string;
         sifat: string;
@@ -70,6 +84,10 @@ export default function SuratMasukIndex({ surat_list, filter, bisa_catat }: Prop
         tanggal_surat: new Date().toISOString().slice(0, 10),
         tanggal_terima: new Date().toISOString().slice(0, 10),
         pengirim: '',
+        alamat: '',
+        kecamatan_id: '',
+        desa_id: '',
+        no_hp: '',
         perihal: '',
         ringkasan: '',
         sifat: 'biasa',
@@ -77,6 +95,13 @@ export default function SuratMasukIndex({ surat_list, filter, bisa_catat }: Prop
         catatan: '',
         berkas: null,
     });
+
+    const desaTersaring = React.useMemo(() => {
+        if (!form.data.kecamatan_id) {
+            return [];
+        }
+        return desa_list.filter((d) => String(d.kecamatan_id) === form.data.kecamatan_id);
+    }, [desa_list, form.data.kecamatan_id]);
 
     const terapkanFilter = React.useCallback(
         (tambahan: Partial<typeof filter> = {}) => {
@@ -218,7 +243,7 @@ export default function SuratMasukIndex({ surat_list, filter, bisa_catat }: Prop
                                 value={cari}
                                 onChange={setCari}
                                 onClear={() => triggerImmediate('')}
-                                placeholder="Cari nomor agenda, nomor surat, pengirim, atau perihal..."
+                                placeholder="Cari nomor agenda, nomor surat, pengirim, alamat, No. HP, atau perihal..."
                             />
                             <Button type="submit" variant="outline" className="h-9">
                                 Cari
@@ -351,6 +376,80 @@ export default function SuratMasukIndex({ surat_list, filter, bisa_catat }: Prop
                             />
                             {form.errors.pengirim && <p className="text-destructive text-xs">{form.errors.pengirim}</p>}
                         </div>
+
+                        <div className="space-y-1.5">
+                            <Label htmlFor="sm-alamat">Alamat (opsional)</Label>
+                            <textarea
+                                id="sm-alamat"
+                                rows={2}
+                                value={form.data.alamat}
+                                onChange={(e) => form.setData('alamat', e.target.value)}
+                                placeholder="Jl. / Kp. / RT / RW pengirim"
+                                className="border-input bg-background w-full rounded-md border px-3 py-2 text-sm"
+                            />
+                            {form.errors.alamat && <p className="text-destructive text-xs">{form.errors.alamat}</p>}
+                        </div>
+
+                        <div className="grid gap-3 sm:grid-cols-2">
+                            <div className="space-y-1.5">
+                                <Label htmlFor="sm-kecamatan">Kecamatan (opsional)</Label>
+                                <Select
+                                    value={form.data.kecamatan_id || '__kosong__'}
+                                    onValueChange={(v) => {
+                                        const nilai = v === '__kosong__' ? '' : v;
+                                        form.setData((prev) => ({
+                                            ...prev,
+                                            kecamatan_id: nilai,
+                                            desa_id: '',
+                                        }));
+                                    }}
+                                >
+                                    <SelectTrigger id="sm-kecamatan" className="h-9">
+                                        <SelectValue placeholder="Pilih kecamatan" />
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                        <SelectItem value="__kosong__">Kosongkan / Luar Cianjur</SelectItem>
+                                        {kecamatan_list.map((k) => (
+                                            <SelectItem key={k.id} value={String(k.id)}>
+                                                {k.nama}
+                                            </SelectItem>
+                                        ))}
+                                    </SelectContent>
+                                </Select>
+                                {form.errors.kecamatan_id && <p className="text-destructive text-xs">{form.errors.kecamatan_id}</p>}
+                            </div>
+                            <div className="space-y-1.5">
+                                <Label htmlFor="sm-desa">Desa / Kelurahan (opsional)</Label>
+                                <Select
+                                    value={form.data.desa_id || '__kosong__'}
+                                    onValueChange={(v) => form.setData('desa_id', v === '__kosong__' ? '' : v)}
+                                    disabled={!form.data.kecamatan_id}
+                                >
+                                    <SelectTrigger id="sm-desa" className="h-9">
+                                        <SelectValue placeholder={form.data.kecamatan_id ? 'Pilih desa / kelurahan' : 'Pilih kecamatan dulu'} />
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                        <SelectItem value="__kosong__">Kosongkan</SelectItem>
+                                        {desaTersaring.map((d) => (
+                                            <SelectItem key={d.id} value={String(d.id)}>
+                                                {d.nama}
+                                            </SelectItem>
+                                        ))}
+                                    </SelectContent>
+                                </Select>
+                                {form.errors.desa_id && <p className="text-destructive text-xs">{form.errors.desa_id}</p>}
+                            </div>
+                        </div>
+
+                        <InputTelepon
+                            id="sm-no-hp"
+                            label="No. HP (opsional)"
+                            value={form.data.no_hp}
+                            onChange={(v) => form.setData('no_hp', v)}
+                            placeholder="Contoh: 081234567890"
+                            helperText="Hanya angka (8–20 digit)."
+                            error={form.errors.no_hp}
+                        />
 
                         <div className="grid gap-3 sm:grid-cols-3">
                             <div className="space-y-1.5 sm:col-span-2">

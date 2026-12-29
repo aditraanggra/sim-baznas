@@ -73,8 +73,14 @@ export function bolehLihatRkatDanSaldo(peran: string[]): boolean {
     return peran.some((p) => PERAN_LIHAT_RKAT_DAN_SALDO.has(p));
 }
 
+export const PERAN_KELOLA_KEUANGAN = new Set(['keuangan', 'kabag_pkp', 'admin']);
+
 export function bolehLihatKeuangan(peran: string[]): boolean {
     return peran.some((p) => PERAN_LIHAT_KEUANGAN.has(p));
+}
+
+export function bolehKelolaKeuangan(peran: string[]): boolean {
+    return peran.some((p) => PERAN_KELOLA_KEUANGAN.has(p));
 }
 
 export const BIDANG_META: Record<string, { kode: string; nama: string; warna: string; url: string }> = {
@@ -214,10 +220,48 @@ export const navPerBidang: Record<string, NavGroup[]> = {
             title: 'Keuangan',
             items: [
                 { title: 'Dasbor Keuangan', url: '/pkp/keuangan', icon: Wallet },
+                { title: 'Penyerahan Dana Permohonan', url: '/pkp/keuangan/pengeluaran', icon: ArrowLeftRight },
+                {
+                    title: 'Transaksi',
+                    url: '/pkp/keuangan/transaksi',
+                    icon: BookText,
+                    children: [
+                        { title: 'Debit (Masuk)', url: '/pkp/keuangan/debit' },
+                        { title: 'Kredit (Keluar)', url: '/pkp/keuangan/kredit' },
+                        { title: 'Cash Opname', url: '/pkp/keuangan/kas-opname' },
+                    ],
+                },
+                {
+                    title: 'Materai',
+                    url: '/pkp/keuangan/materai',
+                    icon: Receipt,
+                    children: [
+                        { title: 'Debit Materai', url: '/pkp/keuangan/materai/debit' },
+                        { title: 'Kredit Materai', url: '/pkp/keuangan/materai/kredit' },
+                    ],
+                },
+                {
+                    title: 'Laporan',
+                    url: '/pkp/keuangan/laporan-bku',
+                    icon: FileSpreadsheet,
+                    children: [
+                        { title: 'Laporan Bulanan', url: '/pkp/keuangan/laporan-bulanan' },
+                        { title: 'Pencairan Dana', url: '/pkp/keuangan/pencairan' },
+                        { title: 'Verifikasi Data', url: '/pkp/keuangan/verifikasi' },
+                    ],
+                },
+                {
+                    title: 'Penggajian',
+                    url: '/pkp/keuangan/penggajian',
+                    icon: Banknote,
+                    children: [
+                        { title: 'Slip Gaji', url: '/pkp/keuangan/slip-gaji' },
+                        { title: 'Nota Gaji', url: '/pkp/keuangan/nota/gaji' },
+                        { title: 'Nota Mamin', url: '/pkp/keuangan/nota/mamin' },
+                        { title: 'Nota Pendamping', url: '/pkp/keuangan/nota/pendamping' },
+                    ],
+                },
                 { title: 'Bagan Akun (COA)', url: '/pkp/keuangan/coa', icon: ListTree },
-                { title: 'Buku Kas Umum (BKU)', url: '/pkp/keuangan/bku', icon: BookText },
-                { title: 'Pengeluaran Kas', url: '/pkp/keuangan/pengeluaran', icon: ArrowLeftRight },
-                { title: 'Cash Opname', url: '/pkp/keuangan/cash-opname', icon: Banknote },
                 { title: 'Jurnal Umum', url: '/pkp/keuangan/jurnal', icon: BookCheck },
                 { title: 'Buku Besar & Neraca Saldo', url: '/pkp/keuangan/buku-besar', icon: Scale },
                 { title: 'Laporan PSAK 109', url: '/pkp/keuangan/laporan', icon: FileCheck },

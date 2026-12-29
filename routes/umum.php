@@ -67,6 +67,9 @@ Route::middleware(['auth', 'bidang:umum,view'])
                 ->middleware('bidang:umum,create')
                 ->name('masuk.store');
             Route::get('masuk/{suratMasuk}', [SuratMasukController::class, 'show'])->name('masuk.show');
+            Route::put('masuk/{suratMasuk}', [SuratMasukController::class, 'update'])
+                ->middleware('bidang:umum,update')
+                ->name('masuk.update');
             Route::post('masuk/{suratMasuk}/teruskan-ketua', [SuratMasukController::class, 'teruskanKetua'])
                 ->name('masuk.teruskan-ketua');
             Route::post('masuk/{suratMasuk}/disposisi', [SuratMasukController::class, 'disposisi'])

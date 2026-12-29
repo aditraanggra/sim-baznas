@@ -89,12 +89,13 @@ class HandleInertiaRequests extends Middleware
                 ? DisposisiSurat::query()->where('kepada_user_id', $user->id)->where('status', 'menunggu')->count()
                 : 0,
             'flash' => [
-                'sukses' => fn () => $request->session()->get('sukses'),
+                'sukses' => fn () => $request->session()->get('sukses') ?? $request->session()->get('success'),
                 'peringatan' => fn () => $request->session()->get('peringatan'),
                 'error' => fn () => $request->session()->get('error'),
                 'muzakki_baru_id' => fn () => $request->session()->get('muzakki_baru_id'),
                 'mustahik_baru_id' => fn () => $request->session()->get('mustahik_baru_id'),
                 'tautan_baru' => fn () => $request->session()->get('tautan_baru'),
+                'saved_opname_id' => fn () => $request->session()->get('saved_opname_id'),
             ],
         ]);
     }

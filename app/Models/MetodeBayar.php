@@ -10,6 +10,10 @@ class MetodeBayar extends Model
 {
     use MemilikiPembuat, SoftDeletes;
 
+    public const KANAL_DIGITAL = 'digital';
+
+    public const KANAL_NON_DIGITAL = 'non_digital';
+
     /** @var list<string> */
     public const KODE_PENCAIRAN = ['TUNAI', 'TRANSFER'];
 
@@ -19,6 +23,7 @@ class MetodeBayar extends Model
         'kode',
         'nama',
         'butuh_rekening',
+        'kategori_kanal',
         'aktif',
         'created_by',
     ];

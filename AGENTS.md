@@ -7,6 +7,7 @@ Sumber kebenaran:
 - **Spesifikasi desain UI:** `docs/DESIGN.md` (di dalam aplikasi; hijau BAZNAS di launcher, login, dan halaman publik).
 - **Standar UI front end:** Setiap pembuatan atau pengubahan UI front end wajib membaca `docs/DESIGN.md` sebagai arah desain dan memuat skill `antislop` (beserta sub-skill terkait seperti `antislop-ui`, `antislop-human`, `antislop-layoutmobile`, `antislop-copywriting`) sebagai filter kualitas.
 - **Pertanyaan terbuka & keputusan:** `docs/open-questions.md`.
+- **Peta codebase & panduan pelacakan bug:** `docs/panduan/README.md` (indeks gejala bug → file & peta detail per modul di `docs/panduan/01..07`).
 - **Bahasa UI, dokumen, dan balasan ke pengguna:** **Bahasa Indonesia**.
 
 ## Stack
@@ -65,7 +66,8 @@ Sumber kebenaran:
 2. Tulis rencana implementasi modul, **berhenti untuk review** (wajib untuk tugas L/XL; tugas S boleh langsung dikerjakan sesuai `TASK.md`).
 3. Setelah disetujui: migrasi + model, lalu Action + uji aturan, lalu halaman, lalu seed.
 4. Jalankan uji dan lint; periksa kriteria selesai di dokumen modul/`TASK.md`.
-5. Review manual dan merge.
+5. Bila menambah atau mengubah struktur modul (rute, Controller, Action/Service inti, halaman React, SQL View, atau template PDF/Excel), perbarui peta terkait di `docs/panduan/`.
+6. Review manual dan merge.
 
 ## Konvensi
 

@@ -2,6 +2,7 @@ import { NavMain } from '@/components/nav-main';
 import { NavUser } from '@/components/nav-user';
 import { Sidebar, SidebarContent, SidebarFooter, SidebarHeader, SidebarMenu, SidebarMenuButton, SidebarMenuItem } from '@/components/ui/sidebar';
 import {
+    bolehKelolaKeuangan,
     bolehLihatKeuangan,
     bolehLihatRkatDanSaldo,
     deteksiBidangAktif,
@@ -52,6 +53,8 @@ const URL_MENU_AKUNTANSI = new Set([
     '/pkp/keuangan/laporan',
 ]);
 
+const URL_MENU_KEUANGAN_KETAT = new Set(['/pkp/keuangan/verifikasi', '/pkp/keuangan/slip-gaji']);
+
 export function AppSidebar() {
     const page = usePage<SharedData>();
     const { auth, disposisi_saya_count = 0, fitur } = page.props;
@@ -65,6 +68,7 @@ export function AppSidebar() {
     const bolehLihatSdm = !adalahUpzEksternal && peran.some((p) => PERAN_LIHAT_SDM.has(p));
     const bolehLihatRkatSaldo = bolehLihatRkatDanSaldo(peran);
     const bolehAksesKeuangan = !adalahUpzEksternal && bolehLihatKeuangan(peran);
+    const bolehKelolaKeu = !adalahUpzEksternal && bolehKelolaKeuangan(peran);
     const bidangAktif = deteksiBidangAktif(page.url);
 
     let groups =
@@ -120,7 +124,17 @@ export function AppSidebar() {
             .filter((g) => !((g.title === 'Keuangan' || g.title === 'Posisi Keuangan') && !bolehAksesKeuangan))
             .map((g) => ({
                 ...g,
-                items: g.items.filter((item) => akuntansiAktif || !URL_MENU_AKUNTANSI.has(item.url)),
+                items: g.items
+                    .filter((item) => akuntansiAktif || !URL_MENU_AKUNTANSI.has(item.url))
+                    .map((item) =>
+                        item.children
+                            ? {
+                                  ...item,
+                                  children: item.children.filter((sub) => bolehKelolaKeu || !URL_MENU_KEUANGAN_KETAT.has(sub.url)),
+                              }
+                            : item,
+                    )
+                    .filter((item) => !item.children || item.children.length > 0),
             }))
             .filter((g) => g.items.length > 0);
     }

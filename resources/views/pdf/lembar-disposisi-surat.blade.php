@@ -38,6 +38,23 @@
             <th>Tanggal Diterima</th>
             <td>{{ $surat->tanggal_terima?->translatedFormat('d F Y') ?? '-' }}</td>
         </tr>
+        @if ($surat->alamat || $surat->desa || $surat->kecamatan || $surat->no_hp)
+            <tr>
+                <th>Alamat / Wilayah</th>
+                <td>
+                    @php
+                        $bagianAlamat = array_filter([
+                            $surat->alamat,
+                            $surat->desa?->nama ? 'Desa '.$surat->desa->nama : null,
+                            $surat->kecamatan?->nama ? 'Kec. '.$surat->kecamatan->nama : null,
+                        ]);
+                    @endphp
+                    {{ count($bagianAlamat) > 0 ? implode(', ', $bagianAlamat) : '-' }}
+                </td>
+                <th>No. HP</th>
+                <td>{{ $surat->no_hp ?? '-' }}</td>
+            </tr>
+        @endif
         <tr>
             <th>Perihal</th>
             <td colspan="3"><strong>{{ $surat->perihal }}</strong></td>

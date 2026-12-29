@@ -25,6 +25,7 @@ class DatabaseSeeder extends Seeder
             KategoriDokumenSeeder::class,
             CoaPsak109Seeder::class,
             TemplateJurnalSeeder::class,
+            BkuAmilSeeder::class,
         ]);
     }
 }

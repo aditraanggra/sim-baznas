@@ -7,8 +7,11 @@ use App\Actions\Administrasi\DisposisiSuratMasuk;
 use App\Actions\Administrasi\SelesaikanDisposisiSurat;
 use App\Actions\Administrasi\TeruskanSuratMasukKeKetua;
 use App\Actions\Administrasi\TutupSuratMasuk;
+use App\Actions\Administrasi\UbahSuratMasuk;
 use App\Http\Controllers\Controller;
+use App\Models\Desa;
 use App\Models\DisposisiSurat;
+use App\Models\Kecamatan;
 use App\Models\SuratMasuk;
 use App\Models\User;
 use App\Services\Administrasi\AksesPersuratanService;
@@ -38,6 +41,8 @@ class SuratMasukController extends Controller
                 $sub->where('nomor_agenda', 'ilike', "%{$cari}%")
                     ->orWhere('nomor_surat', 'ilike', "%{$cari}%")
                     ->orWhere('pengirim', 'ilike', "%{$cari}%")
+                    ->orWhere('alamat', 'ilike', "%{$cari}%")
+                    ->orWhere('no_hp', 'ilike', "%{$cari}%")
                     ->orWhere('perihal', 'ilike', "%{$cari}%");
             }))
             ->when($status !== '', fn ($q) => $q->where('status_kode', $status))
@@ -81,6 +86,7 @@ class SuratMasukController extends Controller
                 'disposisi_saya' => $hanyaSaya,
             ],
             'bisa_catat' => $akses->bolehKelolaSurat($user),
+            ...$this->opsiWilayah(),
         ]);
     }
 
@@ -90,6 +96,16 @@ class SuratMasukController extends Controller
 
         return to_route('umum.surat.masuk.show', $surat)
             ->with('sukses', "Surat masuk {$surat->nomor_agenda} berhasil dicatat.");
+    }
+
+    public function update(Request $request, SuratMasuk $suratMasuk, UbahSuratMasuk $action): RedirectResponse
+    {
+        $action->jalankan([
+            ...$request->all(),
+            'surat_masuk_id' => $suratMasuk->id,
+        ]);
+
+        return back()->with('sukses', 'Data surat masuk berhasil diperbarui.');
     }
 
     public function show(
@@ -107,6 +123,8 @@ class SuratMasukController extends Controller
 
         $suratMasuk->load([
             'pencatat:id,name',
+            'kecamatan:id,nama',
+            'desa:id,nama,kecamatan_id',
             'berkasPrivat',
             'statusLog.user:id,name',
             'disposisi.dariUser:id,name',
@@ -160,8 +178,16 @@ class SuratMasukController extends Controller
                 'nomor_agenda' => $suratMasuk->nomor_agenda,
                 'nomor_surat' => $suratMasuk->nomor_surat,
                 'tanggal_surat' => $suratMasuk->tanggal_surat?->format('d/m/Y'),
+                'tanggal_surat_iso' => $suratMasuk->tanggal_surat?->toDateString() ?? '',
                 'tanggal_terima' => $suratMasuk->tanggal_terima?->format('d/m/Y'),
+                'tanggal_terima_iso' => $suratMasuk->tanggal_terima?->toDateString() ?? '',
                 'pengirim' => $suratMasuk->pengirim,
+                'alamat' => $suratMasuk->alamat,
+                'kecamatan_id' => $suratMasuk->kecamatan_id,
+                'kecamatan_nama' => $suratMasuk->kecamatan?->nama,
+                'desa_id' => $suratMasuk->desa_id,
+                'desa_nama' => $suratMasuk->desa?->nama,
+                'no_hp' => $suratMasuk->no_hp,
                 'perihal' => $suratMasuk->perihal,
                 'ringkasan' => $suratMasuk->ringkasan,
                 'sifat' => $suratMasuk->sifat,
@@ -222,6 +248,7 @@ class SuratMasukController extends Controller
                 'boleh_tutup' => $akses->bolehTutupSuratMasuk($user),
                 'adalah_waka' => $user->hasAnyRole(['waka_1', 'waka_2', 'waka_3', 'waka_4', 'admin']),
             ],
+            ...$this->opsiWilayah(),
         ]);
     }
 
@@ -288,6 +315,8 @@ class SuratMasukController extends Controller
 
         $suratMasuk->load([
             'pencatat:id,name',
+            'kecamatan:id,nama',
+            'desa:id,nama,kecamatan_id',
             'disposisi.dariUser:id,name',
             'disposisi.kepadaUser:id,name',
         ]);
@@ -303,5 +332,38 @@ class SuratMasukController extends Controller
             'orientasi' => 'portrait',
             'tipografi' => 'sans',
         ]);
+    }
+
+    /**
+     * @return array{kecamatan_list: array<int, array{id: int, nama: string}>, desa_list: array<int, array{id: int, nama: string, kecamatan_id: int, kecamatan: string|null}>}
+     */
+    private function opsiWilayah(): array
+    {
+        $kecamatanList = Kecamatan::query()
+            ->where('aktif', true)
+            ->orderBy('nama')
+            ->get(['id', 'nama'])
+            ->map(fn (Kecamatan $k) => ['id' => $k->id, 'nama' => $k->nama])
+            ->values()
+            ->all();
+
+        $desaList = Desa::query()
+            ->where('aktif', true)
+            ->with('kecamatan:id,nama')
+            ->orderBy('nama')
+            ->get(['id', 'nama', 'kecamatan_id'])
+            ->map(fn (Desa $d) => [
+                'id' => $d->id,
+                'nama' => $d->nama,
+                'kecamatan_id' => $d->kecamatan_id,
+                'kecamatan' => $d->kecamatan?->nama,
+            ])
+            ->values()
+            ->all();
+
+        return [
+            'kecamatan_list' => $kecamatanList,
+            'desa_list' => $desaList,
+        ];
     }
 }

@@ -1,4 +1,13 @@
-import { EmptyState, PageHeader, StatusBadge, Timeline, UnggahBerkas } from '@/components/app';
+import {
+    EmptyState,
+    InputTelepon,
+    PageHeader,
+    StatusBadge,
+    Timeline,
+    UnggahBerkas,
+    type WilayahDesaOpsi,
+    type WilayahKecamatanOpsi,
+} from '@/components/app';
 import {
     AlertDialog,
     AlertDialogAction,
@@ -12,12 +21,15 @@ import {
 import { Button } from '@/components/ui/button';
 import { DatePicker } from '@/components/ui/calendar';
 import { Checkbox } from '@/components/ui/checkbox';
+import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import AppLayout from '@/layouts/app-layout';
 import { type BreadcrumbItem } from '@/types';
 import { Head, Link, useForm } from '@inertiajs/react';
-import { CheckCircle2, ExternalLink, FileDown, Lock, Printer, Reply, Send } from 'lucide-react';
+import { CheckCircle2, ExternalLink, FileDown, Lock, Pencil, Printer, Reply, Send } from 'lucide-react';
 import * as React from 'react';
 
 interface DisposisiRow {
@@ -48,8 +60,16 @@ interface Props {
         nomor_agenda: string;
         nomor_surat: string;
         tanggal_surat: string | null;
+        tanggal_surat_iso: string;
         tanggal_terima: string | null;
+        tanggal_terima_iso: string;
         pengirim: string;
+        alamat: string | null;
+        kecamatan_id: number | null;
+        kecamatan_nama: string | null;
+        desa_id: number | null;
+        desa_nama: string | null;
+        no_hp: string | null;
         perihal: string;
         ringkasan: string | null;
         sifat: string;
@@ -87,6 +107,8 @@ interface Props {
         boleh_tutup: boolean;
         adalah_waka: boolean;
     };
+    kecamatan_list: WilayahKecamatanOpsi[];
+    desa_list: WilayahDesaOpsi[];
 }
 
 export default function SuratMasukShow({
@@ -98,9 +120,12 @@ export default function SuratMasukShow({
     internal_list,
     disposisi_aktif_saya,
     akses,
+    kecamatan_list,
+    desa_list,
 }: Props) {
     const [tab, setTab] = React.useState('ringkasan');
     const [dialogTutup, setDialogTutup] = React.useState(false);
+    const [sheetEdit, setSheetEdit] = React.useState(false);
 
     const breadcrumbs: BreadcrumbItem[] = [
         { title: 'SDM, Administrasi & Umum', href: '/umum' },
@@ -145,6 +170,53 @@ export default function SuratMasukShow({
     });
 
     const formTutup = useForm({ catatan_penutupan: '' });
+
+    const formEdit = useForm({
+        nomor_surat: surat.nomor_surat,
+        tanggal_surat: surat.tanggal_surat_iso,
+        tanggal_terima: surat.tanggal_terima_iso,
+        pengirim: surat.pengirim,
+        alamat: surat.alamat ?? '',
+        kecamatan_id: surat.kecamatan_id ? String(surat.kecamatan_id) : '',
+        desa_id: surat.desa_id ? String(surat.desa_id) : '',
+        no_hp: surat.no_hp ?? '',
+        perihal: surat.perihal,
+        ringkasan: surat.ringkasan ?? '',
+        sifat: surat.sifat,
+    });
+
+    const desaEditTersaring = React.useMemo(() => {
+        if (!formEdit.data.kecamatan_id) {
+            return [];
+        }
+        return desa_list.filter((d) => String(d.kecamatan_id) === formEdit.data.kecamatan_id);
+    }, [desa_list, formEdit.data.kecamatan_id]);
+
+    const bukaSheetEdit = () => {
+        formEdit.setData({
+            nomor_surat: surat.nomor_surat,
+            tanggal_surat: surat.tanggal_surat_iso,
+            tanggal_terima: surat.tanggal_terima_iso,
+            pengirim: surat.pengirim,
+            alamat: surat.alamat ?? '',
+            kecamatan_id: surat.kecamatan_id ? String(surat.kecamatan_id) : '',
+            desa_id: surat.desa_id ? String(surat.desa_id) : '',
+            no_hp: surat.no_hp ?? '',
+            perihal: surat.perihal,
+            ringkasan: surat.ringkasan ?? '',
+            sifat: surat.sifat,
+        });
+        formEdit.clearErrors();
+        setSheetEdit(true);
+    };
+
+    const kirimEdit = (e: React.FormEvent) => {
+        e.preventDefault();
+        formEdit.put(route('umum.surat.masuk.update', surat.id), {
+            preserveScroll: true,
+            onSuccess: () => setSheetEdit(false),
+        });
+    };
 
     React.useEffect(() => {
         formTerusWaka.setData('parent_disposisi_id', disposisi_aktif_saya?.id ?? null);
@@ -195,6 +267,12 @@ export default function SuratMasukShow({
                                     <span>Lembar Disposisi PDF</span>
                                 </a>
                             </Button>
+                            {akses.boleh_kelola && !selesai && (
+                                <Button type="button" variant="outline" className="h-10 gap-1.5 sm:h-9" onClick={bukaSheetEdit}>
+                                    <Pencil className="h-4 w-4" aria-hidden="true" />
+                                    <span>Edit</span>
+                                </Button>
+                            )}
                             {akses.boleh_kelola && (
                                 <Button asChild variant="outline" className="h-10 gap-1.5 sm:h-9">
                                     <Link href={route('umum.surat.keluar.create', { surat_masuk_id: surat.id })}>
@@ -254,6 +332,24 @@ export default function SuratMasukShow({
                                         <div>
                                             <dt className="text-muted-foreground text-xs">Nomor Surat Asal</dt>
                                             <dd className="text-foreground mt-0.5 font-medium">{surat.nomor_surat}</dd>
+                                        </div>
+                                        <div>
+                                            <dt className="text-muted-foreground text-xs">No. HP</dt>
+                                            <dd className="text-foreground mt-0.5 tabular-nums">{surat.no_hp ?? '-'}</dd>
+                                        </div>
+                                        <div>
+                                            <dt className="text-muted-foreground text-xs">Kecamatan / Desa</dt>
+                                            <dd className="text-foreground mt-0.5">
+                                                {surat.kecamatan_nama || surat.desa_nama
+                                                    ? [surat.desa_nama ? `Desa ${surat.desa_nama}` : null, surat.kecamatan_nama ? `Kec. ${surat.kecamatan_nama}` : null]
+                                                          .filter(Boolean)
+                                                          .join(', ')
+                                                    : '-'}
+                                            </dd>
+                                        </div>
+                                        <div className="sm:col-span-2">
+                                            <dt className="text-muted-foreground text-xs">Alamat</dt>
+                                            <dd className="text-foreground mt-0.5 whitespace-pre-line">{surat.alamat ?? '-'}</dd>
                                         </div>
                                         <div>
                                             <dt className="text-muted-foreground text-xs">Tanggal Surat</dt>
@@ -690,6 +786,183 @@ export default function SuratMasukShow({
                     </AlertDialogFooter>
                 </AlertDialogContent>
             </AlertDialog>
+
+            <Sheet open={sheetEdit} onOpenChange={setSheetEdit}>
+                <SheetContent className="overflow-y-auto sm:max-w-[560px]">
+                    <SheetHeader>
+                        <SheetTitle>Edit Surat Masuk</SheetTitle>
+                        <SheetDescription>Perbarui metadata agenda {surat.nomor_agenda} selama status belum selesai.</SheetDescription>
+                    </SheetHeader>
+
+                    <form onSubmit={kirimEdit} className="mt-4 space-y-4">
+                        <div className="space-y-1.5">
+                            <Label htmlFor="edit-sm-nomor">Nomor Surat Asal (wajib)</Label>
+                            <Input
+                                id="edit-sm-nomor"
+                                value={formEdit.data.nomor_surat}
+                                onChange={(e) => formEdit.setData('nomor_surat', e.target.value)}
+                                className="h-9"
+                            />
+                            {formEdit.errors.nomor_surat && <p className="text-destructive text-xs">{formEdit.errors.nomor_surat}</p>}
+                        </div>
+
+                        <div className="grid gap-3 sm:grid-cols-2">
+                            <div className="space-y-1.5">
+                                <Label htmlFor="edit-sm-tgl-surat">Tanggal Surat (wajib)</Label>
+                                <DatePicker
+                                    id="edit-sm-tgl-surat"
+                                    value={formEdit.data.tanggal_surat}
+                                    onChange={(v) => formEdit.setData('tanggal_surat', v)}
+                                    clearable={false}
+                                />
+                            </div>
+                            <div className="space-y-1.5">
+                                <Label htmlFor="edit-sm-tgl-terima">Tanggal Terima (wajib)</Label>
+                                <DatePicker
+                                    id="edit-sm-tgl-terima"
+                                    value={formEdit.data.tanggal_terima}
+                                    onChange={(v) => formEdit.setData('tanggal_terima', v)}
+                                    clearable={false}
+                                />
+                            </div>
+                        </div>
+
+                        <div className="space-y-1.5">
+                            <Label htmlFor="edit-sm-pengirim">Pengirim / Instansi (wajib)</Label>
+                            <Input
+                                id="edit-sm-pengirim"
+                                value={formEdit.data.pengirim}
+                                onChange={(e) => formEdit.setData('pengirim', e.target.value)}
+                                className="h-9"
+                            />
+                            {formEdit.errors.pengirim && <p className="text-destructive text-xs">{formEdit.errors.pengirim}</p>}
+                        </div>
+
+                        <div className="space-y-1.5">
+                            <Label htmlFor="edit-sm-alamat">Alamat (opsional)</Label>
+                            <textarea
+                                id="edit-sm-alamat"
+                                rows={2}
+                                value={formEdit.data.alamat}
+                                onChange={(e) => formEdit.setData('alamat', e.target.value)}
+                                placeholder="Jl. / Kp. / RT / RW pengirim"
+                                className="border-input bg-background w-full rounded-md border px-3 py-2 text-sm"
+                            />
+                            {formEdit.errors.alamat && <p className="text-destructive text-xs">{formEdit.errors.alamat}</p>}
+                        </div>
+
+                        <div className="grid gap-3 sm:grid-cols-2">
+                            <div className="space-y-1.5">
+                                <Label htmlFor="edit-sm-kecamatan">Kecamatan (opsional)</Label>
+                                <Select
+                                    value={formEdit.data.kecamatan_id || '__kosong__'}
+                                    onValueChange={(v) => {
+                                        const nilai = v === '__kosong__' ? '' : v;
+                                        formEdit.setData((prev) => ({
+                                            ...prev,
+                                            kecamatan_id: nilai,
+                                            desa_id: '',
+                                        }));
+                                    }}
+                                >
+                                    <SelectTrigger id="edit-sm-kecamatan" className="h-9">
+                                        <SelectValue placeholder="Pilih kecamatan" />
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                        <SelectItem value="__kosong__">Kosongkan / Luar Cianjur</SelectItem>
+                                        {kecamatan_list.map((k) => (
+                                            <SelectItem key={k.id} value={String(k.id)}>
+                                                {k.nama}
+                                            </SelectItem>
+                                        ))}
+                                    </SelectContent>
+                                </Select>
+                                {formEdit.errors.kecamatan_id && <p className="text-destructive text-xs">{formEdit.errors.kecamatan_id}</p>}
+                            </div>
+                            <div className="space-y-1.5">
+                                <Label htmlFor="edit-sm-desa">Desa / Kelurahan (opsional)</Label>
+                                <Select
+                                    value={formEdit.data.desa_id || '__kosong__'}
+                                    onValueChange={(v) => formEdit.setData('desa_id', v === '__kosong__' ? '' : v)}
+                                    disabled={!formEdit.data.kecamatan_id}
+                                >
+                                    <SelectTrigger id="edit-sm-desa" className="h-9">
+                                        <SelectValue
+                                            placeholder={formEdit.data.kecamatan_id ? 'Pilih desa / kelurahan' : 'Pilih kecamatan dulu'}
+                                        />
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                        <SelectItem value="__kosong__">Kosongkan</SelectItem>
+                                        {desaEditTersaring.map((d) => (
+                                            <SelectItem key={d.id} value={String(d.id)}>
+                                                {d.nama}
+                                            </SelectItem>
+                                        ))}
+                                    </SelectContent>
+                                </Select>
+                                {formEdit.errors.desa_id && <p className="text-destructive text-xs">{formEdit.errors.desa_id}</p>}
+                            </div>
+                        </div>
+
+                        <InputTelepon
+                            id="edit-sm-no-hp"
+                            label="No. HP (opsional)"
+                            value={formEdit.data.no_hp}
+                            onChange={(v) => formEdit.setData('no_hp', v)}
+                            placeholder="Contoh: 081234567890"
+                            helperText="Hanya angka (8–20 digit)."
+                            error={formEdit.errors.no_hp}
+                        />
+
+                        <div className="grid gap-3 sm:grid-cols-3">
+                            <div className="space-y-1.5 sm:col-span-2">
+                                <Label htmlFor="edit-sm-perihal">Perihal (wajib)</Label>
+                                <Input
+                                    id="edit-sm-perihal"
+                                    value={formEdit.data.perihal}
+                                    onChange={(e) => formEdit.setData('perihal', e.target.value)}
+                                    className="h-9"
+                                />
+                                {formEdit.errors.perihal && <p className="text-destructive text-xs">{formEdit.errors.perihal}</p>}
+                            </div>
+                            <div className="space-y-1.5">
+                                <Label htmlFor="edit-sm-sifat">Sifat Surat</Label>
+                                <Select value={formEdit.data.sifat} onValueChange={(v) => formEdit.setData('sifat', v)}>
+                                    <SelectTrigger id="edit-sm-sifat" className="h-9">
+                                        <SelectValue />
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                        <SelectItem value="biasa">Biasa</SelectItem>
+                                        <SelectItem value="penting">Penting</SelectItem>
+                                        <SelectItem value="segera">Segera</SelectItem>
+                                        <SelectItem value="rahasia">Rahasia</SelectItem>
+                                    </SelectContent>
+                                </Select>
+                            </div>
+                        </div>
+
+                        <div className="space-y-1.5">
+                            <Label htmlFor="edit-sm-ringkasan">Ringkasan Isi Surat (opsional)</Label>
+                            <textarea
+                                id="edit-sm-ringkasan"
+                                rows={3}
+                                value={formEdit.data.ringkasan}
+                                onChange={(e) => formEdit.setData('ringkasan', e.target.value)}
+                                className="border-input bg-background w-full rounded-md border px-3 py-2 text-sm"
+                            />
+                        </div>
+
+                        <SheetFooter>
+                            <Button type="button" variant="outline" onClick={() => setSheetEdit(false)}>
+                                Batal
+                            </Button>
+                            <Button type="submit" disabled={formEdit.processing}>
+                                {formEdit.processing ? 'Menyimpan...' : 'Simpan Perubahan'}
+                            </Button>
+                        </SheetFooter>
+                    </form>
+                </SheetContent>
+            </Sheet>
         </AppLayout>
     );
 }

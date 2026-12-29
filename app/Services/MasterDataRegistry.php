@@ -177,11 +177,13 @@ class MasterDataRegistry
                     ['key' => 'kode', 'label' => 'Kode', 'type' => 'text', 'required' => true, 'max' => 24],
                     ['key' => 'nama', 'label' => 'Nama Metode', 'type' => 'text', 'required' => true, 'max' => 64],
                     ['key' => 'butuh_rekening', 'label' => 'Wajib Pilih Rekening', 'type' => 'boolean', 'required' => false],
+                    ['key' => 'kategori_kanal', 'label' => 'Kategori Kanal', 'type' => 'select', 'options_key' => 'kategori_kanal_metode', 'required' => true],
                 ],
                 'aturan' => fn (?int $id) => [
                     'kode' => ['required', 'string', 'max:24', Rule::unique('metode_bayar', 'kode')->ignore($id)],
                     'nama' => ['required', 'string', 'max:64'],
                     'butuh_rekening' => ['boolean'],
+                    'kategori_kanal' => ['required', 'in:digital,non_digital'],
                 ],
             ],
             'rekening_bank' => [
@@ -407,6 +409,10 @@ class MasterDataRegistry
                 ->map(fn ($x) => ['value' => (string) $x->id, 'label' => $x->nama])->all(),
             'kelompok_dokumen' => collect(KategoriDokumen::definisiKelompok())
                 ->map(fn (array $item) => ['value' => $item['kode'], 'label' => $item['nama']])->all(),
+            'kategori_kanal_metode' => [
+                ['value' => MetodeBayar::KANAL_DIGITAL, 'label' => 'Digital'],
+                ['value' => MetodeBayar::KANAL_NON_DIGITAL, 'label' => 'Non-Digital'],
+            ],
         ];
     }
 }

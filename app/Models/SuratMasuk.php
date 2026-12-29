@@ -28,6 +28,10 @@ class SuratMasuk extends Model
         'tanggal_surat',
         'tanggal_terima',
         'pengirim',
+        'alamat',
+        'kecamatan_id',
+        'desa_id',
+        'no_hp',
         'perihal',
         'ringkasan',
         'sifat',
@@ -68,6 +72,16 @@ class SuratMasuk extends Model
             'selesai' => 'Selesai',
             default => $kode,
         };
+    }
+
+    public function kecamatan(): BelongsTo
+    {
+        return $this->belongsTo(Kecamatan::class, 'kecamatan_id');
+    }
+
+    public function desa(): BelongsTo
+    {
+        return $this->belongsTo(Desa::class, 'desa_id');
     }
 
     public function statusDokumen(): BelongsTo

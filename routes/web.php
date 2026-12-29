@@ -4,7 +4,7 @@ use App\Http\Controllers\BerkasPrivatController;
 use App\Http\Controllers\DisposisiSuratMandiriController;
 use App\Http\Controllers\NotifikasiController;
 use App\Http\Controllers\PencarianGlobalController;
-use App\Http\Controllers\Pkp\DasborKeuanganController;
+use App\Http\Controllers\Pkp\Bku\DasborBkuController;
 use App\Http\Controllers\Umum\DasborUmumController;
 use App\Models\AuditLog;
 use App\Models\ImportJob;
@@ -56,8 +56,8 @@ Route::middleware(['auth'])->group(function () {
         ->middleware('bidang:umum,view')
         ->name('umum.index');
 
-    Route::get('pkp/keuangan', [DasborKeuanganController::class, 'index'])
-        ->middleware('bidang:pkp,view')
+    Route::get('pkp/keuangan', [DasborBkuController::class, 'index'])
+        ->middleware(['bidang:pkp,view'])
         ->name('pkp.keuangan');
 });
 

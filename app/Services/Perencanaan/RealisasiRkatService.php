@@ -27,7 +27,7 @@ class RealisasiRkatService
      *     baris: list<array<string, mixed>>
      * }
      */
-    public function hitung(int $tahun, ?int $bulan = null, ?string $lampiran = null): array
+    public function hitung(int $tahun, ?int $bulan = null, ?string $lampiran = null, string $modeBulan = 'ytd'): array
     {
         $tahunAnggaran = TahunAnggaran::where('tahun', $tahun)->first();
         $statusTahun = $tahunAnggaran?->status ?? 'draft';
@@ -60,7 +60,7 @@ class RealisasiRkatService
         $realisasiViewRows = DB::table('v_realisasi_rkat')
             ->selectRaw('pos_anggaran_id, COALESCE(SUM(nilai_otomatis), 0)::bigint AS nilai_otomatis, COALESCE(SUM(nilai_manual), 0)::bigint AS nilai_manual, COALESCE(SUM(nilai_realisasi), 0)::bigint AS nilai_realisasi')
             ->where('tahun', $tahun)
-            ->when($bulan !== null, fn ($q) => $q->where('bulan', '<=', $bulan))
+            ->when($bulan !== null, fn ($q) => $modeBulan === 'bulanan' ? $q->where('bulan', $bulan) : $q->where('bulan', '<=', $bulan))
             ->groupBy('pos_anggaran_id')
             ->get()
             ->keyBy('pos_anggaran_id');

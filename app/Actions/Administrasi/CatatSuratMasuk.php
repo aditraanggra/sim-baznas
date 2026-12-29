@@ -4,6 +4,7 @@ namespace App\Actions\Administrasi;
 
 use App\Actions\Action;
 use App\Models\Concerns\MencatatAudit;
+use App\Models\Desa;
 use App\Models\StatusDokumen;
 use App\Models\SuratMasuk;
 use App\Models\SuratMasukStatusLog;
@@ -16,6 +17,7 @@ use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 
 class CatatSuratMasuk extends Action
 {
@@ -40,6 +42,10 @@ class CatatSuratMasuk extends Action
             'tanggal_surat' => ['required', 'date'],
             'tanggal_terima' => ['required', 'date'],
             'pengirim' => ['required', 'string', 'max:200'],
+            'alamat' => ['nullable', 'string', 'max:500'],
+            'kecamatan_id' => ['nullable', 'integer', 'exists:kecamatan,id'],
+            'desa_id' => ['nullable', 'integer', 'exists:desa,id'],
+            'no_hp' => ['nullable', 'string', 'regex:/^[0-9]+$/', 'min:8', 'max:20'],
             'perihal' => ['required', 'string', 'max:255'],
             'ringkasan' => ['nullable', 'string', 'max:2000'],
             'sifat' => ['required', 'in:biasa,penting,segera,rahasia'],
@@ -48,11 +54,26 @@ class CatatSuratMasuk extends Action
             'berkas' => ['nullable', 'file', 'mimes:pdf,jpg,jpeg,png', 'max:10240'],
         ])->validate();
 
+        $kecamatanId = ! empty($tervalidasi['kecamatan_id']) ? (int) $tervalidasi['kecamatan_id'] : null;
+        $desaId = ! empty($tervalidasi['desa_id']) ? (int) $tervalidasi['desa_id'] : null;
+
+        if ($desaId !== null) {
+            $desa = Desa::find($desaId);
+            if ($desa && $kecamatanId !== null && (int) $desa->kecamatan_id !== $kecamatanId) {
+                throw ValidationException::withMessages([
+                    'desa_id' => 'Desa yang dipilih tidak sesuai dengan kecamatan.',
+                ]);
+            }
+            if ($desa && $kecamatanId === null) {
+                $kecamatanId = (int) $desa->kecamatan_id;
+            }
+        }
+
         $tanggalTerima = Carbon::parse($tervalidasi['tanggal_terima']);
         $langsungKetua = (bool) ($tervalidasi['langsung_teruskan_ketua'] ?? false);
         $statusKode = $langsungKetua ? 'diteruskan_ketua' : 'diterima_arsip';
 
-        return DB::transaction(function () use ($tervalidasi, $user, $tanggalTerima, $langsungKetua, $statusKode): SuratMasuk {
+        return DB::transaction(function () use ($tervalidasi, $user, $tanggalTerima, $langsungKetua, $statusKode, $kecamatanId, $desaId): SuratMasuk {
             $statusDok = StatusDokumen::where('kelompok', 'surat_masuk')->where('kode', $statusKode)->first();
             $nomorAgenda = $this->penomoran->berikutnya('surat_masuk', $tanggalTerima);
 
@@ -62,6 +83,10 @@ class CatatSuratMasuk extends Action
                 'tanggal_surat' => Carbon::parse($tervalidasi['tanggal_surat'])->toDateString(),
                 'tanggal_terima' => $tanggalTerima->toDateString(),
                 'pengirim' => trim($tervalidasi['pengirim']),
+                'alamat' => ! empty($tervalidasi['alamat']) ? trim((string) $tervalidasi['alamat']) : null,
+                'kecamatan_id' => $kecamatanId,
+                'desa_id' => $desaId,
+                'no_hp' => ! empty($tervalidasi['no_hp']) ? trim((string) $tervalidasi['no_hp']) : null,
                 'perihal' => trim($tervalidasi['perihal']),
                 'ringkasan' => ! empty($tervalidasi['ringkasan']) ? trim((string) $tervalidasi['ringkasan']) : null,
                 'sifat' => $tervalidasi['sifat'],
@@ -116,7 +141,7 @@ class CatatSuratMasuk extends Action
                 SuratMasuk::class,
                 $surat->id,
                 null,
-                $surat->only(['nomor_agenda', 'nomor_surat', 'pengirim', 'perihal', 'sifat', 'status_kode']),
+                $surat->only(['nomor_agenda', 'nomor_surat', 'pengirim', 'alamat', 'kecamatan_id', 'desa_id', 'no_hp', 'perihal', 'sifat', 'status_kode']),
             );
 
             return $surat->fresh();

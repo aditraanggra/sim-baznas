@@ -5,15 +5,21 @@ use App\Actions\Administrasi\DisposisiSuratMasuk;
 use App\Actions\Administrasi\SelesaikanDisposisiSurat;
 use App\Actions\Administrasi\TeruskanSuratMasukKeKetua;
 use App\Actions\Administrasi\TutupSuratMasuk;
+use App\Actions\Administrasi\UbahSuratMasuk;
 use App\Models\AuditLog;
+use App\Models\Desa;
 use App\Models\DisposisiSurat;
+use App\Models\Kabupaten;
+use App\Models\Kecamatan;
 use App\Models\Notifikasi;
+use App\Models\Provinsi;
 use App\Models\SuratMasuk;
 use App\Models\User;
 use Database\Seeders\MasterOperasionalSeeder;
 use Database\Seeders\PeranSeeder;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\ValidationException;
 
 beforeEach(function () {
     Storage::fake('private');
@@ -176,4 +182,174 @@ it('ADM-T02: Ketua dapat menutup langsung surat masuk dan visibilitas ketat berl
 
     // Waka 1 penerima disposisi bisa melihat surat rahasia
     $this->actingAs($waka1)->get(route('umum.surat.masuk.show', $suratRahasia->id))->assertOk();
+});
+
+it('mencatat dan menampilkan alamat, kecamatan, desa, serta no_hp angka saja pada surat masuk', function () {
+    $adminArsip = User::factory()->create()->assignRole(['admin_arsip', 'amil']);
+    $provinsi = Provinsi::create(['kode' => '32', 'nama' => 'Jawa Barat', 'aktif' => true]);
+    $kabupaten = Kabupaten::create(['provinsi_id' => $provinsi->id, 'kode' => '3203', 'nama' => 'Cianjur', 'aktif' => true]);
+    $kecCianjur = Kecamatan::create(['kabupaten_id' => $kabupaten->id, 'kode' => '320301', 'nama' => 'Cianjur', 'aktif' => true]);
+    $desaSayang = Desa::create(['kecamatan_id' => $kecCianjur->id, 'kode' => '32030101', 'nama' => 'Sayang', 'aktif' => true]);
+    $kecWarungkondang = Kecamatan::create(['kabupaten_id' => $kabupaten->id, 'kode' => '320302', 'nama' => 'Warungkondang', 'aktif' => true]);
+    $desaCisarandi = Desa::create(['kecamatan_id' => $kecWarungkondang->id, 'kode' => '32030201', 'nama' => 'Cisarandi', 'aktif' => true]);
+
+    $this->actingAs($adminArsip);
+
+    // No. HP berisi huruf/simbol ditolak
+    expect(fn () => app(CatatSuratMasuk::class)->jalankan([
+        'nomor_surat' => '010/HP/2026',
+        'tanggal_surat' => '2026-12-22',
+        'tanggal_terima' => '2026-12-22',
+        'pengirim' => 'Pengirim Uji',
+        'no_hp' => '0812-3456-7890',
+        'perihal' => 'Uji No HP Non Angka',
+        'sifat' => 'biasa',
+    ]))->toThrow(ValidationException::class);
+
+    // No. HP kurang dari 8 digit ditolak
+    expect(fn () => app(CatatSuratMasuk::class)->jalankan([
+        'nomor_surat' => '011/HP/2026',
+        'tanggal_surat' => '2026-12-22',
+        'tanggal_terima' => '2026-12-22',
+        'pengirim' => 'Pengirim Uji',
+        'no_hp' => '081234',
+        'perihal' => 'Uji No HP Pendek',
+        'sifat' => 'biasa',
+    ]))->toThrow(ValidationException::class);
+
+    // Desa tidak sesuai kecamatan ditolak
+    expect(fn () => app(CatatSuratMasuk::class)->jalankan([
+        'nomor_surat' => '012/WIL/2026',
+        'tanggal_surat' => '2026-12-22',
+        'tanggal_terima' => '2026-12-22',
+        'pengirim' => 'Pengirim Uji',
+        'kecamatan_id' => $kecCianjur->id,
+        'desa_id' => $desaCisarandi->id,
+        'perihal' => 'Uji Desa Tidak Cocok',
+        'sifat' => 'biasa',
+    ]))->toThrow(ValidationException::class);
+
+    // Pencatatan valid dengan alamat, kecamatan, desa, dan no_hp angka
+    $surat = app(CatatSuratMasuk::class)->jalankan([
+        'nomor_surat' => '013/VALID/2026',
+        'tanggal_surat' => '2026-12-22',
+        'tanggal_terima' => '2026-12-22',
+        'pengirim' => 'Dinas Sosial',
+        'alamat' => 'Jl. Raya Bandung No. 12',
+        'kecamatan_id' => $kecCianjur->id,
+        'desa_id' => $desaSayang->id,
+        'no_hp' => '081234567890',
+        'perihal' => 'Permohonan Koordinasi',
+        'sifat' => 'biasa',
+    ]);
+
+    expect($surat->alamat)->toBe('Jl. Raya Bandung No. 12')
+        ->and($surat->kecamatan_id)->toBe($kecCianjur->id)
+        ->and($surat->desa_id)->toBe($desaSayang->id)
+        ->and($surat->no_hp)->toBe('081234567890');
+
+    // Pencarian via no_hp dan alamat di index
+    $this->get(route('umum.surat.masuk.index', ['cari' => '081234567890']))
+        ->assertOk()
+        ->assertInertia(fn ($page) => $page
+            ->has('surat_list.data', 1)
+            ->where('surat_list.data.0.nomor_surat', '013/VALID/2026')
+        );
+
+    $this->get(route('umum.surat.masuk.index', ['cari' => 'Bandung No. 12']))
+        ->assertOk()
+        ->assertInertia(fn ($page) => $page
+            ->has('surat_list.data', 1)
+            ->where('surat_list.data.0.nomor_surat', '013/VALID/2026')
+        );
+
+    $this->get(route('umum.surat.masuk.show', $surat->id))
+        ->assertOk()
+        ->assertInertia(fn ($page) => $page
+            ->where('surat.alamat', 'Jl. Raya Bandung No. 12')
+            ->where('surat.kecamatan_nama', 'Cianjur')
+            ->where('surat.desa_nama', 'Sayang')
+            ->where('surat.no_hp', '081234567890')
+        );
+
+    // Lembar disposisi PDF tetap dapat dirender dengan data wilayah & no_hp
+    $pdfResp = $this->get(route('umum.surat.masuk.lembar-disposisi-pdf', $surat->id));
+    $pdfResp->assertOk();
+    expect($pdfResp->headers->get('content-type'))->toContain('application/pdf');
+});
+
+it('mengizinkan pengelola surat mengubah surat masuk sebelum selesai dan menolak setelah selesai atau oleh non-pengelola', function () {
+    $adminArsip = User::factory()->create()->assignRole(['admin_arsip', 'amil']);
+    $kabagSau = User::factory()->create()->assignRole(['kabag_sau', 'amil']);
+    $stafLain = User::factory()->create()->assignRole(['pelayanan_muzakki', 'amil']);
+    $provinsi = Provinsi::create(['kode' => '32', 'nama' => 'Jawa Barat', 'aktif' => true]);
+    $kabupaten = Kabupaten::create(['provinsi_id' => $provinsi->id, 'kode' => '3203', 'nama' => 'Cianjur', 'aktif' => true]);
+    $kecCianjur = Kecamatan::create(['kabupaten_id' => $kabupaten->id, 'kode' => '320301', 'nama' => 'Cianjur', 'aktif' => true]);
+    $desaSayang = Desa::create(['kecamatan_id' => $kecCianjur->id, 'kode' => '32030101', 'nama' => 'Sayang', 'aktif' => true]);
+
+    $this->actingAs($adminArsip);
+    $surat = app(CatatSuratMasuk::class)->jalankan([
+        'nomor_surat' => '020/EDIT/2026',
+        'tanggal_surat' => '2026-12-22',
+        'tanggal_terima' => '2026-12-22',
+        'pengirim' => 'Pengirim Awal',
+        'perihal' => 'Perihal Awal',
+        'sifat' => 'biasa',
+    ]);
+
+    // Staf non-pengelola ditolak 403
+    $this->actingAs($stafLain)
+        ->put(route('umum.surat.masuk.update', $surat->id), [
+            'nomor_surat' => '020/EDIT/2026',
+            'tanggal_surat' => '2026-12-22',
+            'tanggal_terima' => '2026-12-22',
+            'pengirim' => 'Ditolak',
+            'perihal' => 'Ditolak',
+            'sifat' => 'biasa',
+        ])
+        ->assertForbidden();
+
+    // Kabag SAU dapat memperbarui metadata + alamat + wilayah + no_hp
+    $this->actingAs($kabagSau)
+        ->put(route('umum.surat.masuk.update', $surat->id), [
+            'nomor_surat' => '020/EDIT-REV/2026',
+            'tanggal_surat' => '2026-12-21',
+            'tanggal_terima' => '2026-12-22',
+            'pengirim' => 'Pengirim Revisi',
+            'alamat' => 'Kp. Baru RT 01/02',
+            'kecamatan_id' => $kecCianjur->id,
+            'desa_id' => $desaSayang->id,
+            'no_hp' => '085700001111',
+            'perihal' => 'Perihal Revisi',
+            'ringkasan' => 'Ringkasan revisi',
+            'sifat' => 'penting',
+        ])
+        ->assertRedirect();
+
+    $surat->refresh();
+    expect($surat->nomor_surat)->toBe('020/EDIT-REV/2026')
+        ->and($surat->pengirim)->toBe('Pengirim Revisi')
+        ->and($surat->alamat)->toBe('Kp. Baru RT 01/02')
+        ->and($surat->kecamatan_id)->toBe($kecCianjur->id)
+        ->and($surat->desa_id)->toBe($desaSayang->id)
+        ->and($surat->no_hp)->toBe('085700001111')
+        ->and($surat->sifat)->toBe('penting')
+        ->and(AuditLog::where('entitas_tipe', SuratMasuk::class)->where('entitas_id', $surat->id)->where('aksi', 'ubah')->exists())->toBeTrue();
+
+    // Tutup surat masuk -> edit setelah selesai ditolak
+    $this->actingAs($adminArsip);
+    app(TutupSuratMasuk::class)->jalankan([
+        'surat_masuk_id' => $surat->id,
+        'catatan_penutupan' => 'Arsip selesai.',
+    ]);
+
+    expect(fn () => app(UbahSuratMasuk::class)->jalankan([
+        'surat_masuk_id' => $surat->id,
+        'nomor_surat' => '020/LATE/2026',
+        'tanggal_surat' => '2026-12-22',
+        'tanggal_terima' => '2026-12-22',
+        'pengirim' => 'Tidak Boleh',
+        'perihal' => 'Tidak Boleh',
+        'sifat' => 'biasa',
+    ]))->toThrow(ValidationException::class);
 });

@@ -17,16 +17,17 @@ class MasterOperasionalSeeder extends Seeder
     {
         DB::transaction(function (): void {
             foreach ([
-                ['kode' => 'TUNAI', 'nama' => 'Tunai', 'butuh_rekening' => false],
-                ['kode' => 'TRANSFER', 'nama' => 'Transfer Bank', 'butuh_rekening' => true],
-                ['kode' => 'QRIS', 'nama' => 'QRIS', 'butuh_rekening' => true],
-                ['kode' => 'JEMPUT', 'nama' => 'Jemput Zakat', 'butuh_rekening' => false],
+                ['kode' => 'TUNAI', 'nama' => 'Tunai', 'butuh_rekening' => false, 'kategori_kanal' => MetodeBayar::KANAL_NON_DIGITAL],
+                ['kode' => 'TRANSFER', 'nama' => 'Transfer Bank', 'butuh_rekening' => true, 'kategori_kanal' => MetodeBayar::KANAL_DIGITAL],
+                ['kode' => 'QRIS', 'nama' => 'QRIS', 'butuh_rekening' => true, 'kategori_kanal' => MetodeBayar::KANAL_DIGITAL],
+                ['kode' => 'JEMPUT', 'nama' => 'Jemput Zakat', 'butuh_rekening' => false, 'kategori_kanal' => MetodeBayar::KANAL_NON_DIGITAL],
             ] as $item) {
                 MetodeBayar::updateOrCreate(
                     ['kode' => $item['kode']],
                     [
                         'nama' => $item['nama'],
                         'butuh_rekening' => $item['butuh_rekening'],
+                        'kategori_kanal' => $item['kategori_kanal'],
                         'aktif' => true,
                     ],
                 );
